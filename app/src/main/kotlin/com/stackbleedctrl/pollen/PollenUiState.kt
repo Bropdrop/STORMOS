@@ -41,6 +41,8 @@ data class PollenUiState(
     val seekSummary: String = "Device-presence search foundation inactive",
     val distressBeaconLabel: String = "Inactive",
     val rescueFlagLabel: String = "Inactive",
+    val lastDistressSignalLabel: String = "None",
+    val lastDistressSignalAt: Long? = null,
 
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",

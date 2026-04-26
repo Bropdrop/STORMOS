@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
                 seekSummary = uiState.seekSummary,
                 distressBeaconLabel = uiState.distressBeaconLabel,
                 rescueFlagLabel = uiState.rescueFlagLabel,
+                lastDistressSignalLabel = uiState.lastDistressSignalLabel,
+                lastDistressSignalAt = uiState.lastDistressSignalAt,
                 pendingCoordinateRequestLabel = uiState.pendingCoordinateRequestLabel,
                 pendingCoordinateRequestTaskId = uiState.pendingCoordinateRequestTaskId,
                 pendingCoordinateRequestAt = uiState.pendingCoordinateRequestAt,

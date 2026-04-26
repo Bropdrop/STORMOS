@@ -498,6 +498,16 @@ class NearbyMeshCoordinator @Inject constructor(
                         MeshPacketType.TASK_REQUEST -> {
                             emitMeshStatus("TASK_REQUEST ${decryptedPacket.taskType} from ${decryptedPacket.fromNodeId}")
 
+                            when (decryptedPacket.taskType) {
+                                AlphaTaskType.DISTRESS_BEACON.name,
+                                AlphaTaskType.RESCUE_FLAG.name,
+                                AlphaTaskType.DRONE_RELAY_CONTACT.name -> {
+                                    val sender = decryptedPacket.senderLabel ?: decryptedPacket.fromNodeId
+                                    val taskName = decryptedPacket.taskType ?: "UNKNOWN"
+                                    emitMeshStatus("POLLEN_DISTRESS_SIGNAL|$taskName|$sender")
+                                }
+                            }
+
                             if (isSensitiveTask(decryptedPacket)) {
                                 val failure = sensitiveTaskSecurityFailure(
                                     packet = packet,

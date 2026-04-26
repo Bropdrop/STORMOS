@@ -72,6 +72,8 @@ fun PollenConsoleScreen(
     seekSummary: String = "Device-presence search foundation inactive",
     distressBeaconLabel: String = "Inactive",
     rescueFlagLabel: String = "Inactive",
+    lastDistressSignalLabel: String = "None",
+    lastDistressSignalAt: Long? = null,
     pendingCoordinateRequestLabel: String = "",
     pendingCoordinateRequestTaskId: String = "",
     pendingCoordinateRequestAt: Long? = null,
@@ -289,6 +291,8 @@ fun PollenConsoleScreen(
                 InfoLine("Summary", seekSummary)
                 InfoLine("Distress beacon", distressBeaconLabel)
                 InfoLine("Rescue flag", rescueFlagLabel)
+                InfoLine("Last distress signal", lastDistressSignalLabel)
+                InfoLine("Signal age", displayDurationFrom(lastDistressSignalAt))
                 InfoLine("Safety", "Passive report/log/relay only · no identity extraction")
 
                 Spacer(modifier = Modifier.height(8.dp))

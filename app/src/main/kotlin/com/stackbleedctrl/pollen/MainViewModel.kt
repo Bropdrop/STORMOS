@@ -102,6 +102,24 @@ class MainViewModel @Inject constructor(
 
                 appendDebug("relay forwarded: $taskName peers=$peerTotal ttl=$ttl")
                 logEvent("Relay forwarded: $taskName · peers=$peerTotal · ttl=$ttl")
+            } else if (status.startsWith("POLLEN_DISTRESS_SIGNAL|")) {
+                val parts = status.removePrefix("POLLEN_DISTRESS_SIGNAL|").split("|")
+                val taskName = parts.getOrNull(0).orEmpty().ifBlank { "UNKNOWN" }
+                val sender = parts.getOrNull(1).orEmpty().ifBlank { "Unknown node" }
+
+                val label = "$taskName from $sender"
+
+                state = state.copy(
+                    lastDistressSignalLabel = label,
+                    lastDistressSignalAt = System.currentTimeMillis(),
+                    missionModeLabel = "DISTRESS_SIGNAL",
+                    missionAlertLabel = label,
+                    missionSummary = "Distress/rescue signal received"
+                )
+                refreshMissionState()
+
+                appendDebug("distress/rescue signal received: $label")
+                logEvent("Distress/rescue signal received: $label")
             } else if (status.startsWith("POLLEN_COORDINATE_REQUEST|")) {
                 val parts = status.removePrefix("POLLEN_COORDINATE_REQUEST|").split("|")
                 val requester = parts.getOrNull(0).orEmpty().trim()
@@ -2052,6 +2070,8 @@ SEEK mode: ${state.seekModeLabel}
 SEEK summary: ${state.seekSummary}
 Distress beacon: ${state.distressBeaconLabel}
 Rescue flag: ${state.rescueFlagLabel}
+Last distress signal: ${state.lastDistressSignalLabel}
+Last distress signal at: ${state.lastDistressSignalAt ?: "None"}
 Mission readiness: ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}
 Readiness breakdown: ${state.missionReadinessBreakdown}
 Recommended action: ${state.missionRecommendedAction}
