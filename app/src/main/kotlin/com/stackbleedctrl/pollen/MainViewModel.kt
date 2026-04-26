@@ -1074,7 +1074,7 @@ fun brainServiceStarted() {
 
         appendDebug("distress beacon activated")
         logEvent("Distress beacon activated")
-        sendAlphaTask(AlphaTaskType.DISTRESS_BEACON)
+        sendBroadcastMissionTask(AlphaTaskType.DISTRESS_BEACON)
     }
 
     fun activateRescueFlag() {
@@ -1086,7 +1086,7 @@ fun brainServiceStarted() {
 
         appendDebug("rescue flag activated")
         logEvent("Rescue flag activated")
-        sendAlphaTask(AlphaTaskType.RESCUE_FLAG)
+        sendBroadcastMissionTask(AlphaTaskType.RESCUE_FLAG)
     }
 
     fun clearSeekAndDistressState() {
@@ -1365,7 +1365,48 @@ fun brainServiceStarted() {
         )
     }
 
+    private fun shouldBroadcastMissionTask(taskType: AlphaTaskType): Boolean {
+        return taskType == AlphaTaskType.DISTRESS_BEACON ||
+            taskType == AlphaTaskType.RESCUE_FLAG ||
+            taskType == AlphaTaskType.DRONE_RELAY_CONTACT
+    }
+
+    private fun sendBroadcastMissionTask(taskType: AlphaTaskType) {
+        val packet = createTaskPacket(taskType)
+        val taskId = packet.taskId
+
+        appendDebug("broadcast mission task prepared: ${taskType.name}")
+        logEvent("Broadcast mission task prepared: ${taskType.name}")
+
+        viewModelScope.launch {
+            sdk.sendMeshPacket(packet.toJson())
+
+            appendDebug("broadcast mission task sent: ${packet.taskType}")
+            logEvent("Broadcast mission task sent: ${packet.taskType}")
+
+            runAi(
+                AiSignal(
+                    type = AiSignalType.TASK_SENT,
+                    message = "Broadcast mission task sent",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = packet.taskType
+                )
+            )
+        }
+
+        if (taskId != null) {
+            scheduleTaskTimeout(taskId)
+        }
+    }
+
     fun sendAlphaTask(taskType: AlphaTaskType) {
+        if (shouldBroadcastMissionTask(taskType)) {
+            sendBroadcastMissionTask(taskType)
+            return
+        }
+
         if (requiresPeerKeyOnly(taskType) && !hasPeerKeyReadyForSensitiveTask()) {
             appendDebug("blocked sensitive task: ${taskType.name} requires trusted peer + fresh route + peer-key mode")
             logEvent("Sensitive task blocked: ${taskType.name} · requires trusted peer + fresh route + peer-key encryption")
