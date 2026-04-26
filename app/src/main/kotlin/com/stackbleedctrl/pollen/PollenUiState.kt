@@ -34,6 +34,9 @@ data class PollenUiState(
     val missionGroupExpiresAt: Long? = null,
     val missionGroupActive: Boolean = false,
 
+    val relayForwardCount: Int = 0,
+    val lastRelayLabel: String = "No relay activity",
+
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",
     val pendingCoordinateRequestAt: Long? = null,

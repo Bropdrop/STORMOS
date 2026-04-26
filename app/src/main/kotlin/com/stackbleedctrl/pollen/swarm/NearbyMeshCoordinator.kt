@@ -46,6 +46,8 @@ class NearbyMeshCoordinator @Inject constructor(
     private val maxPacketAgeMs = 60_000L
     private val recentPacketNonces: LinkedHashMap<String, Long> = linkedMapOf()
     private val maxRecentPacketNonces = 200
+    private val recentRelayMessageIds: LinkedHashMap<String, Long> = linkedMapOf()
+    private val maxRecentRelayMessageIds = 200
 
     fun start() {
         tracer.trace("mesh", "start advertise + discover")
@@ -172,6 +174,89 @@ class NearbyMeshCoordinator @Inject constructor(
 
     private fun connectedPeerCount(): Int =
         peers.values.count { it.connected }
+
+    private fun markRelayMessageSeen(messageId: String): Boolean {
+        val now = System.currentTimeMillis()
+
+        val expired = recentRelayMessageIds
+            .filterValues { now - it > maxPacketAgeMs }
+            .keys
+
+        expired.forEach { recentRelayMessageIds.remove(it) }
+
+        if (recentRelayMessageIds.containsKey(messageId)) {
+            return false
+        }
+
+        recentRelayMessageIds[messageId] = now
+
+        while (recentRelayMessageIds.size > maxRecentRelayMessageIds) {
+            val oldestKey = recentRelayMessageIds.entries.firstOrNull()?.key ?: break
+            recentRelayMessageIds.remove(oldestKey)
+        }
+
+        return true
+    }
+
+    private fun relayRouteOnce(
+        sourceEndpointId: String,
+        message: MeshMessage,
+        packet: MeshPacket
+    ) {
+        if (message.ttl <= 0) {
+            return
+        }
+
+        if (!markRelayMessageSeen(message.id)) {
+            return
+        }
+
+        if (!packet.integrityValid()) {
+            emitMeshStatus(
+                "Relay skipped: invalid integrity ${packet.taskType ?: packet.type.name}"
+            )
+            return
+        }
+
+        if (packet.isStale(maxPacketAgeMs)) {
+            emitMeshStatus(
+                "Relay skipped: stale ${packet.taskType ?: packet.type.name}"
+            )
+            return
+        }
+
+        if (packet.missionExpiresAt != null &&
+            System.currentTimeMillis() > packet.missionExpiresAt
+        ) {
+            emitMeshStatus(
+                "Relay skipped: expired mission group ${packet.missionGroupId ?: "unknown"}"
+            )
+            return
+        }
+
+        val connectedPeers = peers
+            .filterKeys { endpointId -> endpointId != sourceEndpointId }
+            .filterValues { peer -> peer.connected }
+
+        if (connectedPeers.isEmpty()) {
+            return
+        }
+
+        val relayed = message.copy(ttl = message.ttl - 1)
+        val encoded = relayed.encode()
+
+        connectedPeers.keys.forEach { endpointId ->
+            client.sendPayload(endpointId, Payload.fromBytes(encoded.toByteArray()))
+        }
+
+        val taskName = packet.taskType ?: packet.type.name
+        emitMeshStatus(
+            "POLLEN_RELAY_FORWARDED|$taskName|${connectedPeers.size}|${message.ttl - 1}"
+        )
+        emitMeshStatus(
+            "Relay forwarded: $taskName · peers=${connectedPeers.size} · ttl=${message.ttl - 1}"
+        )
+    }
 
     private fun peerLabel(endpointId: String): String {
         val peerName = peers[endpointId]?.name

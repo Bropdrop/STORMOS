@@ -62,6 +62,8 @@ fun PollenConsoleScreen(
     missionRecommendedAction: String = "Start brain and scan for peers",
     missionGroupLabel: String = "No active mission group",
     missionGroupActive: Boolean = false,
+    relayForwardCount: Int = 0,
+    lastRelayLabel: String = "No relay activity",
     pendingCoordinateRequestLabel: String = "",
     pendingCoordinateRequestTaskId: String = "",
     pendingCoordinateRequestAt: Long? = null,
@@ -188,6 +190,8 @@ fun PollenConsoleScreen(
                 InfoLine("Breakdown", missionReadinessBreakdown)
                 InfoLine("Recommended action", missionRecommendedAction)
                 InfoLine("Mission group", missionGroupLabel)
+                InfoLine("Relay forwards", relayForwardCount.toString())
+                InfoLine("Last relay", lastRelayLabel)
                 InfoLine("Infrastructure", infrastructureLabel)
                 InfoLine("Mission summary", missionSummary)
 

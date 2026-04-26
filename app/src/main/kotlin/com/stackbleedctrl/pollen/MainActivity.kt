@@ -69,6 +69,8 @@ class MainActivity : ComponentActivity() {
                 missionRecommendedAction = uiState.missionRecommendedAction,
                 missionGroupLabel = uiState.missionGroupLabel,
                 missionGroupActive = uiState.missionGroupActive,
+                relayForwardCount = uiState.relayForwardCount,
+                lastRelayLabel = uiState.lastRelayLabel,
                 pendingCoordinateRequestLabel = uiState.pendingCoordinateRequestLabel,
                 pendingCoordinateRequestTaskId = uiState.pendingCoordinateRequestTaskId,
                 pendingCoordinateRequestAt = uiState.pendingCoordinateRequestAt,

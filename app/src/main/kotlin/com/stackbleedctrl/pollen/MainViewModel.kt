@@ -89,6 +89,19 @@ class MainViewModel @Inject constructor(
                     appendDebug("peer label updated: $label")
                     logEvent("Peer target identified: $label")
                 }
+            } else if (status.startsWith("POLLEN_RELAY_FORWARDED|")) {
+                val parts = status.removePrefix("POLLEN_RELAY_FORWARDED|").split("|")
+                val taskName = parts.getOrNull(0).orEmpty().ifBlank { "UNKNOWN" }
+                val peerTotal = parts.getOrNull(1).orEmpty().ifBlank { "0" }
+                val ttl = parts.getOrNull(2).orEmpty().ifBlank { "0" }
+
+                state = state.copy(
+                    relayForwardCount = state.relayForwardCount + 1,
+                    lastRelayLabel = "$taskName · forwarded to $peerTotal peer(s) · ttl=$ttl"
+                )
+
+                appendDebug("relay forwarded: $taskName peers=$peerTotal ttl=$ttl")
+                logEvent("Relay forwarded: $taskName · peers=$peerTotal · ttl=$ttl")
             } else if (status.startsWith("POLLEN_COORDINATE_REQUEST|")) {
                 val parts = status.removePrefix("POLLEN_COORDINATE_REQUEST|").split("|")
                 val requester = parts.getOrNull(0).orEmpty().trim()
@@ -1929,6 +1942,8 @@ Mission summary: ${state.missionSummary}
 Mission alert: ${state.missionAlertLabel}
 Mission group: ${state.missionGroupLabel}
 Mission group expires: ${state.missionGroupExpiresAt ?: "None"}
+Relay forwards: ${state.relayForwardCount}
+Last relay: ${state.lastRelayLabel}
 Mission readiness: ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}
 Readiness breakdown: ${state.missionReadinessBreakdown}
 Recommended action: ${state.missionRecommendedAction}

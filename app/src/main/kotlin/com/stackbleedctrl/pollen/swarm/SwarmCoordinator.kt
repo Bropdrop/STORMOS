@@ -40,6 +40,7 @@ class SwarmCoordinator @Inject constructor(
         val message = MeshMessage(
             type = MeshMessageType.ROUTE,
             fromNodeId = identity.nodeId,
+            ttl = 1,
             payload = packetJson
         )
 
@@ -59,6 +60,7 @@ class SwarmCoordinator @Inject constructor(
             type = MeshMessageType.ROUTE,
             fromNodeId = identity.nodeId,
             toNodeId = peer.id,
+            ttl = 1,
             payload = packetJson
         )
 
@@ -73,6 +75,7 @@ class SwarmCoordinator @Inject constructor(
             type = MeshMessageType.ROUTE,
             fromNodeId = identity.nodeId,
             toNodeId = peer.id,
+            ttl = 1,
             payload = payload
         )
 
