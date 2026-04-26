@@ -74,6 +74,10 @@ fun PollenConsoleScreen(
     rescueFlagLabel: String = "Inactive",
     lastDistressSignalLabel: String = "None",
     lastDistressSignalAt: Long? = null,
+    seekContactLabel: String = "No contact",
+    seekContactRssiLabel: String = "Unknown",
+    seekContactConfidenceLabel: String = "Unknown",
+    seekContactLastSeenAt: Long? = null,
     pendingCoordinateRequestLabel: String = "",
     pendingCoordinateRequestTaskId: String = "",
     pendingCoordinateRequestAt: Long? = null,
@@ -151,6 +155,7 @@ fun PollenConsoleScreen(
     onActivateSeekMode: () -> Unit = {},
     onActivateDistressBeacon: () -> Unit = {},
     onActivateRescueFlag: () -> Unit = {},
+    onSimulateSeekContact: () -> Unit = {},
     onClearSeekState: () -> Unit = {},
     onStartFieldTest: () -> Unit = {},
     onMarkFieldDistanceCheck: () -> Unit = {},
@@ -293,6 +298,10 @@ fun PollenConsoleScreen(
                 InfoLine("Rescue flag", rescueFlagLabel)
                 InfoLine("Last distress signal", lastDistressSignalLabel)
                 InfoLine("Signal age", displayDurationFrom(lastDistressSignalAt))
+                InfoLine("SEEK contact", seekContactLabel)
+                InfoLine("RSSI", seekContactRssiLabel)
+                InfoLine("Confidence", seekContactConfidenceLabel)
+                InfoLine("Contact age", displayDurationFrom(seekContactLastSeenAt))
                 InfoLine("Safety", "Passive report/log/relay only · no identity extraction")
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -317,6 +326,14 @@ fun PollenConsoleScreen(
                     text = "Activate Rescue Flag",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onActivateRescueFlag
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Simulate SEEK Contact",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onSimulateSeekContact
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))

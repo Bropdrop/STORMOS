@@ -44,6 +44,11 @@ data class PollenUiState(
     val lastDistressSignalLabel: String = "None",
     val lastDistressSignalAt: Long? = null,
 
+    val seekContactLabel: String = "No contact",
+    val seekContactRssiLabel: String = "Unknown",
+    val seekContactConfidenceLabel: String = "Unknown",
+    val seekContactLastSeenAt: Long? = null,
+
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",
     val pendingCoordinateRequestAt: Long? = null,

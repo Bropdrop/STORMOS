@@ -77,6 +77,10 @@ class MainActivity : ComponentActivity() {
                 rescueFlagLabel = uiState.rescueFlagLabel,
                 lastDistressSignalLabel = uiState.lastDistressSignalLabel,
                 lastDistressSignalAt = uiState.lastDistressSignalAt,
+                seekContactLabel = uiState.seekContactLabel,
+                seekContactRssiLabel = uiState.seekContactRssiLabel,
+                seekContactConfidenceLabel = uiState.seekContactConfidenceLabel,
+                seekContactLastSeenAt = uiState.seekContactLastSeenAt,
                 pendingCoordinateRequestLabel = uiState.pendingCoordinateRequestLabel,
                 pendingCoordinateRequestTaskId = uiState.pendingCoordinateRequestTaskId,
                 pendingCoordinateRequestAt = uiState.pendingCoordinateRequestAt,
@@ -138,6 +142,7 @@ class MainActivity : ComponentActivity() {
                 onActivateSeekMode = vm::activateSeekMode,
                 onActivateDistressBeacon = vm::activateDistressBeacon,
                 onActivateRescueFlag = vm::activateRescueFlag,
+                onSimulateSeekContact = vm::simulateSeekContact,
                 onClearSeekState = vm::clearSeekAndDistressState
             )
         }

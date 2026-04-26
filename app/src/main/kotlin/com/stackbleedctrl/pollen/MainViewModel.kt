@@ -1107,12 +1107,48 @@ fun brainServiceStarted() {
         sendBroadcastMissionTask(AlphaTaskType.RESCUE_FLAG)
     }
 
+    private fun seekConfidenceForRssi(rssi: Int): String {
+        return when {
+            rssi >= -60 -> "High"
+            rssi >= -78 -> "Medium"
+            else -> "Low"
+        }
+    }
+
+    fun simulateSeekContact() {
+        val rssi = listOf(-52, -64, -73, -81).random()
+        val confidence = seekConfidenceForRssi(rssi)
+        val now = System.currentTimeMillis()
+        val label = "Anonymous device-presence contact · RSSI=${rssi}dBm"
+
+        state = state.copy(
+            seekModeLabel = "Active",
+            seekSummary = "Possible anonymous device-presence contact detected",
+            seekContactLabel = label,
+            seekContactRssiLabel = "${rssi}dBm",
+            seekContactConfidenceLabel = confidence,
+            seekContactLastSeenAt = now,
+            missionAlertLabel = "SEEK contact detected",
+            missionSummary = "SEEK contact detected · $confidence confidence"
+        )
+        refreshMissionState()
+
+        appendDebug("SEEK simulated contact: rssi=$rssi confidence=$confidence")
+        logEvent("SEEK simulated device-presence contact: rssi=$rssi · confidence=$confidence")
+
+        sendAlphaTask(AlphaTaskType.DEVICE_PRESENCE_REPORT)
+    }
+
     fun clearSeekAndDistressState() {
         state = state.copy(
             seekModeLabel = "Ready",
             seekSummary = "Device-presence search foundation inactive",
             distressBeaconLabel = "Inactive",
             rescueFlagLabel = "Inactive",
+            seekContactLabel = "No contact",
+            seekContactRssiLabel = "Unknown",
+            seekContactConfidenceLabel = "Unknown",
+            seekContactLastSeenAt = null,
             missionSummary = "SEEK/distress state cleared"
         )
         refreshMissionState()
@@ -2072,6 +2108,10 @@ Distress beacon: ${state.distressBeaconLabel}
 Rescue flag: ${state.rescueFlagLabel}
 Last distress signal: ${state.lastDistressSignalLabel}
 Last distress signal at: ${state.lastDistressSignalAt ?: "None"}
+SEEK contact: ${state.seekContactLabel}
+SEEK RSSI: ${state.seekContactRssiLabel}
+SEEK confidence: ${state.seekContactConfidenceLabel}
+SEEK last seen: ${state.seekContactLastSeenAt ?: "None"}
 Mission readiness: ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}
 Readiness breakdown: ${state.missionReadinessBreakdown}
 Recommended action: ${state.missionRecommendedAction}
