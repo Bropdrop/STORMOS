@@ -33,7 +33,13 @@ enum class AlphaTaskType {
     COORDINATE_REQUEST_DENIED,
     FIELD_REPORT,
     RESOURCE_STATUS,
-    EVAC_MARKER
+    EVAC_MARKER,
+    SEEK_SCAN,
+    DEVICE_PRESENCE_REPORT,
+    DISTRESS_BEACON,
+    RESCUE_FLAG,
+    DRONE_RELAY_CONTACT,
+    AIRSPACE_WATCH
 }
 
 class AlphaTaskEngine(
@@ -281,6 +287,70 @@ class AlphaTaskEngine(
                     taskType = taskType,
                     success = true,
                     payload = "EVAC_MARKER_ACK · Marker received at ${System.currentTimeMillis()}"
+                )
+            }
+
+            AlphaTaskType.SEEK_SCAN.name -> {
+                result(
+                    nodeId = nodeId,
+                    taskId = taskId,
+                    taskType = taskType,
+                    success = true,
+                    payload = "SEEK_SCAN_READY · passive device-presence search foundation active · no identity extraction"
+                )
+            }
+
+            AlphaTaskType.DEVICE_PRESENCE_REPORT.name -> {
+                result(
+                    nodeId = nodeId,
+                    taskId = taskId,
+                    taskType = taskType,
+                    success = true,
+                    payload = "DEVICE_PRESENCE_REPORT_ACK · anonymous nearby-signal report accepted for mission log"
+                )
+            }
+
+            AlphaTaskType.DISTRESS_BEACON.name -> {
+                val identity = DeviceIdProvider.getIdentity(context)
+
+                result(
+                    nodeId = nodeId,
+                    taskId = taskId,
+                    taskType = taskType,
+                    success = true,
+                    payload = "DISTRESS_BEACON_ACTIVE · Node=${identity.displayName} · Battery=${batteryPercent()}% · No SIM/cell required for local beacon"
+                )
+            }
+
+            AlphaTaskType.RESCUE_FLAG.name -> {
+                val identity = DeviceIdProvider.getIdentity(context)
+
+                result(
+                    nodeId = nodeId,
+                    taskId = taskId,
+                    taskType = taskType,
+                    success = true,
+                    payload = "RESCUE_FLAG_ACTIVE · ${identity.displayName} is actively flagging nearby search assets"
+                )
+            }
+
+            AlphaTaskType.DRONE_RELAY_CONTACT.name -> {
+                result(
+                    nodeId = nodeId,
+                    taskId = taskId,
+                    taskType = taskType,
+                    success = true,
+                    payload = "DRONE_RELAY_CONTACT_ACK · airborne/elevated relay contact foundation active"
+                )
+            }
+
+            AlphaTaskType.AIRSPACE_WATCH.name -> {
+                result(
+                    nodeId = nodeId,
+                    taskId = taskId,
+                    taskType = taskType,
+                    success = true,
+                    payload = "AIRSPACE_WATCH_READY · passive report/log/correlate mode only"
                 )
             }
 

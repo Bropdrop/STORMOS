@@ -477,6 +477,12 @@ fun brainServiceStarted() {
                 AlphaTaskType.FIELD_REPORT -> "Field report from ${identity.displayName}: Alpha 1.0 mission packet."
                 AlphaTaskType.RESOURCE_STATUS -> "Resource status request from ${identity.displayName}"
                 AlphaTaskType.EVAC_MARKER -> "Evac marker test from ${identity.displayName}"
+                AlphaTaskType.SEEK_SCAN -> "SEEK scan request from ${identity.displayName}: passive anonymous device-presence foundation"
+                AlphaTaskType.DEVICE_PRESENCE_REPORT -> "Anonymous device-presence report from ${identity.displayName}: RSSI unknown · identity not collected"
+                AlphaTaskType.DISTRESS_BEACON -> "DISTRESS beacon from ${identity.displayName}: local rescue beacon active"
+                AlphaTaskType.RESCUE_FLAG -> "RESCUE flag from ${identity.displayName}: active signal to nearby search assets"
+                AlphaTaskType.DRONE_RELAY_CONTACT -> "Drone/elevated relay contact report from ${identity.displayName}"
+                AlphaTaskType.AIRSPACE_WATCH -> "Airspace watch report from ${identity.displayName}: passive report/log/correlate only"
                 else -> null
             },
             missionGroupId = activeMissionGroupId(),
@@ -1046,6 +1052,57 @@ fun brainServiceStarted() {
         }
     }
 
+    fun activateSeekMode() {
+        state = state.copy(
+            seekModeLabel = "Active",
+            seekSummary = "Passive device-presence search foundation active",
+            missionSummary = "SEEK mode active"
+        )
+        refreshMissionState()
+
+        appendDebug("SEEK mode activated")
+        logEvent("SEEK mode activated: passive device-presence foundation")
+        sendAlphaTask(AlphaTaskType.SEEK_SCAN)
+    }
+
+    fun activateDistressBeacon() {
+        state = state.copy(
+            distressBeaconLabel = "Active",
+            missionSummary = "Distress beacon active"
+        )
+        refreshMissionState()
+
+        appendDebug("distress beacon activated")
+        logEvent("Distress beacon activated")
+        sendAlphaTask(AlphaTaskType.DISTRESS_BEACON)
+    }
+
+    fun activateRescueFlag() {
+        state = state.copy(
+            rescueFlagLabel = "Active",
+            missionSummary = "Rescue flag active"
+        )
+        refreshMissionState()
+
+        appendDebug("rescue flag activated")
+        logEvent("Rescue flag activated")
+        sendAlphaTask(AlphaTaskType.RESCUE_FLAG)
+    }
+
+    fun clearSeekAndDistressState() {
+        state = state.copy(
+            seekModeLabel = "Ready",
+            seekSummary = "Device-presence search foundation inactive",
+            distressBeaconLabel = "Inactive",
+            rescueFlagLabel = "Inactive",
+            missionSummary = "SEEK/distress state cleared"
+        )
+        refreshMissionState()
+
+        appendDebug("SEEK/distress state cleared")
+        logEvent("SEEK/distress state cleared")
+    }
+
     fun runMissionDemoSequence() {
         if (state.missionDemoRunning) {
             appendDebug("mission demo already running")
@@ -1584,6 +1641,12 @@ fun brainServiceStarted() {
                 AlphaTaskType.FIELD_REPORT -> "FIELD_REPORT_ACK · local simulation"
                 AlphaTaskType.RESOURCE_STATUS -> "RESOURCE_STATUS · local simulation · battery/status ready"
                 AlphaTaskType.EVAC_MARKER -> "EVAC_MARKER_ACK · local simulation"
+                AlphaTaskType.SEEK_SCAN -> "SEEK_SCAN_READY · local simulation"
+                AlphaTaskType.DEVICE_PRESENCE_REPORT -> "DEVICE_PRESENCE_REPORT_ACK · local simulation"
+                AlphaTaskType.DISTRESS_BEACON -> "DISTRESS_BEACON_ACTIVE · local simulation"
+                AlphaTaskType.RESCUE_FLAG -> "RESCUE_FLAG_ACTIVE · local simulation"
+                AlphaTaskType.DRONE_RELAY_CONTACT -> "DRONE_RELAY_CONTACT_ACK · local simulation"
+                AlphaTaskType.AIRSPACE_WATCH -> "AIRSPACE_WATCH_READY · local simulation"
             },
             success = true
         )
@@ -1944,6 +2007,10 @@ Mission group: ${state.missionGroupLabel}
 Mission group expires: ${state.missionGroupExpiresAt ?: "None"}
 Relay forwards: ${state.relayForwardCount}
 Last relay: ${state.lastRelayLabel}
+SEEK mode: ${state.seekModeLabel}
+SEEK summary: ${state.seekSummary}
+Distress beacon: ${state.distressBeaconLabel}
+Rescue flag: ${state.rescueFlagLabel}
 Mission readiness: ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}
 Readiness breakdown: ${state.missionReadinessBreakdown}
 Recommended action: ${state.missionRecommendedAction}

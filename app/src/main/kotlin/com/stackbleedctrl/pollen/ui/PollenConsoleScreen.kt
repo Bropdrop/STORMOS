@@ -68,6 +68,10 @@ fun PollenConsoleScreen(
     missionGroupActive: Boolean = false,
     relayForwardCount: Int = 0,
     lastRelayLabel: String = "No relay activity",
+    seekModeLabel: String = "Ready",
+    seekSummary: String = "Device-presence search foundation inactive",
+    distressBeaconLabel: String = "Inactive",
+    rescueFlagLabel: String = "Inactive",
     pendingCoordinateRequestLabel: String = "",
     pendingCoordinateRequestTaskId: String = "",
     pendingCoordinateRequestAt: Long? = null,
@@ -142,6 +146,10 @@ fun PollenConsoleScreen(
     onDenyCoordinateRequest: () -> Unit = {},
     onStartEphemeralMissionGroup: () -> Unit = {},
     onClearEphemeralMissionGroup: () -> Unit = {},
+    onActivateSeekMode: () -> Unit = {},
+    onActivateDistressBeacon: () -> Unit = {},
+    onActivateRescueFlag: () -> Unit = {},
+    onClearSeekState: () -> Unit = {},
     onStartFieldTest: () -> Unit = {},
     onMarkFieldDistanceCheck: () -> Unit = {},
     onEndFieldTest: () -> Unit = {}
@@ -270,6 +278,50 @@ fun PollenConsoleScreen(
                 InfoLine("Fix confidence", lastPeerCoordinateConfidenceLabel)
                 InfoLine("Coordinate freshness", lastPeerCoordinateFreshnessLabel)
                 InfoLine("Received age", displayDurationFrom(lastPeerCoordinateReceivedAt))
+            }
+
+            PremiumPanel {
+                SectionTitle("SEEK / DISTRESS FOUNDATION")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                InfoLine("SEEK mode", seekModeLabel)
+                InfoLine("Summary", seekSummary)
+                InfoLine("Distress beacon", distressBeaconLabel)
+                InfoLine("Rescue flag", rescueFlagLabel)
+                InfoLine("Safety", "Passive report/log/relay only · no identity extraction")
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Activate SEEK Mode",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onActivateSeekMode
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Activate Distress Beacon",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onActivateDistressBeacon
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Activate Rescue Flag",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onActivateRescueFlag
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Clear SEEK / Distress State",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onClearSeekState
+                )
             }
 
             PremiumPanel {
@@ -607,6 +659,30 @@ fun PollenConsoleScreen(
 
                 GoldButton("Evac Marker") {
                     onAlphaTask(AlphaTaskType.EVAC_MARKER)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton("SEEK Scan Foundation") {
+                    onAlphaTask(AlphaTaskType.SEEK_SCAN)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton("Device Presence Report") {
+                    onAlphaTask(AlphaTaskType.DEVICE_PRESENCE_REPORT)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton("Drone Relay Contact") {
+                    onAlphaTask(AlphaTaskType.DRONE_RELAY_CONTACT)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton("Airspace Watch") {
+                    onAlphaTask(AlphaTaskType.AIRSPACE_WATCH)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

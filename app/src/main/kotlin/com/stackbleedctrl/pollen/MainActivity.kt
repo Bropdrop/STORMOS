@@ -71,6 +71,10 @@ class MainActivity : ComponentActivity() {
                 missionGroupActive = uiState.missionGroupActive,
                 relayForwardCount = uiState.relayForwardCount,
                 lastRelayLabel = uiState.lastRelayLabel,
+                seekModeLabel = uiState.seekModeLabel,
+                seekSummary = uiState.seekSummary,
+                distressBeaconLabel = uiState.distressBeaconLabel,
+                rescueFlagLabel = uiState.rescueFlagLabel,
                 pendingCoordinateRequestLabel = uiState.pendingCoordinateRequestLabel,
                 pendingCoordinateRequestTaskId = uiState.pendingCoordinateRequestTaskId,
                 pendingCoordinateRequestAt = uiState.pendingCoordinateRequestAt,
@@ -128,7 +132,11 @@ class MainActivity : ComponentActivity() {
                 onSharePendingCoordinates = vm::shareCoordinatesForPendingRequest,
                 onDenyCoordinateRequest = vm::denyPendingCoordinateRequest,
                 onStartEphemeralMissionGroup = vm::startEphemeralMissionGroup,
-                onClearEphemeralMissionGroup = vm::clearEphemeralMissionGroup
+                onClearEphemeralMissionGroup = vm::clearEphemeralMissionGroup,
+                onActivateSeekMode = vm::activateSeekMode,
+                onActivateDistressBeacon = vm::activateDistressBeacon,
+                onActivateRescueFlag = vm::activateRescueFlag,
+                onClearSeekState = vm::clearSeekAndDistressState
             )
         }
     }
