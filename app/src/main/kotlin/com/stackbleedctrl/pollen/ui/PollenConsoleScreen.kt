@@ -78,6 +78,8 @@ fun PollenConsoleScreen(
     seekContactRssiLabel: String = "Unknown",
     seekContactConfidenceLabel: String = "Unknown",
     seekContactLastSeenAt: Long? = null,
+    seekBleScannerLabel: String = "Stopped",
+    seekBleContactCount: Int = 0,
     pendingCoordinateRequestLabel: String = "",
     pendingCoordinateRequestTaskId: String = "",
     pendingCoordinateRequestAt: Long? = null,
@@ -156,6 +158,8 @@ fun PollenConsoleScreen(
     onActivateDistressBeacon: () -> Unit = {},
     onActivateRescueFlag: () -> Unit = {},
     onSimulateSeekContact: () -> Unit = {},
+    onStartBleSeekScan: () -> Unit = {},
+    onStopBleSeekScan: () -> Unit = {},
     onClearSeekState: () -> Unit = {},
     onStartFieldTest: () -> Unit = {},
     onMarkFieldDistanceCheck: () -> Unit = {},
@@ -302,6 +306,8 @@ fun PollenConsoleScreen(
                 InfoLine("RSSI", seekContactRssiLabel)
                 InfoLine("Confidence", seekContactConfidenceLabel)
                 InfoLine("Contact age", displayDurationFrom(seekContactLastSeenAt))
+                InfoLine("BLE scanner", seekBleScannerLabel)
+                InfoLine("BLE contacts", seekBleContactCount.toString())
                 InfoLine("Safety", "Passive report/log/relay only · no identity extraction")
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -334,6 +340,22 @@ fun PollenConsoleScreen(
                     text = "Simulate SEEK Contact",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onSimulateSeekContact
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Start BLE SEEK Scan",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onStartBleSeekScan
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Stop BLE SEEK Scan",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onStopBleSeekScan
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))

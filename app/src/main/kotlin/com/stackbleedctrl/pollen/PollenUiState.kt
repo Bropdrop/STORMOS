@@ -48,6 +48,8 @@ data class PollenUiState(
     val seekContactRssiLabel: String = "Unknown",
     val seekContactConfidenceLabel: String = "Unknown",
     val seekContactLastSeenAt: Long? = null,
+    val seekBleScannerLabel: String = "Stopped",
+    val seekBleContactCount: Int = 0,
 
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",

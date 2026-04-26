@@ -16,6 +16,8 @@ import com.stackbleedctrl.pollen.mesh.MeshPacket
 import com.stackbleedctrl.pollen.mesh.MeshPacketType
 import com.stackbleedctrl.pollen.sdk.PollenSdk
 import com.stackbleedctrl.pollen.security.SensitiveTaskPolicy
+import com.stackbleedctrl.pollen.seek.BleSeekScanner
+import com.stackbleedctrl.pollen.seek.SeekBleContact
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
 import com.stackbleedctrl.pollen.tasks.AlphaTaskType
 import com.stackbleedctrl.pollen.tasks.TaskStatus
@@ -49,6 +51,11 @@ class MainViewModel @Inject constructor(
     private val missionCoordinateFreshMs = 10 * 60 * 1000L
     private val aiEngine = PollenAiEngine()
     private val locationProvider = LocationSnapshotProvider(appContext)
+    private val bleSeekScanner = BleSeekScanner(appContext) { contact ->
+        viewModelScope.launch {
+            handleBleSeekContact(contact)
+        }
+    }
     private var lastAiPeerCount: Int? = null
 
     var state by mutableStateOf(
@@ -1133,6 +1140,65 @@ fun brainServiceStarted() {
         sendBroadcastMissionTask(AlphaTaskType.RESCUE_FLAG)
     }
 
+    private fun handleBleSeekContact(contact: SeekBleContact) {
+        val confidence = seekConfidenceForRssi(contact.rssi)
+        val label = "BLE contact ${contact.anonymousId} · RSSI=${contact.rssi}dBm"
+
+        state = state.copy(
+            seekModeLabel = "Active",
+            seekSummary = "BLE device-presence contact detected",
+            seekContactLabel = label,
+            seekContactRssiLabel = "${contact.rssi}dBm",
+            seekContactConfidenceLabel = confidence,
+            seekContactLastSeenAt = contact.seenAtMs,
+            seekBleContactCount = state.seekBleContactCount + 1,
+            missionAlertLabel = "BLE SEEK contact detected",
+            missionSummary = "BLE SEEK contact · $confidence confidence"
+        )
+        refreshMissionState()
+
+        appendDebug("BLE SEEK contact: ${contact.anonymousId} rssi=${contact.rssi} confidence=$confidence")
+        logEvent("BLE SEEK contact: anonymous=${contact.anonymousId} · rssi=${contact.rssi} · confidence=$confidence")
+    }
+
+    fun startBleSeekScan() {
+        val started = bleSeekScanner.start()
+
+        if (started) {
+            state = state.copy(
+                seekBleScannerLabel = "Scanning",
+                seekModeLabel = "Active",
+                seekSummary = "BLE SEEK scanner active"
+            )
+            refreshMissionState()
+
+            appendDebug("BLE SEEK scanner started")
+            logEvent("BLE SEEK scanner started")
+        } else {
+            state = state.copy(
+                seekBleScannerLabel = "Permission or scanner unavailable",
+                seekSummary = "BLE SEEK scanner unavailable"
+            )
+            refreshMissionState()
+
+            appendDebug("BLE SEEK scanner failed to start")
+            logEvent("BLE SEEK scanner failed to start: permission/scanner unavailable")
+        }
+    }
+
+    fun stopBleSeekScan() {
+        bleSeekScanner.stop()
+
+        state = state.copy(
+            seekBleScannerLabel = "Stopped",
+            seekSummary = "BLE SEEK scanner stopped"
+        )
+        refreshMissionState()
+
+        appendDebug("BLE SEEK scanner stopped")
+        logEvent("BLE SEEK scanner stopped")
+    }
+
     private fun seekConfidenceForRssi(rssi: Int): String {
         return when {
             rssi >= -60 -> "High"
@@ -1175,6 +1241,8 @@ fun brainServiceStarted() {
             seekContactRssiLabel = "Unknown",
             seekContactConfidenceLabel = "Unknown",
             seekContactLastSeenAt = null,
+            seekBleScannerLabel = "Stopped",
+            seekBleContactCount = 0,
             missionSummary = "SEEK/distress state cleared"
         )
         refreshMissionState()
@@ -2139,6 +2207,8 @@ SEEK contact: ${state.seekContactLabel}
 SEEK RSSI: ${state.seekContactRssiLabel}
 SEEK confidence: ${state.seekContactConfidenceLabel}
 SEEK last seen: ${state.seekContactLastSeenAt ?: "None"}
+BLE scanner: ${state.seekBleScannerLabel}
+BLE contact count: ${state.seekBleContactCount}
 Mission readiness: ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}
 Readiness breakdown: ${state.missionReadinessBreakdown}
 Recommended action: ${state.missionRecommendedAction}
