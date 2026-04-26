@@ -57,7 +57,7 @@ class MainViewModel @Inject constructor(
         }
     }
     private val recentSeekContactBroadcasts = mutableMapOf<String, Long>()
-    private val seekContactBroadcastCooldownMs = 30_000L
+    private val seekContactBroadcastCooldownMs = 120_000L
     private var lastAiPeerCount: Int? = null
 
     var state by mutableStateOf(
@@ -351,7 +351,7 @@ fun brainServiceStarted() {
             else -> "OFFLINE_READY"
         }
 
-        val score = (
+        val rawScore = (
             25 +
                 (if (hasPeer) 15 else 0) +
                 (if (hasFreshRoute) 15 else 0) +
@@ -359,6 +359,12 @@ fun brainServiceStarted() {
                 (if (hasPeerKey) 15 else 0) +
                 (if (hasNavigationFix) 10 else 0)
             ).coerceIn(0, 100)
+
+        val score = if (hasNavigationFix) {
+            rawScore
+        } else {
+            rawScore.coerceAtMost(80)
+        }
 
         val summary = when {
             hasPendingCoordinateConsent -> "Coordinate request pending approval"
@@ -1182,6 +1188,10 @@ fun brainServiceStarted() {
         contact: SeekBleContact,
         confidence: String
     ) {
+        if (confidence == "Low") {
+            return
+        }
+
         if (!shouldBroadcastSeekContact(contact)) {
             return
         }
@@ -1328,6 +1338,8 @@ fun brainServiceStarted() {
             missionSummary = "SEEK/distress state cleared"
         )
         refreshMissionState()
+
+        recentSeekContactBroadcasts.clear()
 
         appendDebug("SEEK/distress state cleared")
         logEvent("SEEK/distress state cleared")
@@ -1595,6 +1607,27 @@ fun brainServiceStarted() {
         )
     }
 
+    private fun createBroadcastMissionPacket(taskType: AlphaTaskType): MeshPacket {
+        val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
+        val groupId = activeMissionGroupId()
+
+        return MeshPacket(
+            type = MeshPacketType.TASK_REQUEST,
+            fromNodeId = identity.nodeId,
+            taskType = taskType.name,
+            senderLabel = "${identity.displayName} · ${identity.nodeId.takeLast(4)}",
+            payload = when (taskType) {
+                AlphaTaskType.DISTRESS_BEACON -> "DISTRESS beacon from ${identity.displayName}: local rescue beacon active"
+                AlphaTaskType.RESCUE_FLAG -> "RESCUE flag from ${identity.displayName}: active signal to nearby search assets"
+                AlphaTaskType.DRONE_RELAY_CONTACT -> "Drone/elevated relay contact report from ${identity.displayName}"
+                AlphaTaskType.DEVICE_PRESENCE_REPORT -> "Anonymous device-presence report from ${identity.displayName}: RSSI unknown · identity not collected"
+                else -> "Broadcast mission signal from ${identity.displayName}: ${taskType.name}"
+            },
+            missionGroupId = groupId,
+            missionExpiresAt = state.missionGroupExpiresAt
+        )
+    }
+
     private fun shouldBroadcastMissionTask(taskType: AlphaTaskType): Boolean {
         return taskType == AlphaTaskType.DISTRESS_BEACON ||
             taskType == AlphaTaskType.RESCUE_FLAG ||
@@ -1603,8 +1636,7 @@ fun brainServiceStarted() {
     }
 
     private fun sendBroadcastMissionTask(taskType: AlphaTaskType) {
-        val packet = createTaskPacket(taskType)
-        val taskId = packet.taskId
+        val packet = createBroadcastMissionPacket(taskType)
 
         appendDebug("broadcast mission task prepared: ${taskType.name}")
         logEvent("Broadcast mission task prepared: ${taskType.name}")
@@ -1618,17 +1650,13 @@ fun brainServiceStarted() {
             runAi(
                 AiSignal(
                     type = AiSignalType.TASK_SENT,
-                    message = "Broadcast mission task sent",
+                    message = "Broadcast mission signal sent",
                     peerCount = state.peerCount,
                     meshStatus = state.meshStatus,
                     trustedPeerLabel = state.trustedPeerLabel,
                     taskType = packet.taskType
                 )
             )
-        }
-
-        if (taskId != null) {
-            scheduleTaskTimeout(taskId)
         }
     }
 
