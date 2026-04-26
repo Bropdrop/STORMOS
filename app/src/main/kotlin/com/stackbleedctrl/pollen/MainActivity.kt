@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
                 missionReadinessLabel = uiState.missionReadinessLabel,
                 missionReadinessBreakdown = uiState.missionReadinessBreakdown,
                 missionRecommendedAction = uiState.missionRecommendedAction,
+                missionGroupLabel = uiState.missionGroupLabel,
+                missionGroupActive = uiState.missionGroupActive,
                 pendingCoordinateRequestLabel = uiState.pendingCoordinateRequestLabel,
                 pendingCoordinateRequestTaskId = uiState.pendingCoordinateRequestTaskId,
                 pendingCoordinateRequestAt = uiState.pendingCoordinateRequestAt,
@@ -122,7 +124,9 @@ class MainActivity : ComponentActivity() {
                 onRunMissionDemoSequence = vm::runMissionDemoSequence,
                 onRunRangeProbe = vm::runRangeProbe,
                 onSharePendingCoordinates = vm::shareCoordinatesForPendingRequest,
-                onDenyCoordinateRequest = vm::denyPendingCoordinateRequest
+                onDenyCoordinateRequest = vm::denyPendingCoordinateRequest,
+                onStartEphemeralMissionGroup = vm::startEphemeralMissionGroup,
+                onClearEphemeralMissionGroup = vm::clearEphemeralMissionGroup
             )
         }
     }

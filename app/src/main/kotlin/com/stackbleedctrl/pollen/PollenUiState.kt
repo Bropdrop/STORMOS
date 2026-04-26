@@ -29,6 +29,11 @@ data class PollenUiState(
     val missionReadinessBreakdown: String = "Peer=no · Route=no · Trust=no · Key=no · Nav=no",
     val missionRecommendedAction: String = "Start brain and scan for peers",
 
+    val missionGroupId: String = "",
+    val missionGroupLabel: String = "No active mission group",
+    val missionGroupExpiresAt: Long? = null,
+    val missionGroupActive: Boolean = false,
+
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",
     val pendingCoordinateRequestAt: Long? = null,

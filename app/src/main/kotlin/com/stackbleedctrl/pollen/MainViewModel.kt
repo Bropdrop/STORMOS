@@ -296,6 +296,7 @@ fun brainServiceStarted() {
 
         val summary = when {
             hasPendingCoordinateConsent -> "Coordinate request pending approval"
+            state.missionGroupActive && state.missionGroupId.isNotBlank() -> "Mission group active: ${state.missionGroupId}"
             hasNavigationFix -> state.lastPeerCoordinateNavigationSummary
             missionMode == "MISSION_ACTIVE" -> "Trusted encrypted mesh active"
             missionMode == "TRUSTED" -> "Peer trusted, waiting for fresh route"
@@ -379,6 +380,64 @@ fun brainServiceStarted() {
         return peerSupportsTask(taskType)
     }
 
+    private fun activeMissionGroupId(): String? {
+        val expiresAt = state.missionGroupExpiresAt ?: return null
+
+        if (!state.missionGroupActive || state.missionGroupId.isBlank()) {
+            return null
+        }
+
+        if (System.currentTimeMillis() > expiresAt) {
+            state = state.copy(
+                missionGroupId = "",
+                missionGroupLabel = "Mission group expired",
+                missionGroupExpiresAt = null,
+                missionGroupActive = false
+            )
+            logEvent("Ephemeral mission group expired")
+            return null
+        }
+
+        return state.missionGroupId
+    }
+
+    fun startEphemeralMissionGroup() {
+        val id = "MISSION-" + UUID.randomUUID().toString()
+            .replace("-", "")
+            .take(6)
+            .uppercase(Locale.US)
+
+        val expiresAt = System.currentTimeMillis() + (2 * 60 * 60 * 1000L)
+
+        state = state.copy(
+            missionGroupId = id,
+            missionGroupLabel = "$id · expires in 2h",
+            missionGroupExpiresAt = expiresAt,
+            missionGroupActive = true,
+            missionSummary = "Ephemeral mission group active: $id"
+        )
+        refreshMissionState()
+
+        appendDebug("ephemeral mission group started: $id")
+        logEvent("Ephemeral mission group started: $id")
+    }
+
+    fun clearEphemeralMissionGroup() {
+        val oldGroup = state.missionGroupId.ifBlank { "none" }
+
+        state = state.copy(
+            missionGroupId = "",
+            missionGroupLabel = "No active mission group",
+            missionGroupExpiresAt = null,
+            missionGroupActive = false,
+            missionSummary = "Ephemeral mission group cleared"
+        )
+        refreshMissionState()
+
+        appendDebug("ephemeral mission group cleared: $oldGroup")
+        logEvent("Ephemeral mission group cleared: $oldGroup")
+    }
+
     fun createTaskPacket(taskType: AlphaTaskType, targetNodeId: String? = null): MeshPacket {
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
         val taskId = UUID.randomUUID().toString().take(8)
@@ -406,7 +465,9 @@ fun brainServiceStarted() {
                 AlphaTaskType.RESOURCE_STATUS -> "Resource status request from ${identity.displayName}"
                 AlphaTaskType.EVAC_MARKER -> "Evac marker test from ${identity.displayName}"
                 else -> null
-            }
+            },
+            missionGroupId = activeMissionGroupId(),
+            missionExpiresAt = state.missionGroupExpiresAt
         )
 
         val newTask = AlphaTaskState(
@@ -1866,6 +1927,8 @@ Mission mode: ${state.missionModeLabel}
 Infrastructure: ${state.infrastructureLabel}
 Mission summary: ${state.missionSummary}
 Mission alert: ${state.missionAlertLabel}
+Mission group: ${state.missionGroupLabel}
+Mission group expires: ${state.missionGroupExpiresAt ?: "None"}
 Mission readiness: ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}
 Readiness breakdown: ${state.missionReadinessBreakdown}
 Recommended action: ${state.missionRecommendedAction}

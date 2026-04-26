@@ -26,7 +26,9 @@ data class MeshPacket(
     val senderLabel: String? = null,
     val packetNonce: String = UUID.randomUUID().toString(),
     val integrityTag: String? = null,
-    val encryptionMode: String = "none"
+    val encryptionMode: String = "none",
+    val missionGroupId: String? = null,
+    val missionExpiresAt: Long? = null
 ) {
     fun expectedIntegrityTag(): String {
         return computeIntegrityTag(
@@ -41,7 +43,9 @@ data class MeshPacket(
             createdAt = createdAt,
             protocolVersion = protocolVersion,
             senderLabel = senderLabel,
-            packetNonce = packetNonce
+            packetNonce = packetNonce,
+            missionGroupId = missionGroupId,
+            missionExpiresAt = missionExpiresAt
         )
     }
 
@@ -130,6 +134,8 @@ data class MeshPacket(
             put("packetNonce", packetNonce)
             put("integrityTag", resolvedIntegrityTag())
             put("encryptionMode", encryptionMode)
+            put("missionGroupId", missionGroupId)
+            put("missionExpiresAt", missionExpiresAt)
         }.toString()
     }
 
@@ -167,7 +173,13 @@ data class MeshPacket(
                         .takeIf { it.isNotBlank() && it != "null" }
                         ?: UUID.randomUUID().toString(),
                     integrityTag = json.optString("integrityTag").takeIf { it.isNotBlank() && it != "null" },
-                    encryptionMode = json.optString("encryptionMode", "none")
+                    encryptionMode = json.optString("encryptionMode", "none"),
+                    missionGroupId = json.optString("missionGroupId").takeIf { it.isNotBlank() && it != "null" },
+                    missionExpiresAt = if (json.has("missionExpiresAt") && !json.isNull("missionExpiresAt")) {
+                        json.optLong("missionExpiresAt")
+                    } else {
+                        null
+                    }
                 )
             } catch (_: Exception) {
                 null
@@ -186,7 +198,9 @@ data class MeshPacket(
             createdAt: Long,
             protocolVersion: String,
             senderLabel: String?,
-            packetNonce: String
+            packetNonce: String,
+            missionGroupId: String?,
+            missionExpiresAt: Long?
         ): String {
             val source = listOf(
                 packetId,
@@ -200,7 +214,9 @@ data class MeshPacket(
                 createdAt.toString(),
                 protocolVersion,
                 senderLabel.orEmpty(),
-                packetNonce
+                packetNonce,
+                missionGroupId.orEmpty(),
+                missionExpiresAt?.toString().orEmpty()
             ).joinToString("|")
 
             val digest = MessageDigest.getInstance("SHA-256")

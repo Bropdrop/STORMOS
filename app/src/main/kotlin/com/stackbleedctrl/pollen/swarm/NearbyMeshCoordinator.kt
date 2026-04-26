@@ -370,8 +370,13 @@ class NearbyMeshCoordinator @Inject constructor(
                         else -> "none"
                     }
 
+                    val missionGroupState = decryptedPacket.missionGroupId?.let { groupId ->
+                        val expiry = decryptedPacket.missionExpiresAt?.toString() ?: "unknown"
+                        " · mission=$groupId · expires=$expiry"
+                    } ?: ""
+
                     emitMeshStatus(
-                        "Packet security: ${decryptedPacket.taskType ?: decryptedPacket.type.name} from $packetSender · age=${packetAgeMs}ms · integrity=$integrityState · encryption=$encryptionState"
+                        "Packet security: ${decryptedPacket.taskType ?: decryptedPacket.type.name} from $packetSender · age=${packetAgeMs}ms · integrity=$integrityState · encryption=$encryptionState$missionGroupState"
                     )
 
                     if (!decryptedPacket.integrityValid()) {
@@ -391,6 +396,15 @@ class NearbyMeshCoordinator @Inject constructor(
                     if (decryptedPacket.isStale(maxPacketAgeMs)) {
                         emitMeshStatus(
                             "Packet rejected: stale ${decryptedPacket.taskType ?: decryptedPacket.type.name} · age=${packetAgeMs}ms"
+                        )
+                        return
+                    }
+
+                    if (decryptedPacket.missionExpiresAt != null &&
+                        System.currentTimeMillis() > decryptedPacket.missionExpiresAt
+                    ) {
+                        emitMeshStatus(
+                            "Packet rejected: expired mission group ${decryptedPacket.missionGroupId ?: "unknown"}"
                         )
                         return
                     }

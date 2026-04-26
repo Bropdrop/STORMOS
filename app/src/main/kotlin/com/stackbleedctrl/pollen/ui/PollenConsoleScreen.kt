@@ -60,6 +60,8 @@ fun PollenConsoleScreen(
     missionReadinessLabel: String = "Offline ready",
     missionReadinessBreakdown: String = "Peer=no · Route=no · Trust=no · Key=no · Nav=no",
     missionRecommendedAction: String = "Start brain and scan for peers",
+    missionGroupLabel: String = "No active mission group",
+    missionGroupActive: Boolean = false,
     pendingCoordinateRequestLabel: String = "",
     pendingCoordinateRequestTaskId: String = "",
     pendingCoordinateRequestAt: Long? = null,
@@ -132,6 +134,8 @@ fun PollenConsoleScreen(
     onRunAlphaVerification: () -> Unit = {},
     onSharePendingCoordinates: () -> Unit = {},
     onDenyCoordinateRequest: () -> Unit = {},
+    onStartEphemeralMissionGroup: () -> Unit = {},
+    onClearEphemeralMissionGroup: () -> Unit = {},
     onStartFieldTest: () -> Unit = {},
     onMarkFieldDistanceCheck: () -> Unit = {},
     onEndFieldTest: () -> Unit = {}
@@ -183,8 +187,27 @@ fun PollenConsoleScreen(
                 InfoLine("Readiness", missionReadinessLabel)
                 InfoLine("Breakdown", missionReadinessBreakdown)
                 InfoLine("Recommended action", missionRecommendedAction)
+                InfoLine("Mission group", missionGroupLabel)
                 InfoLine("Infrastructure", infrastructureLabel)
                 InfoLine("Mission summary", missionSummary)
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = if (missionGroupActive) "Mission Group Active" else "Start Ephemeral Mission Group",
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    onStartEphemeralMissionGroup()
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Clear Mission Group",
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    onClearEphemeralMissionGroup()
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
