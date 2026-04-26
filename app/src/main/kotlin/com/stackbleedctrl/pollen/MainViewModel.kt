@@ -15,6 +15,7 @@ import com.stackbleedctrl.pollen.mesh.MeshCrypto
 import com.stackbleedctrl.pollen.mesh.MeshPacket
 import com.stackbleedctrl.pollen.mesh.MeshPacketType
 import com.stackbleedctrl.pollen.sdk.PollenSdk
+import com.stackbleedctrl.pollen.security.MissionAuditLog
 import com.stackbleedctrl.pollen.security.SensitiveTaskPolicy
 import com.stackbleedctrl.pollen.seek.BleSeekScanner
 import com.stackbleedctrl.pollen.seek.SeekBleContact
@@ -43,6 +44,7 @@ import kotlin.math.PI
 class MainViewModel @Inject constructor(
     private val sdk: PollenSdk,
     private val sensitiveTaskPolicy: SensitiveTaskPolicy,
+    private val missionAuditLog: MissionAuditLog,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 

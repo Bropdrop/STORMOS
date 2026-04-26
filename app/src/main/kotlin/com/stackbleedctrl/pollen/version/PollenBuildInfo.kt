@@ -1,7 +1,7 @@
 package com.stackbleedctrl.pollen.version
 
 object PollenBuildInfo {
-    const val APP_VERSION_LABEL = "Alpha 2.4-dev"
+    const val APP_VERSION_LABEL = "Alpha 2.7-dev"
     const val PROTOCOL_VERSION = "0.5"
     const val TASK_LAYER_VERSION = 1
     const val AI_LAYER_VERSION = 1

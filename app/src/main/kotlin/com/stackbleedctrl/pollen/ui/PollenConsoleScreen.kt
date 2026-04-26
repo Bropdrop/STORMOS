@@ -129,7 +129,7 @@ fun PollenConsoleScreen(
     lastDisconnectedAt: Long? = null,
     lastReconnectedAt: Long? = null,
     reconnectCount: Int = 0,
-    buildLabel: String = "Alpha 2.4-dev",
+    buildLabel: String = "Alpha 2.7-dev",
     protocolLabel: String = "0.5",
     fullTestRunning: Boolean = false,
     rangeProbeRunning: Boolean = false,
