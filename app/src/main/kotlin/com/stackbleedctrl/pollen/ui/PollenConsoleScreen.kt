@@ -25,6 +25,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -174,7 +178,7 @@ fun PollenConsoleScreen(
                 InfoLine("Pairing", keyModeLabel)
                 InfoLine("Encryption", encryptionModeLabel)
                 InfoLine("Compatibility", compatibilityStatus)
-                InfoLine("Location policy", "Trusted peer only")
+                InfoLine("Location policy", "Explicit approval only")
                 InfoLine("AI action", aiRecommendedAction)
             }
 
@@ -194,6 +198,7 @@ fun PollenConsoleScreen(
                 InfoLine("Last relay", lastRelayLabel)
                 InfoLine("Infrastructure", infrastructureLabel)
                 InfoLine("Mission summary", missionSummary)
+                InfoLine("Console", "Field-test mode · advanced panels collapsed")
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -321,10 +326,10 @@ fun PollenConsoleScreen(
                 InfoLine("Range probe", if (rangeProbeRunning) "$rangeProbeSent/$rangeProbeTotal running" else "Ready")
             }
 
-            PremiumPanel {
-                SectionTitle("FIELD DISTANCE TEST")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "FIELD DISTANCE TEST",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Status", if (fieldTestRunning) "Running" else "Ready")
                 InfoLine("Checks", fieldTestCheckCount.toString())
@@ -358,10 +363,10 @@ fun PollenConsoleScreen(
                 )
             }
 
-            PremiumPanel {
-                SectionTitle("CONNECTION STABILITY")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "CONNECTION STABILITY",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Uptime", displayDurationFrom(connectionStartedAt))
                 InfoLine("Reconnects", reconnectCount.toString())
@@ -369,10 +374,10 @@ fun PollenConsoleScreen(
                 InfoLine("Last reconnect", displayTimestamp(lastReconnectedAt))
             }
 
-            PremiumPanel {
-                SectionTitle("TESTER REPORT")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "TESTER REPORT",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Build", buildLabel)
                 InfoLine("Peer", if (peerCount > 0) "Visible" else "Not visible")
@@ -383,10 +388,10 @@ fun PollenConsoleScreen(
                 InfoLine("Trust", trustedPeerLabel.ifBlank { "Untrusted" })
             }
 
-            PremiumPanel {
-                SectionTitle("DEVICE IDENTITY")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "DEVICE IDENTITY",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Name", identity?.displayName ?: "POLLEN Node")
                 InfoLine("Node ID", identity?.nodeId ?: "Creating identity")
@@ -396,10 +401,10 @@ fun PollenConsoleScreen(
                 InfoLine("Protocol", protocolLabel)
             }
 
-            PremiumPanel {
-                SectionTitle("BRAIN STATUS")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "BRAIN STATUS",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Current test", visibleIntent)
                 InfoLine("Last decision", visibleDecision)
@@ -407,10 +412,10 @@ fun PollenConsoleScreen(
                 InfoLine("Peer count", peerCount.toString())
             }
 
-            PremiumPanel {
-                SectionTitle("AI MESH HEALTH")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "AI MESH HEALTH",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Score", "$aiHealthScore/100")
                 InfoLine("Assessment", aiHealthLabel(aiHealthScore))
@@ -419,10 +424,10 @@ fun PollenConsoleScreen(
                 InfoLine("Confidence", "${(aiConfidence * 100).toInt()}%")
             }
 
-            PremiumPanel {
-                SectionTitle("PEER COMPATIBILITY")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "PEER COMPATIBILITY",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Status", compatibilityStatus)
                 InfoLine("Capability", peerCapabilitySummary)
@@ -469,10 +474,10 @@ fun PollenConsoleScreen(
                 )
             }
 
-            PremiumPanel {
-                SectionTitle("DEMO CONTROLS")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "DEMO CONTROLS",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Recommended flow", "Start Brain → Check Compatibility → Run Demo Sequence")
                 InfoLine("Safe task", recommendedSafeTask)
@@ -515,10 +520,10 @@ fun PollenConsoleScreen(
                 onClick = onExportLogs
             )
 
-            PremiumPanel {
-                SectionTitle("MESH NETWORK")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "MESH NETWORK",
+                initiallyExpanded = false
+            ) {
 
                 InfoLine("Connection", if (connected) "Connected" else "Searching")
                 InfoLine("Visible peers", peerCount.toString())
@@ -527,10 +532,10 @@ fun PollenConsoleScreen(
                 InfoLine("Queue", "${tasks.count { it.status.name == "PENDING" }} pending")
             }
 
-            PremiumPanel {
-                SectionTitle("ALPHA TASK CONTROLS")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "MISSION ACTIONS",
+                initiallyExpanded = true
+            ) {
 
                 GoldButton("Device Status") {
                     onAlphaTask(AlphaTaskType.DEVICE_STATUS)
@@ -647,10 +652,10 @@ fun PollenConsoleScreen(
                 }
             }
 
-            PremiumPanel {
-                SectionTitle("TASK CONSOLE")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "TASK CONSOLE",
+                initiallyExpanded = false
+            ) {
 
                 if (tasks.isEmpty()) {
                     InfoLine("Status", "No alpha tasks yet")
@@ -662,10 +667,10 @@ fun PollenConsoleScreen(
                 }
             }
 
-            PremiumPanel {
-                SectionTitle("EVENT FEED")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "EVENT FEED",
+                initiallyExpanded = false
+            ) {
 
                 if (eventLog.isEmpty()) {
                     InfoLine("Status", "Waiting for mesh events")
@@ -676,10 +681,10 @@ fun PollenConsoleScreen(
                 }
             }
 
-            PremiumPanel {
-                SectionTitle("DEBUG LOG")
-
-                Spacer(modifier = Modifier.height(12.dp))
+            CollapsiblePanel(
+                title = "DEBUG LOG",
+                initiallyExpanded = false
+            ) {
 
                 if (debugLines.isEmpty()) {
                     InfoLine("Status", "Waiting for tester activity")
@@ -789,6 +794,44 @@ private fun Header(
                 color = TextPrimary,
                 style = MaterialTheme.typography.titleMedium
             )
+        }
+    }
+}
+
+@Composable
+private fun CollapsiblePanel(
+    title: String,
+    initiallyExpanded: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+
+    PremiumPanel {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SectionTitle(title)
+
+            Button(
+                onClick = { expanded = !expanded },
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFE7E3DA),
+                    contentColor = Color(0xFF101318)
+                )
+            ) {
+                Text(
+                    text = if (expanded) "Hide" else "Show",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        if (expanded) {
+            Spacer(modifier = Modifier.height(12.dp))
+            content()
         }
     }
 }
