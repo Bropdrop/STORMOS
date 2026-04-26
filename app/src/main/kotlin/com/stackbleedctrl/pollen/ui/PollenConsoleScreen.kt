@@ -282,19 +282,24 @@ fun PollenConsoleScreen(
                 InfoLine("Freshness", peerFreshnessLabel)
                 InfoLine("Encryption", encryptionModeLabel)
                 InfoLine("Navigation", lastPeerCoordinateNavigationSummary)
-                InfoLine("Peer coordinates", lastPeerCoordinateLabel)
-                InfoLine("Distance estimate", lastPeerCoordinateDistanceLabel)
-                InfoLine("Bearing", lastPeerCoordinateBearingLabel)
-                InfoLine("Peer fix age", lastPeerCoordinateFixAgeLabel)
-                InfoLine("Fix quality", lastPeerCoordinateQualityLabel)
-                InfoLine("Accuracy", lastPeerCoordinateAccuracyLabel)
-                InfoLine("Fix confidence", lastPeerCoordinateConfidenceLabel)
-                InfoLine("Coordinate freshness", lastPeerCoordinateFreshnessLabel)
-                InfoLine("Received age", displayDurationFrom(lastPeerCoordinateReceivedAt))
+
+                if (lastPeerCoordinateLabel != "None") {
+                    InfoLine("Peer coordinates", lastPeerCoordinateLabel)
+                    InfoLine("Distance estimate", lastPeerCoordinateDistanceLabel)
+                    InfoLine("Bearing", lastPeerCoordinateBearingLabel)
+                    InfoLine("Peer fix age", lastPeerCoordinateFixAgeLabel)
+                    InfoLine("Fix quality", lastPeerCoordinateQualityLabel)
+                    InfoLine("Accuracy", lastPeerCoordinateAccuracyLabel)
+                    InfoLine("Fix confidence", lastPeerCoordinateConfidenceLabel)
+                    InfoLine("Coordinate freshness", lastPeerCoordinateFreshnessLabel)
+                    InfoLine("Received age", displayDurationFrom(lastPeerCoordinateReceivedAt))
+                } else {
+                    InfoLine("Coordinate status", "No peer coordinate fix yet")
+                }
             }
 
             PremiumPanel {
-                SectionTitle("SEEK / DISTRESS FOUNDATION")
+                SectionTitle("SEEK / RESCUE MODE")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -312,7 +317,7 @@ fun PollenConsoleScreen(
                 InfoLine("BLE contacts", seekBleContactCount.toString())
                 InfoLine("SEEK reports sent", seekContactBroadcastCount.toString())
                 InfoLine("Last SEEK report", lastSeekBroadcastLabel)
-                InfoLine("Safety", "Passive report/log/relay only · no identity extraction")
+                InfoLine("Safety", "Anonymous presence only · no identity extraction")
 
                 Spacer(modifier = Modifier.height(8.dp))
 

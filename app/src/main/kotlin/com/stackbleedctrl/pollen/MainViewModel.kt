@@ -756,6 +756,21 @@ fun brainServiceStarted() {
         logEvent("Peer coordinates received: $sender · $navigationSummary · accuracy=$accuracyLabel")
     }
 
+    private fun compactPayloadForLog(payload: String?, maxLength: Int = 140): String {
+        if (payload.isNullOrBlank()) return "No payload"
+
+        val normalized = payload
+            .replace("\n", " ")
+            .replace("\r", " ")
+            .trim()
+
+        return if (normalized.length <= maxLength) {
+            normalized
+        } else {
+            normalized.take(maxLength) + "..."
+        }
+    }
+
     fun onTaskResult(packet: MeshPacket) {
         val taskId = packet.taskId ?: return
         val existingTask = state.tasks.firstOrNull { it.taskId == taskId }
@@ -869,8 +884,10 @@ fun brainServiceStarted() {
 
         val updatedTask = updatedTasks.firstOrNull { it.taskId == taskId }
 
-        appendDebug("task result: ${packet.taskType} ${packet.payload}")
-        logEvent("Task result: ${packet.taskType} → ${packet.payload}")
+        val compactResultPayload = compactPayloadForLog(packet.payload)
+
+        appendDebug("task result: ${packet.taskType} $compactResultPayload")
+        logEvent("Task result: ${packet.taskType} → $compactResultPayload")
         runAi(
             AiSignal(
                 type = AiSignalType.TASK_RESULT,
@@ -879,7 +896,7 @@ fun brainServiceStarted() {
                 meshStatus = state.meshStatus,
                 trustedPeerLabel = state.trustedPeerLabel,
                 taskType = packet.taskType,
-                payload = packet.payload,
+                payload = compactResultPayload,
                 success = packet.success,
                 latencyMs = updatedTask?.latencyMs
             )
