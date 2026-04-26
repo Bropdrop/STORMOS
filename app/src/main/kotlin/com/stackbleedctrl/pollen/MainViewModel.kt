@@ -120,6 +120,32 @@ class MainViewModel @Inject constructor(
 
                 appendDebug("distress/rescue signal received: $label")
                 logEvent("Distress/rescue signal received: $label")
+            } else if (status.startsWith("POLLEN_SEEK_CONTACT|")) {
+                val parts = status.removePrefix("POLLEN_SEEK_CONTACT|").split("|")
+                val taskName = parts.getOrNull(0).orEmpty().ifBlank { "UNKNOWN" }
+                val sender = parts.getOrNull(1).orEmpty().ifBlank { "Unknown node" }
+                val payload = parts.getOrNull(2).orEmpty().ifBlank { "No payload" }
+
+                val rssiRegex = Regex("RSSI=([-0-9]+)")
+                val rssi = rssiRegex.find(payload)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                val confidence = rssi?.let { seekConfidenceForRssi(it) } ?: "Unknown"
+
+                val contactLabel = "$taskName from $sender · $payload"
+
+                state = state.copy(
+                    seekModeLabel = "Active",
+                    seekSummary = "SEEK contact reported by peer",
+                    seekContactLabel = contactLabel,
+                    seekContactRssiLabel = rssi?.let { "${it}dBm" } ?: "Unknown",
+                    seekContactConfidenceLabel = confidence,
+                    seekContactLastSeenAt = System.currentTimeMillis(),
+                    missionAlertLabel = "SEEK contact reported",
+                    missionSummary = "SEEK contact reported · $confidence confidence"
+                )
+                refreshMissionState()
+
+                appendDebug("SEEK contact reported: $contactLabel")
+                logEvent("SEEK contact reported: $contactLabel · confidence=$confidence")
             } else if (status.startsWith("POLLEN_COORDINATE_REQUEST|")) {
                 val parts = status.removePrefix("POLLEN_COORDINATE_REQUEST|").split("|")
                 val requester = parts.getOrNull(0).orEmpty().trim()
@@ -1136,7 +1162,7 @@ fun brainServiceStarted() {
         appendDebug("SEEK simulated contact: rssi=$rssi confidence=$confidence")
         logEvent("SEEK simulated device-presence contact: rssi=$rssi · confidence=$confidence")
 
-        sendAlphaTask(AlphaTaskType.DEVICE_PRESENCE_REPORT)
+        sendBroadcastMissionTask(AlphaTaskType.DEVICE_PRESENCE_REPORT)
     }
 
     fun clearSeekAndDistressState() {
@@ -1422,7 +1448,8 @@ fun brainServiceStarted() {
     private fun shouldBroadcastMissionTask(taskType: AlphaTaskType): Boolean {
         return taskType == AlphaTaskType.DISTRESS_BEACON ||
             taskType == AlphaTaskType.RESCUE_FLAG ||
-            taskType == AlphaTaskType.DRONE_RELAY_CONTACT
+            taskType == AlphaTaskType.DRONE_RELAY_CONTACT ||
+            taskType == AlphaTaskType.DEVICE_PRESENCE_REPORT
     }
 
     private fun sendBroadcastMissionTask(taskType: AlphaTaskType) {

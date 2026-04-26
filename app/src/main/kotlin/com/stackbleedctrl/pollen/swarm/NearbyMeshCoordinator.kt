@@ -506,6 +506,18 @@ class NearbyMeshCoordinator @Inject constructor(
                                     val taskName = decryptedPacket.taskType ?: "UNKNOWN"
                                     emitMeshStatus("POLLEN_DISTRESS_SIGNAL|$taskName|$sender")
                                 }
+
+                                AlphaTaskType.DEVICE_PRESENCE_REPORT.name,
+                                AlphaTaskType.SEEK_SCAN.name -> {
+                                    val sender = decryptedPacket.senderLabel ?: decryptedPacket.fromNodeId
+                                    val taskName = decryptedPacket.taskType ?: "UNKNOWN"
+                                    val payload = decryptedPacket.payload
+                                        ?.replace("|", "/")
+                                        ?.take(120)
+                                        ?: "No payload"
+
+                                    emitMeshStatus("POLLEN_SEEK_CONTACT|$taskName|$sender|$payload")
+                                }
                             }
 
                             if (isSensitiveTask(decryptedPacket)) {
