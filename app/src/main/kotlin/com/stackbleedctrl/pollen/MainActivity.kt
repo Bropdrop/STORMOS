@@ -83,6 +83,8 @@ class MainActivity : ComponentActivity() {
                 seekContactLastSeenAt = uiState.seekContactLastSeenAt,
                 seekBleScannerLabel = uiState.seekBleScannerLabel,
                 seekBleContactCount = uiState.seekBleContactCount,
+                seekContactBroadcastCount = uiState.seekContactBroadcastCount,
+                lastSeekBroadcastLabel = uiState.lastSeekBroadcastLabel,
                 pendingCoordinateRequestLabel = uiState.pendingCoordinateRequestLabel,
                 pendingCoordinateRequestTaskId = uiState.pendingCoordinateRequestTaskId,
                 pendingCoordinateRequestAt = uiState.pendingCoordinateRequestAt,

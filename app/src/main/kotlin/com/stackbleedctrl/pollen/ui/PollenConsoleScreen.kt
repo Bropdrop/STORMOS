@@ -80,6 +80,8 @@ fun PollenConsoleScreen(
     seekContactLastSeenAt: Long? = null,
     seekBleScannerLabel: String = "Stopped",
     seekBleContactCount: Int = 0,
+    seekContactBroadcastCount: Int = 0,
+    lastSeekBroadcastLabel: String = "No SEEK reports broadcast",
     pendingCoordinateRequestLabel: String = "",
     pendingCoordinateRequestTaskId: String = "",
     pendingCoordinateRequestAt: Long? = null,
@@ -308,6 +310,8 @@ fun PollenConsoleScreen(
                 InfoLine("Contact age", displayDurationFrom(seekContactLastSeenAt))
                 InfoLine("BLE scanner", seekBleScannerLabel)
                 InfoLine("BLE contacts", seekBleContactCount.toString())
+                InfoLine("SEEK reports sent", seekContactBroadcastCount.toString())
+                InfoLine("Last SEEK report", lastSeekBroadcastLabel)
                 InfoLine("Safety", "Passive report/log/relay only · no identity extraction")
 
                 Spacer(modifier = Modifier.height(8.dp))

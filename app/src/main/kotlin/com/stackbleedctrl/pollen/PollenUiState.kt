@@ -50,6 +50,8 @@ data class PollenUiState(
     val seekContactLastSeenAt: Long? = null,
     val seekBleScannerLabel: String = "Stopped",
     val seekBleContactCount: Int = 0,
+    val seekContactBroadcastCount: Int = 0,
+    val lastSeekBroadcastLabel: String = "No SEEK reports broadcast",
 
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",

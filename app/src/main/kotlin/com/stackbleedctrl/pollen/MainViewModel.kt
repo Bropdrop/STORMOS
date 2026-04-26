@@ -56,6 +56,8 @@ class MainViewModel @Inject constructor(
             handleBleSeekContact(contact)
         }
     }
+    private val recentSeekContactBroadcasts = mutableMapOf<String, Long>()
+    private val seekContactBroadcastCooldownMs = 30_000L
     private var lastAiPeerCount: Int? = null
 
     var state by mutableStateOf(
@@ -1140,6 +1142,62 @@ fun brainServiceStarted() {
         sendBroadcastMissionTask(AlphaTaskType.RESCUE_FLAG)
     }
 
+    private fun shouldBroadcastSeekContact(contact: SeekBleContact): Boolean {
+        val now = System.currentTimeMillis()
+        val lastBroadcastAt = recentSeekContactBroadcasts[contact.anonymousId]
+
+        if (lastBroadcastAt != null && now - lastBroadcastAt < seekContactBroadcastCooldownMs) {
+            return false
+        }
+
+        recentSeekContactBroadcasts[contact.anonymousId] = now
+
+        val expired = recentSeekContactBroadcasts
+            .filterValues { now - it > 5 * 60 * 1000L }
+            .keys
+
+        expired.forEach { recentSeekContactBroadcasts.remove(it) }
+
+        return true
+    }
+
+    private fun broadcastSeekContactReport(
+        contact: SeekBleContact,
+        confidence: String
+    ) {
+        if (!shouldBroadcastSeekContact(contact)) {
+            return
+        }
+
+        val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
+        val localLabel = "${identity.displayName} · ${identity.nodeId.takeLast(4)}"
+        val groupId = activeMissionGroupId()
+
+        val payload = "Anonymous device-presence report · contact=${contact.anonymousId} · RSSI=${contact.rssi}dBm · confidence=$confidence · source=BLE_SEEK"
+
+        val packet = MeshPacket(
+            type = MeshPacketType.TASK_REQUEST,
+            fromNodeId = identity.nodeId,
+            taskType = AlphaTaskType.DEVICE_PRESENCE_REPORT.name,
+            senderLabel = localLabel,
+            payload = payload,
+            missionGroupId = groupId,
+            missionExpiresAt = state.missionGroupExpiresAt
+        )
+
+        viewModelScope.launch {
+            sdk.sendMeshPacket(packet.toJson())
+
+            state = state.copy(
+                seekContactBroadcastCount = state.seekContactBroadcastCount + 1,
+                lastSeekBroadcastLabel = "${contact.anonymousId} · RSSI=${contact.rssi}dBm · $confidence"
+            )
+
+            appendDebug("BLE SEEK contact broadcast: ${contact.anonymousId} rssi=${contact.rssi} confidence=$confidence")
+            logEvent("BLE SEEK contact broadcast: anonymous=${contact.anonymousId} · rssi=${contact.rssi} · confidence=$confidence")
+        }
+    }
+
     private fun handleBleSeekContact(contact: SeekBleContact) {
         val confidence = seekConfidenceForRssi(contact.rssi)
         val label = "BLE contact ${contact.anonymousId} · RSSI=${contact.rssi}dBm"
@@ -1159,6 +1217,11 @@ fun brainServiceStarted() {
 
         appendDebug("BLE SEEK contact: ${contact.anonymousId} rssi=${contact.rssi} confidence=$confidence")
         logEvent("BLE SEEK contact: anonymous=${contact.anonymousId} · rssi=${contact.rssi} · confidence=$confidence")
+
+        broadcastSeekContactReport(
+            contact = contact,
+            confidence = confidence
+        )
     }
 
     fun startBleSeekScan() {
@@ -1243,6 +1306,8 @@ fun brainServiceStarted() {
             seekContactLastSeenAt = null,
             seekBleScannerLabel = "Stopped",
             seekBleContactCount = 0,
+            seekContactBroadcastCount = 0,
+            lastSeekBroadcastLabel = "No SEEK reports broadcast",
             missionSummary = "SEEK/distress state cleared"
         )
         refreshMissionState()
@@ -2209,6 +2274,8 @@ SEEK confidence: ${state.seekContactConfidenceLabel}
 SEEK last seen: ${state.seekContactLastSeenAt ?: "None"}
 BLE scanner: ${state.seekBleScannerLabel}
 BLE contact count: ${state.seekBleContactCount}
+SEEK broadcasts: ${state.seekContactBroadcastCount}
+Last SEEK broadcast: ${state.lastSeekBroadcastLabel}
 Mission readiness: ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}
 Readiness breakdown: ${state.missionReadinessBreakdown}
 Recommended action: ${state.missionRecommendedAction}
