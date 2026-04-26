@@ -884,7 +884,7 @@ private fun Header(
 
             Text(
                 text = if (connected) {
-                    "Connected • $peerCount Peer"
+                    "Peer Visible • $peerCount"
                 } else {
                     "Searching"
                 },

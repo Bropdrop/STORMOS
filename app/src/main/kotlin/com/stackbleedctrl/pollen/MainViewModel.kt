@@ -344,11 +344,11 @@ fun brainServiceStarted() {
 
         val score = (
             25 +
-                if (hasPeer) 15 else 0 +
-                if (hasFreshRoute) 15 else 0 +
-                if (hasTrust) 20 else 0 +
-                if (hasPeerKey) 15 else 0 +
-                if (hasNavigationFix) 10 else 0
+                (if (hasPeer) 15 else 0) +
+                (if (hasFreshRoute) 15 else 0) +
+                (if (hasTrust) 20 else 0) +
+                (if (hasPeerKey) 15 else 0) +
+                (if (hasNavigationFix) 10 else 0)
             ).coerceIn(0, 100)
 
         val summary = when {

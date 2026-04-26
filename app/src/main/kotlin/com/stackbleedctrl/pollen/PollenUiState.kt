@@ -100,8 +100,8 @@ data class PollenUiState(
     val lastReconnectedAt: Long? = null,
     val reconnectCount: Int = 0,
 
-    val buildLabel: String = "Alpha 1.0-dev",
-    val protocolLabel: String = "0.2",
+    val buildLabel: String = "Alpha 2.4-dev",
+    val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,
     val tasks: List<AlphaTaskState> = emptyList(),
