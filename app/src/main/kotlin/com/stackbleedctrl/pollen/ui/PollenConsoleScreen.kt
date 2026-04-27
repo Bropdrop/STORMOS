@@ -95,6 +95,10 @@ fun PollenConsoleScreen(
     lastPeerCoordinateConfidenceLabel: String = "Unknown",
     lastPeerCoordinateNavigationSummary: String = "No peer navigation fix",
     lastPeerCoordinateReceivedAt: Long? = null,
+    localLocationReadinessLabel: String = "Unknown",
+    localLocationFixLabel: String = "No local fix checked",
+    localLocationAccuracyLabel: String = "Unknown",
+    localLocationAgeLabel: String = "Unknown",
     lastIntent: String = "Mesh Health Check",
     lastDecision: String = "Waiting",
     meshStatus: String = "Idle",
@@ -154,6 +158,7 @@ fun PollenConsoleScreen(
     onRunAlphaVerification: () -> Unit = {},
     onSharePendingCoordinates: () -> Unit = {},
     onDenyCoordinateRequest: () -> Unit = {},
+    onRefreshLocalLocationReadiness: () -> Unit = {},
     onStartEphemeralMissionGroup: () -> Unit = {},
     onClearEphemeralMissionGroup: () -> Unit = {},
     onActivateSeekMode: () -> Unit = {},
@@ -422,7 +427,7 @@ fun PollenConsoleScreen(
                     InfoLine("Coordinate freshness", lastPeerCoordinateFreshnessLabel)
                     InfoLine("Received age", displayDurationFrom(lastPeerCoordinateReceivedAt))
                 } else {
-                    InfoLine("Coordinate status", "No peer coordinate fix yet")
+                    InfoLine("Coordinate status", "No peer coordinate fix yet · check sender local location readiness")
                 }
             }
 
@@ -501,6 +506,25 @@ fun PollenConsoleScreen(
                     text = "Clear SEEK / Distress State",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onClearSeekState
+                )
+            }
+
+            PremiumPanel {
+                SectionTitle("LOCAL LOCATION READINESS")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                InfoLine("Ready to share", localLocationReadinessLabel)
+                InfoLine("Local fix", localLocationFixLabel)
+                InfoLine("Accuracy", localLocationAccuracyLabel)
+                InfoLine("Fix age", localLocationAgeLabel)
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Refresh My Location Readiness",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRefreshLocalLocationReadiness
                 )
             }
 

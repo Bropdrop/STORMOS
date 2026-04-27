@@ -68,6 +68,11 @@ data class PollenUiState(
     val lastPeerCoordinateNavigationSummary: String = "No peer navigation fix",
     val lastPeerCoordinateReceivedAt: Long? = null,
 
+    val localLocationReadinessLabel: String = "Unknown",
+    val localLocationFixLabel: String = "No local fix checked",
+    val localLocationAccuracyLabel: String = "Unknown",
+    val localLocationAgeLabel: String = "Unknown",
+
     val aiSummary: String = "AI waiting for mesh events",
     val aiRecommendedAction: String = "OBSERVE",
     val aiConfidence: Float = 0f,

@@ -692,6 +692,47 @@ fun brainServiceStarted() {
         return "${cardinalDirection(degrees)} · ${degrees.roundToInt()}°"
     }
 
+    fun refreshLocalLocationReadiness() {
+        val snapshot = locationProvider.getLastKnownLocation()
+
+        if (snapshot == null) {
+            state = state.copy(
+                localLocationReadinessLabel = "Not ready",
+                localLocationFixLabel = "No local location fix available",
+                localLocationAccuracyLabel = "Unknown",
+                localLocationAgeLabel = "Unknown",
+                missionSummary = "Location not ready: open Maps/location provider for GPS lock"
+            )
+            refreshMissionState()
+
+            appendDebug("local location readiness: no fix")
+            logEvent("Local location readiness checked: no fix available")
+            return
+        }
+
+        val ageMs = snapshot.ageMs
+        val ageLabel = formatAgeMs(ageMs)
+        val accuracyLabel = snapshot.accuracyMeters?.let { "${it.roundToInt()}m" } ?: "Unknown"
+
+        val readiness = when {
+            ageMs <= 120_000L -> "Ready"
+            ageMs <= 10 * 60 * 1000L -> "Aging"
+            else -> "Stale"
+        }
+
+        state = state.copy(
+            localLocationReadinessLabel = readiness,
+            localLocationFixLabel = "Lat=${snapshot.latitude}, Lng=${snapshot.longitude}",
+            localLocationAccuracyLabel = accuracyLabel,
+            localLocationAgeLabel = ageLabel,
+            missionSummary = "Local location readiness: $readiness"
+        )
+        refreshMissionState()
+
+        appendDebug("local location readiness: $readiness age=$ageLabel accuracy=$accuracyLabel")
+        logEvent("Local location readiness checked: $readiness · age=$ageLabel · accuracy=$accuracyLabel")
+    }
+
     private fun updatePeerCoordinateState(packet: MeshPacket) {
         if (packet.taskType != AlphaTaskType.REQUEST_COORDINATES.name || packet.success != true) {
             return
@@ -2345,6 +2386,13 @@ Fix quality: ${state.lastPeerCoordinateQualityLabel}
 Accuracy: ${state.lastPeerCoordinateAccuracyLabel}
 Confidence: ${state.lastPeerCoordinateConfidenceLabel}
 Received at: ${state.lastPeerCoordinateReceivedAt ?: "None"}
+
+LOCAL LOCATION READINESS
+------------------------
+Readiness: ${state.localLocationReadinessLabel}
+Fix: ${state.localLocationFixLabel}
+Accuracy: ${state.localLocationAccuracyLabel}
+Age: ${state.localLocationAgeLabel}
 
 MESH SUMMARY
 ------------
