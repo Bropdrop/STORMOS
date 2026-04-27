@@ -204,6 +204,134 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
+                SectionTitle("MISSION COMMAND CENTER")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                InfoLine("Mission mode", missionModeLabel)
+                InfoLine("Readiness", "$missionReadinessScore/100 · $missionReadinessLabel")
+                InfoLine("Recommended", missionRecommendedAction)
+                InfoLine("Alert", missionAlertLabel)
+                InfoLine("Peer", selectedPeerLabel.ifBlank { "No selected peer" })
+                InfoLine("Encryption", encryptionModeLabel)
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                GoldButton(
+                    text = "Start Brain / Refresh Mesh",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onStartBrain
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Run Recommended Action",
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    when {
+                        missionRecommendedAction.contains("Start brain", ignoreCase = true) -> {
+                            onStartBrain()
+                        }
+
+                        missionRecommendedAction.contains("Trust", ignoreCase = true) ||
+                            missionRecommendedAction.contains("Re-trust", ignoreCase = true) -> {
+                            onTrustSelectedPeer()
+                        }
+
+                        missionRecommendedAction.contains("Request peer coordinates", ignoreCase = true) ||
+                            missionRecommendedAction.contains("Refresh peer coordinates", ignoreCase = true) -> {
+                            onAlphaTask(AlphaTaskType.REQUEST_COORDINATES)
+                        }
+
+                        missionRecommendedAction.contains("Move closer", ignoreCase = true) ||
+                            missionRecommendedAction.contains("fresh route", ignoreCase = true) -> {
+                            onMeshPing()
+                        }
+
+                        missionRecommendedAction.contains("Mission ready", ignoreCase = true) -> {
+                            onRunMissionDemoSequence()
+                        }
+
+                        missionRecommendedAction.contains("Approve or deny", ignoreCase = true) -> {
+                            // Consent buttons are shown directly in the Coordinate Consent panel.
+                        }
+
+                        else -> {
+                            onMeshPing()
+                        }
+                    }
+                }
+            }
+
+            PremiumPanel {
+                SectionTitle("FIELD ACTIONS")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                GoldButton(
+                    text = "Request Peer Coordinates",
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    onAlphaTask(AlphaTaskType.REQUEST_COORDINATES)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Send Node Check-In",
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    onAlphaTask(AlphaTaskType.NODE_CHECKIN)
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Activate Distress Beacon",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onActivateDistressBeacon
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Activate Rescue Flag",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onActivateRescueFlag
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Start BLE SEEK Scan",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onStartBleSeekScan
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Stop BLE SEEK Scan",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onStopBleSeekScan
+                )
+            }
+
+            PremiumPanel {
+                SectionTitle("LAST RESULT")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                InfoLine("Mission summary", missionSummary)
+                InfoLine("Navigation", lastPeerCoordinateNavigationSummary)
+                InfoLine("SEEK contact", seekContactLabel)
+                InfoLine("Distress signal", lastDistressSignalLabel)
+                InfoLine("Mesh", meshStatus)
+                InfoLine("Last decision", lastDecision)
+            }
+
+            PremiumPanel {
                 SectionTitle("MISSION LAYER")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -529,7 +657,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "PEER COMPATIBILITY",
+                title = "ADVANCED PEER COMPATIBILITY",
                 initiallyExpanded = false
             ) {
 
@@ -579,7 +707,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "DEMO CONTROLS",
+                title = "ADVANCED TEST CONTROLS",
                 initiallyExpanded = false
             ) {
 
@@ -625,7 +753,7 @@ fun PollenConsoleScreen(
             )
 
             CollapsiblePanel(
-                title = "MESH NETWORK",
+                title = "ADVANCED MESH NETWORK",
                 initiallyExpanded = false
             ) {
 
@@ -637,8 +765,8 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "MISSION ACTIONS",
-                initiallyExpanded = true
+                title = "ADVANCED MISSION ACTIONS",
+                initiallyExpanded = false
             ) {
 
                 GoldButton("Device Status") {
@@ -781,7 +909,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "TASK CONSOLE",
+                title = "ADVANCED TASK CONSOLE",
                 initiallyExpanded = false
             ) {
 
@@ -796,7 +924,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "EVENT FEED",
+                title = "ADVANCED EVENT FEED",
                 initiallyExpanded = false
             ) {
 
@@ -810,7 +938,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "DEBUG LOG",
+                title = "ADVANCED DEBUG LOG",
                 initiallyExpanded = false
             ) {
 
