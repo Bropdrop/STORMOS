@@ -48,6 +48,214 @@ import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
 import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
 
 @Composable
+fun PhaseRoadmapCard() {
+    PremiumPanel {
+        SectionTitle("PHASE 2–4 ROADMAP")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Phase 2", "Field useful · status, coordinates, help, SEEK")
+        InfoLine("Phase 3", "Mission layer · groups, relay, queue, trust hardening")
+        InfoLine("Phase 4", "AI field layer · explain, recommend, prioritize")
+        InfoLine("Goal", "Off-grid Android coordination without cell service")
+        InfoLine("Tester rule", "Confirm trust only for devices you recognize")
+    }
+}
+
+@Composable
+fun Phase2FieldTestCard(
+    onDeviceStatus: () -> Unit,
+    onRequestCoordinates: () -> Unit,
+    onActivateDistressBeacon: () -> Unit,
+    onActivateRescueFlag: () -> Unit,
+    onStartSeekScan: () -> Unit,
+    onNodeCheckIn: () -> Unit
+) {
+    PremiumPanel {
+        SectionTitle("PHASE 2 FIELD TEST")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Goal", "Prove useful phone-to-phone off-grid coordination")
+        InfoLine("Step 1", "Start Brain on both phones")
+        InfoLine("Step 2", "Confirm trusted peer")
+        InfoLine("Step 3", "Send Device Status")
+        InfoLine("Step 4", "Request Peer Coordinates")
+        InfoLine("Step 5", "Activate SEEK / Distress test")
+        InfoLine("Pass", "Peer replies and result appears below")
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        GoldButton(
+            text = "1 · Send Device Status",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onDeviceStatus
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "2 · Request Peer Coordinates",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onRequestCoordinates
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "3 · Send Node Check-In",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onNodeCheckIn
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "4 · Activate Distress Beacon",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onActivateDistressBeacon
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "5 · Activate Rescue Flag",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onActivateRescueFlag
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "6 · Start SEEK Scan",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onStartSeekScan
+        )
+    }
+}
+
+@Composable
+fun Phase3MissionLayerCard(
+    missionGroupLabel: String,
+    relayForwardCount: Int,
+    lastRelayLabel: String,
+    taskRouteReady: Boolean,
+    peerCapabilitySummary: String,
+    recommendedSafeTask: String,
+    encryptionModeLabel: String,
+    onStartEphemeralMissionGroup: () -> Unit,
+    onClearEphemeralMissionGroup: () -> Unit,
+    onRunMissionDemoSequence: () -> Unit
+) {
+    PremiumPanel {
+        SectionTitle("PHASE 3 MISSION LAYER")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Mission group", missionGroupLabel)
+        InfoLine("Relay forwards", relayForwardCount.toString())
+        InfoLine("Last relay", lastRelayLabel)
+        InfoLine("Route", if (taskRouteReady) "Fresh route ready" else "Waiting for route")
+        InfoLine("Capability", peerCapabilitySummary)
+        InfoLine("Safe task", recommendedSafeTask)
+        InfoLine("Encryption", encryptionModeLabel)
+        InfoLine("Queue", "Offline queue / retry hardening target")
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Start Mission Group",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onStartEphemeralMissionGroup
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Run Mission Demo",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onRunMissionDemoSequence
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Clear Mission Group",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onClearEphemeralMissionGroup
+        )
+    }
+}
+
+@Composable
+fun Phase4AiFieldLayerCard(
+    aiSummary: String,
+    aiRecommendedAction: String,
+    aiConfidence: Float,
+    aiHealthScore: Int,
+    missionRecommendedAction: String,
+    missionAlertLabel: String,
+    peerFreshnessLabel: String,
+    trustedPeerLabel: String
+) {
+    PremiumPanel {
+        SectionTitle("PHASE 4 AI FIELD LAYER")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("AI summary", aiSummary)
+        InfoLine("AI action", aiRecommendedAction)
+        InfoLine("AI health", "$aiHealthScore/100 · ${aiHealthLabel(aiHealthScore)}")
+        InfoLine("Confidence", "${(aiConfidence * 100).toInt()}%")
+        InfoLine("Mission recommendation", missionRecommendedAction)
+        InfoLine("Alert", missionAlertLabel)
+        InfoLine("Peer freshness", peerFreshnessLabel)
+        InfoLine("Trust", trustedPeerLabel.ifBlank { "Untrusted" })
+    }
+}
+
+@Composable
+fun TesterTaskResultsCard(tasks: List<AlphaTaskState>) {
+    val recent = tasks.takeLast(5).reversed()
+
+    PremiumPanel {
+        SectionTitle("TESTER EVENT FEED")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (recent.isEmpty()) {
+            InfoLine("Status", "No task results yet")
+            InfoLine("Next", "Send Device Status or PING from another phone")
+        } else {
+            recent.forEach { task ->
+                val label = when (task.taskType) {
+                    AlphaTaskType.PING.name -> "PING / PONG"
+                    AlphaTaskType.DEVICE_STATUS.name -> "DEVICE STATUS"
+                    AlphaTaskType.REQUEST_COORDINATES.name -> "COORDINATE REQUEST"
+                    AlphaTaskType.SHARE_COORDINATES.name -> "COORDINATES SHARED"
+                    AlphaTaskType.NODE_CHECKIN.name -> "NODE CHECK-IN"
+                    AlphaTaskType.DISTRESS_BEACON.name -> "DISTRESS BEACON"
+                    AlphaTaskType.RESCUE_FLAG.name -> "RESCUE FLAG"
+                    AlphaTaskType.SEEK_SCAN.name -> "SEEK SCAN"
+                    else -> task.taskType
+                }
+
+                InfoLine("Task", label)
+                InfoLine("Status", task.status.name)
+                InfoLine("Peer", task.targetPeerLabel ?: task.targetNodeId ?: "Mesh peer")
+                InfoLine("Result", task.result ?: "Waiting for result")
+                if (task.latencyMs != null) {
+                    InfoLine("Latency", "${task.latencyMs}ms")
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+        }
+    }
+}
+
+
+@Composable
 fun PollenConsoleScreen(
     connected: Boolean = false,
     peerCount: Int = 0,
