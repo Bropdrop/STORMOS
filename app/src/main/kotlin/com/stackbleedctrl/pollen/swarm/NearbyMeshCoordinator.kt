@@ -504,6 +504,22 @@ class NearbyMeshCoordinator @Inject constructor(
                         MeshPacketType.TASK_REQUEST -> {
                             emitMeshStatus("TASK_REQUEST ${decryptedPacket.taskType} from ${decryptedPacket.fromNodeId}")
 
+                            if (decryptedPacket.taskType == "REQUEST_COORDINATES") {
+                                val requester = decryptedPacket.senderLabel
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: decryptedPacket.fromNodeId.ifBlank { "Unknown peer" }
+                                val requestTaskId = decryptedPacket.taskId.orEmpty()
+
+                                bus.tryEmit(
+                                    BrainEvent.MeshStatus(
+                                        "POLLEN_COORDINATE_REQUEST|$requester|$requestTaskId"
+                                    )
+                                )
+
+                                emitMeshStatus("COORDINATE_REQUEST pending approval from $requester")
+                                return
+                            }
+
                             when (decryptedPacket.taskType) {
                                 AlphaTaskType.DISTRESS_BEACON.name,
                                 AlphaTaskType.RESCUE_FLAG.name,
