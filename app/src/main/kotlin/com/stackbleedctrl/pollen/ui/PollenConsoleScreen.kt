@@ -48,6 +48,50 @@ import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
 import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
 
 @Composable
+fun MissionHardeningCard(
+    trustedPeerLabel: String,
+    keyModeLabel: String,
+    encryptionModeLabel: String,
+    compatibilityStatus: String,
+    peerProtocolVersion: String,
+    peerSupportedTasks: String,
+    taskRouteReady: Boolean
+) {
+    val trustReady = trustedPeerLabel.isNotBlank()
+    val encryptionIsAlpha = encryptionModeLabel.contains("none", ignoreCase = true) ||
+        encryptionModeLabel.contains("fallback", ignoreCase = true) ||
+        encryptionModeLabel.contains("off", ignoreCase = true)
+
+    PremiumPanel {
+        SectionTitle("MISSION HARDENING STATUS")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Trust gate", if (trustReady) "Enabled · trusted peer selected" else "Action needed · confirm trusted peer")
+        InfoLine("Pairing", keyModeLabel)
+        InfoLine("Encryption", if (encryptionIsAlpha) "ALPHA WARNING · $encryptionModeLabel" else "Enabled · $encryptionModeLabel")
+        InfoLine("Compatibility", compatibilityStatus)
+        InfoLine("Protocol", peerProtocolVersion)
+        InfoLine("Route", if (taskRouteReady) "Fresh trusted route ready" else "No fresh trusted route")
+        InfoLine(
+            "Field rule",
+            if (encryptionIsAlpha) {
+                "Use for controlled alpha tests only until encryption hardening is complete"
+            } else {
+                "Ready for stronger field testing"
+            }
+        )
+
+        val shortTasks = if (peerSupportedTasks.length > 110) {
+            peerSupportedTasks.take(110) + "..."
+        } else {
+            peerSupportedTasks
+        }
+        InfoLine("Peer tasks", shortTasks)
+    }
+}
+
+@Composable
 fun TesterSafetyCard(
     connected: Boolean,
     peerCount: Int,
@@ -1183,7 +1227,7 @@ fun PollenConsoleScreen(
             )
 
             CollapsiblePanel(
-                title = "ADVANCED MESH NETWORK",
+                title = "ADVANCED PACKET / MESH NETWORK",
                 initiallyExpanded = false
             ) {
 
@@ -1195,7 +1239,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED MISSION ACTIONS",
+                title = "ADVANCED MANUAL TASK ACTIONS",
                 initiallyExpanded = false
             ) {
 
@@ -1354,7 +1398,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED EVENT FEED",
+                title = "ADVANCED PACKET EVENT LOG",
                 initiallyExpanded = false
             ) {
 
@@ -1368,7 +1412,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED DEBUG LOG",
+                title = "ADVANCED PACKET DEBUG LOG",
                 initiallyExpanded = false
             ) {
 
