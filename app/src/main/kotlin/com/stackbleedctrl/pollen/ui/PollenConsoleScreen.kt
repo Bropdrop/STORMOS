@@ -48,6 +48,82 @@ import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
 import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
 
 @Composable
+fun AiFieldReportCard(
+    connected: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    selectedPeerLabel: String,
+    peerFreshnessLabel: String,
+    taskRouteReady: Boolean,
+    completedCount: Int,
+    failedCount: Int,
+    pendingCount: Int,
+    averageLatencyMs: Long?,
+    aiSummary: String,
+    aiRecommendedAction: String,
+    aiHealthScore: Int,
+    missionSummary: String,
+    missionRecommendedAction: String,
+    missionAlertLabel: String
+) {
+    val trustLine = if (trustedPeerLabel.isNotBlank()) {
+        "Trusted peer confirmed: $trustedPeerLabel"
+    } else {
+        "No trusted peer confirmed yet"
+    }
+
+    val routeLine = if (taskRouteReady) {
+        "Task route is ready"
+    } else {
+        "Task route is not ready yet"
+    }
+
+    val peerLine = when {
+        peerCount <= 0 -> "No peer visible yet"
+        selectedPeerLabel.isNotBlank() -> "Peer visible: $selectedPeerLabel"
+        else -> "$peerCount peer(s) visible"
+    }
+
+    val reliabilityLine = when {
+        failedCount > 0 -> "Some tasks failed; review range, trust, and routing"
+        completedCount > 0 && pendingCount == 0 -> "Recent task flow looks successful"
+        pendingCount > 0 -> "Some tasks are still pending"
+        else -> "No completed field tasks yet"
+    }
+
+    PremiumPanel {
+        SectionTitle("AI FIELD REPORT")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Plain English", peerLine)
+        InfoLine("Trust", trustLine)
+        InfoLine("Route", routeLine)
+        InfoLine("Freshness", peerFreshnessLabel)
+        InfoLine("Reliability", reliabilityLine)
+        InfoLine("Tasks", "Completed $completedCount · Failed $failedCount · Pending $pendingCount")
+        InfoLine("Latency", averageLatencyMs?.let { "${it}ms average" } ?: "No latency sample yet")
+        InfoLine("AI health", "$aiHealthScore/100 · ${aiHealthLabel(aiHealthScore)}")
+        InfoLine("AI summary", aiSummary)
+        InfoLine("AI next action", aiRecommendedAction)
+        InfoLine("Mission summary", missionSummary)
+        InfoLine("Mission recommendation", missionRecommendedAction)
+        InfoLine("Mission alert", missionAlertLabel)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        InfoLine(
+            "Tester note",
+            if (connected && peerCount > 0 && trustedPeerLabel.isNotBlank() && completedCount > 0) {
+                "PASS: peer visible, trust confirmed, and at least one task completed"
+            } else {
+                "CONTINUE: start brain, confirm trust, then run Device Status or PING"
+            }
+        )
+    }
+}
+
+@Composable
 fun MissionHardeningCard(
     trustedPeerLabel: String,
     keyModeLabel: String,
