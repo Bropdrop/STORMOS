@@ -263,26 +263,22 @@ fun TesterTaskResultsCard(tasks: List<AlphaTaskState>) {
         Spacer(modifier = Modifier.height(12.dp))
 
         if (recent.isEmpty()) {
-            InfoLine("Status", "No task results yet")
-            InfoLine("Next", "Send Device Status or PING from another phone")
+            InfoLine("Status", "No field events yet")
+            InfoLine("Next", "Send Device Status, PING, or Request Coordinates")
+            InfoLine("Pass condition", "A trusted peer replies and this feed shows SUCCESS")
         } else {
             recent.forEach { task ->
-                val label = when (task.taskType) {
-                    AlphaTaskType.PING.name -> "PING / PONG"
-                    AlphaTaskType.DEVICE_STATUS.name -> "DEVICE STATUS"
-                    AlphaTaskType.REQUEST_COORDINATES.name -> "COORDINATE REQUEST"
-                    AlphaTaskType.SHARE_COORDINATES.name -> "COORDINATES SHARED"
-                    AlphaTaskType.NODE_CHECKIN.name -> "NODE CHECK-IN"
-                    AlphaTaskType.DISTRESS_BEACON.name -> "DISTRESS BEACON"
-                    AlphaTaskType.RESCUE_FLAG.name -> "RESCUE FLAG"
-                    AlphaTaskType.SEEK_SCAN.name -> "SEEK SCAN"
-                    else -> task.taskType
+                val readable = readableTaskTitle(task.taskType)
+                val status = when (task.status.name) {
+                    "COMPLETED" -> "SUCCESS"
+                    "FAILED" -> "FAILED"
+                    else -> "WAITING"
                 }
 
-                InfoLine("Task", label)
-                InfoLine("Status", task.status.name)
+                InfoLine("Event", "$readable · $status")
                 InfoLine("Peer", task.targetPeerLabel ?: task.targetNodeId ?: "Mesh peer")
-                InfoLine("Result", task.result ?: "Waiting for result")
+                InfoLine("Meaning", readableTaskMeaning(task.taskType, task.result))
+                InfoLine("Result", cleanTaskResult(task.result))
                 if (task.latencyMs != null) {
                     InfoLine("Latency", "${task.latencyMs}ms")
                 }
@@ -291,6 +287,83 @@ fun TesterTaskResultsCard(tasks: List<AlphaTaskState>) {
             }
         }
     }
+}
+
+private fun readableTaskTitle(taskType: String): String {
+    return when (taskType) {
+        AlphaTaskType.PING.name -> "PING / PONG"
+        AlphaTaskType.DEVICE_STATUS.name -> "DEVICE STATUS"
+        AlphaTaskType.BATTERY_STATUS.name -> "BATTERY STATUS"
+        AlphaTaskType.DEVICE_VITALS.name -> "DEVICE VITALS"
+        AlphaTaskType.REQUEST_COORDINATES.name -> "COORDINATE REQUEST"
+        AlphaTaskType.SHARE_COORDINATES.name -> "COORDINATES SHARED"
+        AlphaTaskType.NODE_CHECKIN.name -> "NODE CHECK-IN"
+        AlphaTaskType.MISSION_STATUS.name -> "MISSION STATUS"
+        AlphaTaskType.DISTRESS_BEACON.name -> "DISTRESS BEACON"
+        AlphaTaskType.RESCUE_FLAG.name -> "RESCUE FLAG"
+        AlphaTaskType.SEEK_SCAN.name -> "SEEK SCAN"
+        AlphaTaskType.DEVICE_PRESENCE_REPORT.name -> "DEVICE PRESENCE"
+        AlphaTaskType.DRONE_RELAY_CONTACT.name -> "DRONE RELAY CONTACT"
+        AlphaTaskType.AIRSPACE_WATCH.name -> "AIRSPACE WATCH"
+        else -> taskType.replace("_", " ")
+    }
+}
+
+private fun readableTaskMeaning(taskType: String, result: String?): String {
+    val value = result.orEmpty()
+
+    return when (taskType) {
+        AlphaTaskType.PING.name -> {
+            if (value.contains("PONG", ignoreCase = true)) {
+                "Peer is reachable and responding"
+            } else {
+                "Checking whether peer is reachable"
+            }
+        }
+
+        AlphaTaskType.DEVICE_STATUS.name -> "Peer reported online/offline status"
+
+        AlphaTaskType.BATTERY_STATUS.name,
+        AlphaTaskType.DEVICE_VITALS.name -> "Peer returned battery/device health information"
+
+        AlphaTaskType.REQUEST_COORDINATES.name -> {
+            if (value.contains("Approval required", ignoreCase = true)) {
+                "Peer received coordinate request and needs local approval"
+            } else {
+                "Coordinate request sent to peer"
+            }
+        }
+
+        AlphaTaskType.SHARE_COORDINATES.name -> "Peer shared an approved location fix"
+
+        AlphaTaskType.NODE_CHECKIN.name -> "Peer checked into the mission"
+
+        AlphaTaskType.MISSION_STATUS.name -> "Peer returned mission readiness state"
+
+        AlphaTaskType.DISTRESS_BEACON.name -> "Distress beacon state was activated or acknowledged"
+
+        AlphaTaskType.RESCUE_FLAG.name -> "Rescue flag state was activated or acknowledged"
+
+        AlphaTaskType.SEEK_SCAN.name -> "SEEK scan foundation is active"
+
+        AlphaTaskType.DEVICE_PRESENCE_REPORT.name -> "Anonymous nearby device-presence report was logged"
+
+        AlphaTaskType.DRONE_RELAY_CONTACT.name -> "Drone/elevated relay foundation acknowledged"
+
+        AlphaTaskType.AIRSPACE_WATCH.name -> "Passive airspace watch foundation acknowledged"
+
+        else -> "Structured mesh task processed"
+    }
+}
+
+private fun cleanTaskResult(result: String?): String {
+    if (result.isNullOrBlank()) return "Waiting for result"
+
+    return result
+        .replace("·", " · ")
+        .replace(",", ", ")
+        .replace("  ", " ")
+        .take(220)
 }
 
 
