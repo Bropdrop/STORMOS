@@ -743,28 +743,8 @@ fun PollenConsoleScreen(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                GoldButton(
-                    text = "Start Brain",
-                    modifier = Modifier.weight(1f),
-                    onClick = onStartBrain
-                )
+            
 
-                GoldButton(
-                    text = "Mesh Health",
-                    modifier = Modifier.weight(1f),
-                    onClick = onRunIntent
-                )
-
-                GoldButton(
-                    text = "Ping Mesh",
-                    modifier = Modifier.weight(1f),
-                    onClick = onMeshPing
-                )
-            }
 
             CollapsiblePanel(
                 title = "ADVANCED TEST CONTROLS",
