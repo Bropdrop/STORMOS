@@ -261,8 +261,8 @@ class MainViewModel @Inject constructor(
 
                 if (shouldAutoRefreshTrustedRoute()) {
                     lastAutoRouteRefreshAt = System.currentTimeMillis()
-                    appendDebug("auto route refresh: pinging trusted stale route")
-                    logEvent("Auto route refresh: trusted route stale")
+                    appendDebug("refreshing trusted route")
+                    logEvent("Refreshing trusted route")
                     sdk.meshPing()
                 }
             }
@@ -601,7 +601,7 @@ fun brainServiceStarted() {
             state.missionGroupActive && state.missionGroupId.isNotBlank() -> "Mission group active: ${state.missionGroupId}"
             hasNavigationFix -> state.lastPeerCoordinateNavigationSummary
             missionMode == "MISSION_ACTIVE" -> "Trusted encrypted mesh active"
-            missionMode == "ROUTE_STALE" -> "Trusted peer route stale — refresh mesh"
+            missionMode == "ROUTE_STALE" -> "Refreshing trusted peer route..."
             missionMode == "TRUSTED" -> "Peer trusted, waiting for fresh route"
             missionMode == "CONNECTED" -> "Fresh peer route available"
             missionMode == "SCANNING" -> "Peer detected, establishing route"
@@ -1996,12 +1996,12 @@ fun brainServiceStarted() {
 
         if (!hasUsablePeerForTask(taskType)) {
             appendDebug("blocked task: ${taskType.name} / no usable peer")
-            logEvent("Blocked task: ${taskType.name} · waiting for peer")
+            logEvent("Task paused: ${taskType.name} · waiting for trusted peer")
 
             runAi(
                 AiSignal(
                     type = AiSignalType.ERROR,
-                    message = "No usable peer for task: ${taskType.name}",
+                    message = "Refreshing trusted route for task: ${taskType.name}",
                     peerCount = state.peerCount,
                     meshStatus = state.meshStatus,
                     trustedPeerLabel = state.trustedPeerLabel,
@@ -2102,7 +2102,7 @@ fun brainServiceStarted() {
                 taskRouteReady = false
             )
             appendDebug("blocked task: ${taskType.name} / peer stale")
-            logEvent("Blocked task: ${taskType.name} · peer target stale")
+            logEvent("Task paused: ${taskType.name} · refreshing trusted route")
             return false
         }
 
