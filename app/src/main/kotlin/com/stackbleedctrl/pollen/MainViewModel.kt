@@ -67,6 +67,9 @@ class MainViewModel @Inject constructor(
     private val recentSeekContactBroadcasts = mutableMapOf<String, Long>()
     private val seekContactBroadcastCooldownMs = 120_000L
     private var lastAiPeerCount: Int? = null
+    private var routeRefreshLoopStarted = false
+    private var lastAutoRouteRefreshAt = 0L
+    private val autoRouteRefreshCooldownMs = 15_000L
 
     var state by mutableStateOf(
         PollenUiState(
@@ -235,6 +238,50 @@ class MainViewModel @Inject constructor(
         appendDebug("Waiting for Start brain")
     }
 
+    private fun shouldAutoRefreshTrustedRoute(): Boolean {
+        val now = System.currentTimeMillis()
+        val trusted = state.trustedPeerLabel.isNotBlank()
+        val keyed = state.encryptionModeLabel == "Peer-to-peer" || state.keyModeLabel == "Key Active"
+        val staleOrLost = state.peerFreshnessLabel != "Fresh" || !state.taskRouteReady
+
+        return trusted &&
+            keyed &&
+            staleOrLost &&
+            now - lastAutoRouteRefreshAt >= autoRouteRefreshCooldownMs
+    }
+
+    private fun startRouteRefreshLoop() {
+        if (routeRefreshLoopStarted) return
+
+        routeRefreshLoopStarted = true
+
+        viewModelScope.launch {
+            while (true) {
+                delay(5_000L)
+
+                if (shouldAutoRefreshTrustedRoute()) {
+                    lastAutoRouteRefreshAt = System.currentTimeMillis()
+                    appendDebug("auto route refresh: pinging trusted stale route")
+                    logEvent("Auto route refresh: trusted route stale")
+                    sdk.meshPing()
+                }
+            }
+        }
+    }
+
+    fun refreshTrustedRoute() {
+        appendDebug("manual route refresh requested")
+        logEvent("Manual route refresh requested")
+
+        lastAutoRouteRefreshAt = System.currentTimeMillis()
+
+        viewModelScope.launch {
+            sdk.meshPing()
+            appendDebug("manual route refresh ping sent")
+            logEvent("Manual route refresh ping sent")
+        }
+    }
+
     fun submitIntent(raw: String) {
         state = state.copy(lastIntent = raw)
         appendDebug("intent pressed: $raw")
@@ -246,6 +293,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun startBrain() {
+        startRouteRefreshLoop()
         appendDebug("START BRAIN pressed")
         logEvent("Start brain pressed")
         state = state.copy(meshStatus = "Starting brain service...")
@@ -519,12 +567,14 @@ fun brainServiceStarted() {
         val hasFreshRoute = state.taskRouteReady && state.peerFreshnessLabel == "Fresh"
         val hasTrust = state.trustedPeerLabel.isNotBlank()
         val hasPeerKey = state.encryptionModeLabel == "Peer-to-peer"
+        val hasStaleTrustedRoute = hasTrust && hasPeerKey && !hasFreshRoute
         val hasNavigationFix = hasFreshNavigationFix()
         val hasPendingCoordinateConsent = state.pendingCoordinateRequestLabel.isNotBlank()
 
         val missionMode = when {
             hasPendingCoordinateConsent -> "CONSENT_REQUIRED"
             hasTrust && hasFreshRoute && hasPeerKey -> "MISSION_ACTIVE"
+            hasStaleTrustedRoute -> "ROUTE_STALE"
             hasTrust -> "TRUSTED"
             hasFreshRoute -> "CONNECTED"
             hasPeer -> "SCANNING"
@@ -551,6 +601,7 @@ fun brainServiceStarted() {
             state.missionGroupActive && state.missionGroupId.isNotBlank() -> "Mission group active: ${state.missionGroupId}"
             hasNavigationFix -> state.lastPeerCoordinateNavigationSummary
             missionMode == "MISSION_ACTIVE" -> "Trusted encrypted mesh active"
+            missionMode == "ROUTE_STALE" -> "Trusted peer route stale — refresh mesh"
             missionMode == "TRUSTED" -> "Peer trusted, waiting for fresh route"
             missionMode == "CONNECTED" -> "Fresh peer route available"
             missionMode == "SCANNING" -> "Peer detected, establishing route"
@@ -574,6 +625,7 @@ fun brainServiceStarted() {
         val recommendedAction = when {
             hasPendingCoordinateConsent -> "Approve or deny coordinate request"
             !hasPeer -> "Start brain and scan for peers"
+            hasStaleTrustedRoute -> "Refresh trusted route"
             !hasFreshRoute -> "Move closer or wait for fresh route"
             !hasTrust -> "Trust selected peer"
             !hasPeerKey -> "Re-trust peer to activate peer-key mode"

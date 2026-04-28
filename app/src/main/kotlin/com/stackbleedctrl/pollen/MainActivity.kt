@@ -162,6 +162,7 @@ class MainActivity : ComponentActivity() {
                     vm.submitIntent("Mesh Health Check")
                 },
                 onMeshPing = vm::meshPing,
+                onRefreshTrustedRoute = vm::refreshTrustedRoute,
                 onAlphaTask = vm::sendAlphaTask,
                 onTrustSelectedPeer = vm::trustSelectedPeer,
                 onClearTrustedPeer = vm::clearTrustedPeer,

@@ -137,7 +137,7 @@ fun PollenConsoleScreen(
     lastDisconnectedAt: Long? = null,
     lastReconnectedAt: Long? = null,
     reconnectCount: Int = 0,
-    buildLabel: String = "Alpha 2.10-dev",
+    buildLabel: String = "Alpha 2.11-reliability",
     protocolLabel: String = "0.5",
     fullTestRunning: Boolean = false,
     rangeProbeRunning: Boolean = false,
@@ -150,6 +150,7 @@ fun PollenConsoleScreen(
     onStartBrain: () -> Unit = {},
     onRunIntent: () -> Unit = {},
     onMeshPing: () -> Unit = {},
+    onRefreshTrustedRoute: () -> Unit = {},
     onAlphaTask: (AlphaTaskType) -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
@@ -255,9 +256,13 @@ fun PollenConsoleScreen(
                             onAlphaTask(AlphaTaskType.REQUEST_COORDINATES)
                         }
 
+                        missionRecommendedAction.contains("Refresh trusted route", ignoreCase = true) -> {
+                            onRefreshTrustedRoute()
+                        }
+
                         missionRecommendedAction.contains("Move closer", ignoreCase = true) ||
                             missionRecommendedAction.contains("fresh route", ignoreCase = true) -> {
-                            onMeshPing()
+                            onRefreshTrustedRoute()
                         }
 
                         missionRecommendedAction.contains("Mission ready", ignoreCase = true) -> {
@@ -274,6 +279,67 @@ fun PollenConsoleScreen(
                     }
                 }
             }
+
+            if (pendingCoordinateRequestLabel.isNotBlank()) {
+                PremiumPanel {
+                    SectionTitle("COORDINATE REQUEST — APPROVAL REQUIRED")
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    InfoLine("Requester", pendingCoordinateRequestLabel)
+                    InfoLine("Request task", pendingCoordinateRequestTaskId.ifBlank { "Unknown" })
+                    InfoLine("Received", displayTimestamp(pendingCoordinateRequestAt))
+                    InfoLine("Trust", trustedPeerLabel.ifBlank { "Untrusted" })
+                    InfoLine("Encryption", encryptionModeLabel)
+                    InfoLine("Policy", "Sharing coordinates only after explicit approval")
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    GoldButton(
+                        text = "APPROVE · SHARE MY COORDINATES",
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        onSharePendingCoordinates()
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    GoldButton(
+                        text = "DENY COORDINATE REQUEST",
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        onDenyCoordinateRequest()
+                    }
+                }
+            }
+
+            if (
+                missionModeLabel == "ROUTE_STALE" ||
+                (trustedPeerLabel.isNotBlank() && encryptionModeLabel == "Peer-to-peer" && (!taskRouteReady || peerFreshnessLabel != "Fresh"))
+            ) {
+                PremiumPanel {
+                    SectionTitle("ROUTE STALE — REFRESH TRUSTED MESH")
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    InfoLine("Trusted peer", trustedPeerLabel.ifBlank { "None" })
+                    InfoLine("Route", if (taskRouteReady) "Route present" else "Route not ready")
+                    InfoLine("Freshness", peerFreshnessLabel)
+                    InfoLine("Pairing", keyModeLabel)
+                    InfoLine("Encryption", encryptionModeLabel)
+                    InfoLine("Action", "Refresh route before sending mission tasks")
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    GoldButton(
+                        text = "Refresh Trusted Route",
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        onRefreshTrustedRoute()
+                    }
+                }
+            }
+
 
             PremiumPanel {
                 SectionTitle("FIELD ACTIONS")
@@ -399,9 +465,13 @@ fun PollenConsoleScreen(
                             onAlphaTask(AlphaTaskType.REQUEST_COORDINATES)
                         }
 
+                        missionRecommendedAction.contains("Refresh trusted route", ignoreCase = true) -> {
+                            onRefreshTrustedRoute()
+                        }
+
                         missionRecommendedAction.contains("Move closer", ignoreCase = true) ||
                             missionRecommendedAction.contains("fresh route", ignoreCase = true) -> {
-                            onMeshPing()
+                            onRefreshTrustedRoute()
                         }
 
                         missionRecommendedAction.contains("Mission ready", ignoreCase = true) -> {
