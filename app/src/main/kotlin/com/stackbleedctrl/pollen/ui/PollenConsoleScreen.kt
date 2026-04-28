@@ -749,6 +749,7 @@ private fun readableTaskTitle(taskType: String): String {
         AlphaTaskType.DEVICE_PRESENCE_REPORT.name -> "DEVICE PRESENCE"
         AlphaTaskType.DRONE_RELAY_CONTACT.name -> "DRONE RELAY CONTACT"
         AlphaTaskType.AIRSPACE_WATCH.name -> "AIRSPACE WATCH"
+        AlphaTaskType.FIELD_NOTE.name -> "FIELD NOTE / MISSION MESSAGE"
         else -> taskType.replace("_", " ")
     }
 }
@@ -795,6 +796,19 @@ private fun readableTaskMeaning(taskType: String, result: String?): String {
         AlphaTaskType.DRONE_RELAY_CONTACT.name -> "Drone/elevated relay foundation acknowledged"
 
         AlphaTaskType.AIRSPACE_WATCH.name -> "Passive airspace watch foundation acknowledged"
+
+        AlphaTaskType.FIELD_NOTE.name -> {
+            when {
+                value.contains("MISSION_ACK_RECEIVED", ignoreCase = true) ->
+                    "Mission message acknowledgement received"
+
+                value.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) ->
+                    "Mission message received over the trusted mesh"
+
+                else ->
+                    "Field note received over the trusted mesh"
+            }
+        }
 
         else -> "Structured mesh task processed"
     }
