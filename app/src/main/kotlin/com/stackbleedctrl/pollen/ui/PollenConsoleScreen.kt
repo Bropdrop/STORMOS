@@ -442,7 +442,7 @@ fun Phase3MissionLayerCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         GoldButton(
-            text = "Clear Mission Group",
+            text = "Advanced · Clear Mission Group",
             modifier = Modifier.fillMaxWidth(),
             onClick = onClearEphemeralMissionGroup
         )
@@ -744,7 +744,7 @@ fun PollenConsoleScreen(
             )
 
             PremiumPanel {
-                SectionTitle("SYSTEM BADGES")
+                SectionTitle("ADVANCED SYSTEM BADGES")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -759,7 +759,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("MISSION COMMAND CENTER")
+                SectionTitle("ADVANCED MISSION COMMAND CENTER")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -781,7 +781,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GoldButton(
-                    text = "Run Recommended Action",
+                    text = "Advanced · Run Recommended Action",
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     when {
@@ -885,7 +885,7 @@ fun PollenConsoleScreen(
 
 
             PremiumPanel {
-                SectionTitle("FIELD ACTIONS")
+                SectionTitle("ADVANCED FIELD ACTIONS")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -939,7 +939,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("LAST RESULT")
+                SectionTitle("ADVANCED LAST RESULT")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -952,7 +952,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("MISSION LAYER")
+                SectionTitle("ADVANCED MISSION DETAILS")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -967,7 +967,7 @@ fun PollenConsoleScreen(
                 InfoLine("Last relay", lastRelayLabel)
                 InfoLine("Infrastructure", infrastructureLabel)
                 InfoLine("Mission summary", missionSummary)
-                InfoLine("Console", "Field-test mode · advanced panels collapsed")
+                InfoLine("Console", "Primary demo flow is now the top card stack")
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -981,7 +981,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GoldButton(
-                    text = "Clear Mission Group",
+                    text = "Advanced · Clear Mission Group",
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     onClearEphemeralMissionGroup()
@@ -990,7 +990,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GoldButton(
-                    text = "Run Recommended Action",
+                    text = "Advanced · Run Recommended Action",
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     when {
@@ -1051,7 +1051,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("SEEK / RESCUE MODE")
+                SectionTitle("ADVANCED SEEK / RESCUE DETAILS")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -1129,7 +1129,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("FIELD TEST METRICS")
+                SectionTitle("ADVANCED FIELD TEST METRICS")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -1159,7 +1159,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("LOCAL LOCATION READINESS")
+                SectionTitle("ADVANCED LOCAL LOCATION READINESS")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -1178,7 +1178,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("COORDINATE CONSENT")
+                SectionTitle("COORDINATE CONSENT · APPROVAL REQUIRED")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -1213,7 +1213,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("MESH TEST SUMMARY")
+                SectionTitle("ADVANCED MESH TEST SUMMARY")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
