@@ -48,6 +48,63 @@ import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
 import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
 
 @Composable
+fun FieldPeerCard(
+    connected: Boolean,
+    peerCount: Int,
+    selectedPeerLabel: String,
+    peerFreshnessLabel: String,
+    trustedPeerLabel: String,
+    taskRouteReady: Boolean,
+    compatibilityStatus: String,
+    recommendedSafeTask: String,
+    lastPeerCoordinateNavigationSummary: String,
+    lastPeerCoordinateDistanceLabel: String,
+    lastPeerCoordinateBearingLabel: String,
+    lastPeerCoordinateFreshnessLabel: String,
+    completedCount: Int,
+    failedCount: Int,
+    pendingCount: Int
+) {
+    val peerStatus = when {
+        peerCount <= 0 -> "No peer visible"
+        connected -> "Peer link active"
+        else -> "Peer seen · link refreshing"
+    }
+
+    val trustStatus = if (trustedPeerLabel.isNotBlank()) {
+        "Trusted · $trustedPeerLabel"
+    } else {
+        "Untrusted · confirm before field tasks"
+    }
+
+    val taskStatus = when {
+        failedCount > 0 -> "Review failed task(s)"
+        pendingCount > 0 -> "$pendingCount pending task(s)"
+        completedCount > 0 -> "$completedCount completed task(s)"
+        else -> "No completed task yet"
+    }
+
+    PremiumPanel {
+        SectionTitle("FIELD PEER CARD")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Peer status", peerStatus)
+        InfoLine("Selected peer", selectedPeerLabel.ifBlank { "No selected peer" })
+        InfoLine("Trust", trustStatus)
+        InfoLine("Last seen", peerFreshnessLabel)
+        InfoLine("Route", if (taskRouteReady) "Ready for tasking" else "Waiting for route")
+        InfoLine("Compatibility", compatibilityStatus)
+        InfoLine("Safe task", recommendedSafeTask)
+        InfoLine("Task history", taskStatus)
+        InfoLine("Navigation", lastPeerCoordinateNavigationSummary)
+        InfoLine("Distance", lastPeerCoordinateDistanceLabel)
+        InfoLine("Bearing", lastPeerCoordinateBearingLabel)
+        InfoLine("Coordinate age", lastPeerCoordinateFreshnessLabel)
+    }
+}
+
+@Composable
 fun TesterQuickStartCard(
     connected: Boolean,
     peerCount: Int,
