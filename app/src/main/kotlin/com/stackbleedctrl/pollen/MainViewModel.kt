@@ -1,6 +1,11 @@
 package com.stackbleedctrl.pollen
 
 import android.content.Context
+import android.os.VibratorManager
+import android.os.Vibrator
+import android.os.VibrationEffect
+import android.os.Build
+import android.app.NotificationManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -128,6 +133,7 @@ class MainViewModel @Inject constructor(
                     missionSummary = "Distress/rescue signal received"
                 )
                 refreshMissionState()
+                hapticDistress()
 
                 appendDebug("distress/rescue signal received: $label")
                 logEvent("Distress/rescue signal received: $label")
@@ -154,6 +160,7 @@ class MainViewModel @Inject constructor(
                     missionSummary = "SEEK contact reported · $confidence confidence"
                 )
                 refreshMissionState()
+                hapticSeekContact()
 
                 appendDebug("SEEK contact reported: $contactLabel")
                 logEvent("SEEK contact reported: $contactLabel · confidence=$confidence")
@@ -170,6 +177,7 @@ class MainViewModel @Inject constructor(
                         missionSummary = "Coordinate request pending approval"
                     )
                     refreshMissionState()
+                    hapticCoordinateRequest()
 
                     appendDebug("coordinate request pending from: $requester")
                     logEvent("Coordinate request pending approval: $requester")
@@ -304,6 +312,104 @@ fun brainServiceStarted() {
             appendDebug("sdk.meshPing called")
             logEvent("sdk.meshPing called")
         }
+    }
+
+    private fun shouldSuppressHapticsForDnd(): Boolean {
+        return try {
+            val notificationManager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                ?: return false
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                notificationManager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE ||
+                    notificationManager.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALARMS
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun deviceVibrator(): Vibrator? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val manager = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                manager?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun triggerHaptic(
+        pattern: LongArray,
+        amplitudes: IntArray? = null
+    ) {
+        if (shouldSuppressHapticsForDnd()) {
+            appendDebug("haptic suppressed: DND active")
+            return
+        }
+
+        val vibrator = deviceVibrator() ?: return
+
+        if (!vibrator.hasVibrator()) {
+            return
+        }
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = if (amplitudes != null) {
+                    VibrationEffect.createWaveform(pattern, amplitudes, -1)
+                } else {
+                    VibrationEffect.createWaveform(pattern, -1)
+                }
+
+                vibrator.vibrate(effect)
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(pattern, -1)
+            }
+        } catch (_: Exception) {
+            appendDebug("haptic failed")
+        }
+    }
+
+    private fun hapticSeekContact() {
+        triggerHaptic(
+            pattern = longArrayOf(0, 50, 100, 50),
+            amplitudes = intArrayOf(0, 100, 0, 150)
+        )
+    }
+
+    private fun hapticCoordinateRequest() {
+        triggerHaptic(
+            pattern = longArrayOf(0, 70, 80, 70),
+            amplitudes = intArrayOf(0, 120, 0, 180)
+        )
+    }
+
+    private fun hapticCoordinateSuccess() {
+        triggerHaptic(
+            pattern = longArrayOf(0, 40, 70, 120),
+            amplitudes = intArrayOf(0, 90, 0, 180)
+        )
+    }
+
+    private fun hapticWarning() {
+        triggerHaptic(
+            pattern = longArrayOf(0, 180),
+            amplitudes = intArrayOf(0, 160)
+        )
+    }
+
+    private fun hapticDistress() {
+        triggerHaptic(
+            pattern = longArrayOf(0, 260, 80, 360, 80, 460),
+            amplitudes = intArrayOf(0, 180, 0, 220, 0, 255)
+        )
     }
 
     private fun refreshSecurityModeLabels() {
@@ -1263,6 +1369,8 @@ fun brainServiceStarted() {
                 lastSeekBroadcastLabel = "${contact.anonymousId} · RSSI=${contact.rssi}dBm · $confidence"
             )
 
+            hapticSeekContact()
+
             appendDebug("BLE SEEK contact broadcast: ${contact.anonymousId} rssi=${contact.rssi} confidence=$confidence")
             logEvent("BLE SEEK contact broadcast: anonymous=${contact.anonymousId} · rssi=${contact.rssi} · confidence=$confidence")
         }
@@ -1616,6 +1724,7 @@ fun brainServiceStarted() {
             missionSummary = "Coordinate request approved and share attempted"
         )
         refreshMissionState()
+        hapticCoordinateSuccess()
     }
 
     fun denyPendingCoordinateRequest() {
@@ -1637,6 +1746,7 @@ fun brainServiceStarted() {
             missionSummary = "Coordinate request denied and response attempted"
         )
         refreshMissionState()
+        hapticWarning()
 
         runAi(
             AiSignal(
