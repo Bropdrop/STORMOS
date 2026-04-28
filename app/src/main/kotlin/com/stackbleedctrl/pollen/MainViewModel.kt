@@ -5,6 +5,7 @@ import android.os.VibratorManager
 import android.os.Vibrator
 import android.os.VibrationEffect
 import android.os.Build
+import android.os.BatteryManager
 import android.app.NotificationManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -410,6 +411,77 @@ fun brainServiceStarted() {
             pattern = longArrayOf(0, 260, 80, 360, 80, 460),
             amplitudes = intArrayOf(0, 180, 0, 220, 0, 255)
         )
+    }
+
+    private fun currentBatteryPercent(): Int? {
+        return try {
+            val batteryManager = appContext.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                ?: return null
+
+            batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                .takeIf { it >= 0 }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun formatDurationMs(durationMs: Long): String {
+        val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+
+        return when {
+            hours > 0 -> "${hours}h ${minutes}m"
+            minutes > 0 -> "${minutes}m ${seconds}s"
+            else -> "${seconds}s"
+        }
+    }
+
+    fun startFieldMetricsSession() {
+        val now = System.currentTimeMillis()
+        val battery = currentBatteryPercent()
+
+        state = state.copy(
+            fieldMetricsSessionStartedAt = now,
+            fieldMetricsBatteryStartPercent = battery,
+            fieldMetricsBatteryCurrentPercent = battery,
+            fieldMetricsBatteryDrainLabel = "0%",
+            fieldMetricsSessionDurationLabel = "0s",
+            missionSummary = "Field metrics session started"
+        )
+        refreshMissionState()
+
+        appendDebug("field metrics session started battery=$battery")
+        logEvent("Field metrics session started · battery=${battery ?: "unknown"}")
+    }
+
+    fun refreshFieldMetrics() {
+        val now = System.currentTimeMillis()
+        val startedAt = state.fieldMetricsSessionStartedAt
+        val currentBattery = currentBatteryPercent()
+        val startBattery = state.fieldMetricsBatteryStartPercent
+
+        val durationLabel = if (startedAt != null) {
+            formatDurationMs(now - startedAt)
+        } else {
+            "Not started"
+        }
+
+        val drainLabel = if (startBattery != null && currentBattery != null) {
+            "${(startBattery - currentBattery).coerceAtLeast(0)}%"
+        } else {
+            "Unknown"
+        }
+
+        state = state.copy(
+            fieldMetricsBatteryCurrentPercent = currentBattery,
+            fieldMetricsBatteryDrainLabel = drainLabel,
+            fieldMetricsSessionDurationLabel = durationLabel
+        )
+
+        appendDebug("field metrics refreshed duration=$durationLabel battery=$currentBattery drain=$drainLabel")
+        logEvent("Field metrics refreshed · duration=$durationLabel · battery=${currentBattery ?: "unknown"} · drain=$drainLabel")
     }
 
     private fun refreshSecurityModeLabels() {
@@ -2348,6 +2420,8 @@ fun brainServiceStarted() {
     }
 
     fun startFieldTest() {
+        startFieldMetricsSession()
+
         if (state.fieldTestRunning) {
             appendDebug("field test already running")
             logEvent("Field test already running")
@@ -2503,6 +2577,24 @@ Readiness: ${state.localLocationReadinessLabel}
 Fix: ${state.localLocationFixLabel}
 Accuracy: ${state.localLocationAccuracyLabel}
 Age: ${state.localLocationAgeLabel}
+
+FIELD TEST METRICS
+------------------
+Session started: ${state.fieldMetricsSessionStartedAt ?: "Not started"}
+Session duration: ${state.fieldMetricsSessionDurationLabel}
+Battery start: ${state.fieldMetricsBatteryStartPercent?.let { "$it%" } ?: "Unknown"}
+Battery current: ${state.fieldMetricsBatteryCurrentPercent?.let { "$it%" } ?: "Unknown"}
+Battery drain: ${state.fieldMetricsBatteryDrainLabel}
+Task completed: ${completedTaskCount()}
+Task failed: ${failedTaskCount()}
+Task pending: ${pendingTaskCount()}
+Timeouts: ${state.tasks.count { it.result?.contains("Timed out", ignoreCase = true) == true }}
+Average latency: ${averageLatencyMs()?.let { "${it}ms" } ?: "n/a"}
+Relay forwards: ${state.relayForwardCount}
+BLE contacts: ${state.seekBleContactCount}
+SEEK broadcasts: ${state.seekContactBroadcastCount}
+Local location readiness: ${state.localLocationReadinessLabel}
+Mission group: ${state.missionGroupLabel}
 
 MESH SUMMARY
 ------------

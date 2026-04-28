@@ -73,6 +73,12 @@ data class PollenUiState(
     val localLocationAccuracyLabel: String = "Unknown",
     val localLocationAgeLabel: String = "Unknown",
 
+    val fieldMetricsSessionStartedAt: Long? = null,
+    val fieldMetricsBatteryStartPercent: Int? = null,
+    val fieldMetricsBatteryCurrentPercent: Int? = null,
+    val fieldMetricsBatteryDrainLabel: String = "Unknown",
+    val fieldMetricsSessionDurationLabel: String = "Not started",
+
     val aiSummary: String = "AI waiting for mesh events",
     val aiRecommendedAction: String = "OBSERVE",
     val aiConfidence: Float = 0f,

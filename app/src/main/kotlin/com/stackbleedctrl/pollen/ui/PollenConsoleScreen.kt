@@ -99,6 +99,10 @@ fun PollenConsoleScreen(
     localLocationFixLabel: String = "No local fix checked",
     localLocationAccuracyLabel: String = "Unknown",
     localLocationAgeLabel: String = "Unknown",
+    fieldMetricsSessionDurationLabel: String = "Not started",
+    fieldMetricsBatteryStartPercent: Int? = null,
+    fieldMetricsBatteryCurrentPercent: Int? = null,
+    fieldMetricsBatteryDrainLabel: String = "Unknown",
     lastIntent: String = "Mesh Health Check",
     lastDecision: String = "Waiting",
     meshStatus: String = "Idle",
@@ -159,6 +163,8 @@ fun PollenConsoleScreen(
     onSharePendingCoordinates: () -> Unit = {},
     onDenyCoordinateRequest: () -> Unit = {},
     onRefreshLocalLocationReadiness: () -> Unit = {},
+    onStartFieldMetricsSession: () -> Unit = {},
+    onRefreshFieldMetrics: () -> Unit = {},
     onStartEphemeralMissionGroup: () -> Unit = {},
     onClearEphemeralMissionGroup: () -> Unit = {},
     onActivateSeekMode: () -> Unit = {},
@@ -506,6 +512,36 @@ fun PollenConsoleScreen(
                     text = "Clear SEEK / Distress State",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onClearSeekState
+                )
+            }
+
+            PremiumPanel {
+                SectionTitle("FIELD TEST METRICS")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                InfoLine("Session duration", fieldMetricsSessionDurationLabel)
+                InfoLine("Battery start", fieldMetricsBatteryStartPercent?.let { "$it%" } ?: "Unknown")
+                InfoLine("Battery current", fieldMetricsBatteryCurrentPercent?.let { "$it%" } ?: "Unknown")
+                InfoLine("Battery drain", fieldMetricsBatteryDrainLabel)
+                InfoLine("Relay forwards", relayForwardCount.toString())
+                InfoLine("BLE contacts", seekBleContactCount.toString())
+                InfoLine("SEEK reports", seekContactBroadcastCount.toString())
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Start Field Metrics",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onStartFieldMetricsSession
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Refresh Field Metrics",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRefreshFieldMetrics
                 )
             }
 
