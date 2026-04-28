@@ -1978,7 +1978,13 @@ fun brainServiceStarted() {
         val taskId = packet.taskId
 
         viewModelScope.launch {
+            appendDebug("mesh send attempt: ${taskType.name} routeReady=${state.taskRouteReady} peer=${state.selectedPeerLabel.ifBlank { "none" }} trust=${state.trustedPeerLabel.ifBlank { "none" }} encryption=${packet.encryptionMode}")
+            logEvent("Mesh send attempt: ${taskType.name} · route=${state.taskRouteReady} · trust=${state.trustedPeerLabel.ifBlank { "none" }} · encryption=${packet.encryptionMode}")
+
             val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+
+            appendDebug("mesh send result: ${taskType.name} sent=$sent")
+            logEvent("Mesh send result: ${taskType.name} · sent=$sent")
 
             if (sent) {
                 appendDebug("targeted mesh task sent: ${packet.taskType}")
