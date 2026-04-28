@@ -48,6 +48,109 @@ import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
 import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
 
 @Composable
+fun TesterQuickStartCard(
+    connected: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    completedCount: Int,
+    failedCount: Int,
+    onStartBrain: () -> Unit,
+    onDeviceStatus: () -> Unit,
+    onRequestCoordinates: () -> Unit,
+    onExportLogs: () -> Unit
+) {
+    val currentStep = when {
+        !connected || peerCount <= 0 -> "1 · Start Brain on both phones and wait for peer count"
+        trustedPeerLabel.isBlank() -> "2 · Confirm trust prompt for your test phone"
+        completedCount <= 0 -> "3 · Send Device Status or PING"
+        failedCount > 0 -> "4 · Review failed task and move devices closer"
+        else -> "PASS · Export tester log or continue field tests"
+    }
+
+    PremiumPanel {
+        SectionTitle("TESTER QUICK START")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Current step", currentStep)
+        InfoLine("1", "Open POLLEN-OS on two Android phones")
+        InfoLine("2", "Tap Start Brain on both devices")
+        InfoLine("3", "Confirm trust only for the phone you recognize")
+        InfoLine("4", "Send Device Status")
+        InfoLine("5", "Request coordinates only when safe")
+        InfoLine("6", "Export tester log after the run")
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        GoldButton(
+            text = "Start Brain / Refresh Mesh",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onStartBrain
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Send Device Status",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onDeviceStatus
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Request Peer Coordinates",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onRequestCoordinates
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Export Tester Log",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onExportLogs
+        )
+    }
+}
+
+@Composable
+fun PublicDemoProofCard(
+    connected: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    completedCount: Int,
+    aiHealthScore: Int,
+    missionModeLabel: String,
+    seekModeLabel: String,
+    distressBeaconLabel: String,
+    rescueFlagLabel: String
+) {
+    val demoStatus = if (connected && peerCount > 0 && trustedPeerLabel.isNotBlank() && completedCount > 0) {
+        "DEMO PROOF ACTIVE"
+    } else {
+        "DEMO PROOF PENDING"
+    }
+
+    PremiumPanel {
+        SectionTitle("PUBLIC DEMO PROOF")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Status", demoStatus)
+        InfoLine("Peer discovery", if (peerCount > 0) "Visible · $peerCount peer(s)" else "Waiting")
+        InfoLine("Trust", trustedPeerLabel.ifBlank { "Not confirmed yet" })
+        InfoLine("Task proof", if (completedCount > 0) "$completedCount completed task(s)" else "No completed task yet")
+        InfoLine("AI health", "$aiHealthScore/100 · ${aiHealthLabel(aiHealthScore)}")
+        InfoLine("Mission mode", missionModeLabel)
+        InfoLine("SEEK mode", seekModeLabel)
+        InfoLine("Distress beacon", distressBeaconLabel)
+        InfoLine("Rescue flag", rescueFlagLabel)
+        InfoLine("Proof line", "Android devices coordinating locally without cell service")
+    }
+}
+
+@Composable
 fun AiFieldReportCard(
     connected: Boolean,
     peerCount: Int,
