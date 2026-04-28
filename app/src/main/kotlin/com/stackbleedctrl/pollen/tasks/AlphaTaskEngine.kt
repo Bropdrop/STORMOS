@@ -117,12 +117,21 @@ class AlphaTaskEngine(
 
             AlphaTaskType.FIELD_NOTE.name -> {
                 val payload = packet.payload ?: "No note payload"
-                val resultPayload = if (payload.startsWith("MISSION_MESSAGE|")) {
-                    val priority = payload.substringAfter("priority=", "NORMAL").substringBefore("|")
-                    val body = payload.substringAfter("body=", payload)
-                    "MISSION_MESSAGE_RECEIVED: [$priority] $body"
-                } else {
-                    "FIELD_NOTE_RECEIVED: $payload"
+                val resultPayload = when {
+                    payload.startsWith("MISSION_ACK|") -> {
+                        val body = payload.substringAfter("body=", "ACK")
+                        "MISSION_ACK_RECEIVED: $body"
+                    }
+
+                    payload.startsWith("MISSION_MESSAGE|") -> {
+                        val priority = payload.substringAfter("priority=", "NORMAL").substringBefore("|")
+                        val body = payload.substringAfter("body=", payload)
+                        "MISSION_MESSAGE_RECEIVED: [$priority] $body"
+                    }
+
+                    else -> {
+                        "FIELD_NOTE_RECEIVED: $payload"
+                    }
                 }
 
                 result(

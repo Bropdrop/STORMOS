@@ -1994,6 +1994,57 @@ fun brainServiceStarted() {
     }
 
 
+    fun sendMissionAckPreset(message: String = "ACK received") {
+        val safeMessage = message.trim().ifBlank { "ACK received" }
+
+        appendDebug("MISSION ACK BUTTON HIT: $safeMessage")
+        logEvent("MISSION ACK BUTTON HIT: $safeMessage")
+
+        if (!hasUsablePeerForTask(AlphaTaskType.FIELD_NOTE)) {
+            appendDebug("mission ACK paused: waiting for trusted peer")
+            logEvent("Mission ACK paused: waiting for trusted peer")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Refreshing trusted route for mission ACK",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        val packet = createTaskPacket(AlphaTaskType.FIELD_NOTE).copy(
+            payload = "MISSION_ACK|body=$safeMessage"
+        )
+
+        viewModelScope.launch {
+            appendDebug("mission ACK send attempt: $safeMessage")
+            logEvent("Mission ACK send attempt: $safeMessage")
+
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+
+            appendDebug("mission ACK sent=$sent body=$safeMessage")
+            logEvent("Mission ACK sent: $safeMessage · sent=$sent")
+
+            if (sent) {
+                runAi(
+                    AiSignal(
+                        type = AiSignalType.TASK_SENT,
+                        message = "Mission ACK sent",
+                        peerCount = state.peerCount,
+                        meshStatus = state.meshStatus,
+                        trustedPeerLabel = state.trustedPeerLabel,
+                        taskType = AlphaTaskType.FIELD_NOTE.name
+                    )
+                )
+            }
+        }
+    }
+
+
     fun sendAlphaTask(taskType: AlphaTaskType) {
         appendDebug("ALPHA TASK BUTTON HIT: ${taskType.name}")
         logEvent("ALPHA TASK BUTTON HIT: ${taskType.name}")
