@@ -2628,10 +2628,25 @@ $recentDebug
 """.trimIndent()
     }
 
-    fun logEvent(message: String) {
-        val timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-        val updated = listOf("[$timestamp] $message") + state.eventLog
-        state = state.copy(eventLog = updated.take(50))
+    private fun logEvent(message: String) {
+
+
+        val auditEntry = missionAuditLog.record(message)
+
+
+        val auditedLine = "$message · audit=${auditEntry.hash.take(12)}"
+
+
+
+        state = state.copy(
+
+
+            eventLog = listOf(auditedLine) + state.eventLog.take(79)
+
+
+        )
+
+
     }
 
     private fun appendDebug(line: String) {
