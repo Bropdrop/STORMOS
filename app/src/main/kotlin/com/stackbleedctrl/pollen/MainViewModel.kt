@@ -1198,6 +1198,12 @@ fun brainServiceStarted() {
     }
 
 
+
+    private fun hasExplicitPeerSupportedTasks(): Boolean {
+        val raw = state.peerSupportedTasks
+        return raw.isNotBlank() && raw != "Unknown"
+    }
+
     private fun peerSupportsTask(taskType: AlphaTaskType): Boolean {
         val raw = state.peerSupportedTasks
         if (raw.isBlank() || raw == "Unknown") return false
@@ -1907,13 +1913,13 @@ fun brainServiceStarted() {
             return
         }
 
-        if (requiresPeerKeyOnly(taskType) && !peerSupportsSensitiveTask(taskType)) {
+        if (requiresPeerKeyOnly(taskType) && hasExplicitPeerSupportedTasks() && !peerSupportsSensitiveTask(taskType)) {
             appendDebug("blocked sensitive task: ${taskType.name} not advertised by peer")
-            logEvent("Sensitive task blocked: ${taskType.name} · peer does not advertise support")
+            logEvent("Sensitive task blocked: ${taskType.name} · peer explicitly does not advertise support")
             runAi(
                 AiSignal(
                     type = AiSignalType.SENSITIVE_TASK_NOTICE,
-                    message = "Blocked ${taskType.name}: peer does not advertise support",
+                    message = "Blocked ${taskType.name}: peer explicitly does not advertise support",
                     peerCount = state.peerCount,
                     meshStatus = state.meshStatus,
                     trustedPeerLabel = state.trustedPeerLabel,
