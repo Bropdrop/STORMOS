@@ -48,6 +48,63 @@ import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
 import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
 
 @Composable
+fun ExportReadyFieldReportCard(
+    buildLabel: String,
+    protocolLabel: String,
+    connected: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    completedCount: Int,
+    failedCount: Int,
+    pendingCount: Int,
+    averageLatencyMs: Long?,
+    aiHealthScore: Int,
+    missionModeLabel: String,
+    missionSummary: String,
+    seekModeLabel: String,
+    distressBeaconLabel: String,
+    rescueFlagLabel: String,
+    onExportLogs: () -> Unit
+) {
+    val verdict = when {
+        failedCount > 0 -> "REVIEW REQUIRED"
+        connected && peerCount > 0 && trustedPeerLabel.isNotBlank() && completedCount > 0 -> "PASS"
+        peerCount > 0 -> "PARTIAL PASS"
+        else -> "NOT STARTED"
+    }
+
+    PremiumPanel {
+        SectionTitle("EXPORT-READY TESTER REPORT")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Verdict", verdict)
+        InfoLine("Build", buildLabel)
+        InfoLine("Protocol", protocolLabel)
+        InfoLine("Peer discovery", if (peerCount > 0) "Peer visible · $peerCount" else "No peer visible")
+        InfoLine("Connection", if (connected) "Connected" else "Searching")
+        InfoLine("Trust", trustedPeerLabel.ifBlank { "Not confirmed" })
+        InfoLine("Tasks", "Completed $completedCount · Failed $failedCount · Pending $pendingCount")
+        InfoLine("Average latency", averageLatencyMs?.let { "${it}ms" } ?: "No sample")
+        InfoLine("AI health", "$aiHealthScore/100 · ${aiHealthLabel(aiHealthScore)}")
+        InfoLine("Mission mode", missionModeLabel)
+        InfoLine("Mission summary", missionSummary)
+        InfoLine("SEEK", seekModeLabel)
+        InfoLine("Distress", distressBeaconLabel)
+        InfoLine("Rescue", rescueFlagLabel)
+        InfoLine("Proof", "Android off-grid coordination test using local peer task packets")
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        GoldButton(
+            text = "Export Tester Log",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onExportLogs
+        )
+    }
+}
+
+@Composable
 fun PhaseFieldChecklistCard(
     connected: Boolean,
     peerCount: Int,
@@ -1397,7 +1454,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "TESTER REPORT",
+                title = "ADVANCED EXPORT REPORT DETAILS",
                 initiallyExpanded = false
             ) {
 
