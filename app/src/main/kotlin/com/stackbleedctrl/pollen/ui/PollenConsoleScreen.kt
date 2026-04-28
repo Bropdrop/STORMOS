@@ -916,6 +916,7 @@ fun PollenConsoleScreen(
     onMeshPing: () -> Unit = {},
     onRefreshTrustedRoute: () -> Unit = {},
     onAlphaTask: (AlphaTaskType) -> Unit = {},
+    onMissionMessage: (String, String) -> Unit = { _, _ -> },
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
     onExportLogs: () -> Unit = {},

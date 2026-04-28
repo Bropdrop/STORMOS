@@ -1942,6 +1942,57 @@ fun brainServiceStarted() {
             )
         }
     }
+    fun sendMissionMessagePreset(message: String, priority: String = "NORMAL") {
+        val safeMessage = message.trim().ifBlank { "I am OK" }
+        val safePriority = priority.trim().ifBlank { "NORMAL" }
+
+        appendDebug("MISSION MESSAGE BUTTON HIT: $safeMessage")
+        logEvent("MISSION MESSAGE BUTTON HIT: $safeMessage")
+
+        if (!hasUsablePeerForTask(AlphaTaskType.FIELD_NOTE)) {
+            appendDebug("mission message paused: waiting for trusted peer")
+            logEvent("Mission message paused: waiting for trusted peer")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Refreshing trusted route for mission message",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        val packet = createTaskPacket(AlphaTaskType.FIELD_NOTE).copy(
+            payload = "MISSION_MESSAGE|priority=$safePriority|body=$safeMessage"
+        )
+
+        viewModelScope.launch {
+            appendDebug("mission message send attempt: priority=$safePriority body=$safeMessage")
+            logEvent("Mission message send attempt: $safeMessage")
+
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+
+            appendDebug("mission message sent=$sent body=$safeMessage")
+            logEvent("Mission message sent: $safeMessage · sent=$sent")
+
+            if (sent) {
+                runAi(
+                    AiSignal(
+                        type = AiSignalType.TASK_SENT,
+                        message = "Mission message sent",
+                        peerCount = state.peerCount,
+                        meshStatus = state.meshStatus,
+                        trustedPeerLabel = state.trustedPeerLabel,
+                        taskType = AlphaTaskType.FIELD_NOTE.name
+                    )
+                )
+            }
+        }
+    }
+
 
     fun sendAlphaTask(taskType: AlphaTaskType) {
         appendDebug("ALPHA TASK BUTTON HIT: ${taskType.name}")
