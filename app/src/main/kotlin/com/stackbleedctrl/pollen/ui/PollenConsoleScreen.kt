@@ -48,6 +48,45 @@ import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
 import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
 
 @Composable
+fun TesterSafetyCard(
+    connected: Boolean,
+    peerCount: Int,
+    selectedPeerLabel: String,
+    trustedPeerLabel: String,
+    keyModeLabel: String,
+    encryptionModeLabel: String,
+    taskRouteReady: Boolean,
+    peerFreshnessLabel: String
+) {
+    val trustReady = trustedPeerLabel.isNotBlank()
+    val encryptionWarning = encryptionModeLabel.contains("none", ignoreCase = true) ||
+        encryptionModeLabel.contains("fallback", ignoreCase = true) ||
+        encryptionModeLabel.contains("off", ignoreCase = true)
+
+    PremiumPanel {
+        SectionTitle("TESTER SAFETY CHECK")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Connection", if (connected) "Peer link active" else "Searching for peer")
+        InfoLine("Visible peers", peerCount.toString())
+        InfoLine("Selected peer", selectedPeerLabel.ifBlank { "No peer selected" })
+        InfoLine("Trust", if (trustReady) "Confirmed · $trustedPeerLabel" else "Untrusted · confirm before field tasks")
+        InfoLine("Pairing", keyModeLabel)
+        InfoLine("Encryption", if (encryptionWarning) "Alpha warning · $encryptionModeLabel" else encryptionModeLabel)
+        InfoLine("Route", if (taskRouteReady) "Ready for task routing" else "Waiting for fresh route")
+        InfoLine("Freshness", peerFreshnessLabel)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        InfoLine(
+            "Rule",
+            "Only approve trust, coordinates, or distress tests with devices you recognize"
+        )
+    }
+}
+
+@Composable
 fun PhaseRoadmapCard() {
     PremiumPanel {
         SectionTitle("PHASE 2–4 ROADMAP")
