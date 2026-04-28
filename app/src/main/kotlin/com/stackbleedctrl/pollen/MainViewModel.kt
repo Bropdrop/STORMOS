@@ -1892,6 +1892,17 @@ fun brainServiceStarted() {
     }
 
     fun sendAlphaTask(taskType: AlphaTaskType) {
+        appendDebug("ALPHA TASK BUTTON HIT: ${taskType.name}")
+        logEvent("ALPHA TASK BUTTON HIT: ${taskType.name}")
+
+        if (taskType == AlphaTaskType.REQUEST_COORDINATES) {
+            state = state.copy(
+                lastDecision = "REQUEST_COORDINATES button fired",
+                missionSummary = "REQUEST_COORDINATES button fired locally"
+            )
+            refreshMissionState()
+        }
+
         if (shouldBroadcastMissionTask(taskType)) {
             sendBroadcastMissionTask(taskType)
             return
