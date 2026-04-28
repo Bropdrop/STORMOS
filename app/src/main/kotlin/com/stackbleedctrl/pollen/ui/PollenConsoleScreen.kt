@@ -48,6 +48,66 @@ import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
 import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
 
 @Composable
+fun PhaseFieldChecklistCard(
+    connected: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    taskRouteReady: Boolean,
+    completedCount: Int,
+    failedCount: Int,
+    missionGroupLabel: String,
+    relayForwardCount: Int,
+    aiHealthScore: Int,
+    seekModeLabel: String,
+    distressBeaconLabel: String,
+    rescueFlagLabel: String
+) {
+    val phase2Pass = connected && peerCount > 0 && trustedPeerLabel.isNotBlank() && completedCount > 0
+    val phase3Pass = !missionGroupLabel.contains("No active", ignoreCase = true) ||
+        relayForwardCount > 0 ||
+        taskRouteReady
+    val phase4Pass = aiHealthScore > 0
+
+    PremiumPanel {
+        SectionTitle("PHASE 2–4 FIELD CHECKLIST")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Phase 2 peer discovery", if (peerCount > 0) "PASS · peer visible" else "WAITING · no peer visible")
+        InfoLine("Phase 2 trust", if (trustedPeerLabel.isNotBlank()) "PASS · trust confirmed" else "WAITING · confirm trust")
+        InfoLine("Phase 2 task result", if (completedCount > 0) "PASS · $completedCount completed" else "WAITING · send Device Status or PING")
+        InfoLine("Phase 2 status", if (phase2Pass) "PASS" else "INCOMPLETE")
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        InfoLine("Phase 3 route", if (taskRouteReady) "PASS · route ready" else "WAITING · route not fresh")
+        InfoLine("Phase 3 mission group", if (!missionGroupLabel.contains("No active", ignoreCase = true)) "PASS · $missionGroupLabel" else "OPTIONAL · start mission group")
+        InfoLine("Phase 3 relay", if (relayForwardCount > 0) "PASS · $relayForwardCount forwarded" else "READY · relay count 0")
+        InfoLine("Phase 3 status", if (phase3Pass) "PASS / READY" else "INCOMPLETE")
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        InfoLine("Phase 4 AI health", "$aiHealthScore/100 · ${aiHealthLabel(aiHealthScore)}")
+        InfoLine("Phase 4 SEEK", seekModeLabel)
+        InfoLine("Phase 4 distress", distressBeaconLabel)
+        InfoLine("Phase 4 rescue", rescueFlagLabel)
+        InfoLine("Phase 4 status", if (phase4Pass) "PASS · AI reporting active" else "WAITING")
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        InfoLine(
+            "Overall",
+            when {
+                failedCount > 0 -> "REVIEW · $failedCount failed task(s)"
+                phase2Pass && phase3Pass && phase4Pass -> "PASS · Phase 2–4 demo path is active"
+                phase2Pass -> "GOOD · Phase 2 works, continue Phase 3/4 tests"
+                else -> "START · connect two phones and confirm trust"
+            }
+        )
+    }
+}
+
+@Composable
 fun FieldPeerCard(
     connected: Boolean,
     peerCount: Int,
