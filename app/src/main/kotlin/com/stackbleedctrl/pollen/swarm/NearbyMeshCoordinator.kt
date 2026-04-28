@@ -416,6 +416,12 @@ class NearbyMeshCoordinator @Inject constructor(
                         return
                     }
 
+                    relayRouteOnce(
+                        sourceEndpointId = endpointId,
+                        message = message,
+                        packet = packet
+                    )
+
                     if (packet.usesPeerKey() && packet.senderLabel.isNullOrBlank()) {
                         emitMeshStatus(
                             "Packet rejected: peer-key packet missing sender label ${packet.taskType ?: packet.type.name}"
@@ -539,6 +545,8 @@ class NearbyMeshCoordinator @Inject constructor(
                                     val requester = decryptedPacket.senderLabel ?: decryptedPacket.fromNodeId
                                     val requestTaskId = decryptedPacket.taskId ?: "unknown"
                                     emitMeshStatus("POLLEN_COORDINATE_REQUEST|$requester|$requestTaskId")
+                                    emitMeshStatus("Coordinate request awaiting explicit local approval")
+                                    return
                                 }
                             }
 

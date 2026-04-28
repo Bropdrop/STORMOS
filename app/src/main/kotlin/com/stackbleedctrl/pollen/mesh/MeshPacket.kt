@@ -44,6 +44,7 @@ data class MeshPacket(
             protocolVersion = protocolVersion,
             senderLabel = senderLabel,
             packetNonce = packetNonce,
+            encryptionMode = encryptionMode,
             missionGroupId = missionGroupId,
             missionExpiresAt = missionExpiresAt
         )
@@ -199,6 +200,7 @@ data class MeshPacket(
             protocolVersion: String,
             senderLabel: String?,
             packetNonce: String,
+            encryptionMode: String,
             missionGroupId: String?,
             missionExpiresAt: Long?
         ): String {
@@ -215,6 +217,7 @@ data class MeshPacket(
                 protocolVersion,
                 senderLabel.orEmpty(),
                 packetNonce,
+                encryptionMode,
                 missionGroupId.orEmpty(),
                 missionExpiresAt?.toString().orEmpty()
             ).joinToString("|")
