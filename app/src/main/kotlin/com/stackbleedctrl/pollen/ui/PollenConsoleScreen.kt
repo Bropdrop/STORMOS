@@ -445,6 +445,53 @@ fun MissionHardeningCard(
 }
 
 @Composable
+fun MissionControlHeroCard(
+    connected: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    completedCount: Int,
+    failedCount: Int,
+    aiHealthScore: Int,
+    missionModeLabel: String,
+    missionAlertLabel: String,
+    taskRouteReady: Boolean,
+    encryptionModeLabel: String
+) {
+    val status = when {
+        failedCount > 0 -> "REVIEW NEEDED"
+        connected && peerCount > 0 && trustedPeerLabel.isNotBlank() && completedCount > 0 -> "OFF-GRID LINK VERIFIED"
+        connected && peerCount > 0 && trustedPeerLabel.isNotBlank() -> "TRUSTED PEER READY"
+        peerCount > 0 -> "PEER DISCOVERED"
+        else -> "WAITING FOR PEER"
+    }
+
+    val next = when (status) {
+        "OFF-GRID LINK VERIFIED" -> "Export tester log or continue range/mission tests"
+        "TRUSTED PEER READY" -> "Send Device Status or PING"
+        "PEER DISCOVERED" -> "Confirm trust for your test phone"
+        "REVIEW NEEDED" -> "Check failed task, move closer, refresh mesh"
+        else -> "Start Brain on both phones"
+    }
+
+    PremiumPanel {
+        SectionTitle("POLLEN-OS MISSION CONTROL")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Status", status)
+        InfoLine("Next", next)
+        InfoLine("Mission mode", missionModeLabel)
+        InfoLine("Peer count", peerCount.toString())
+        InfoLine("Trust", trustedPeerLabel.ifBlank { "Not confirmed" })
+        InfoLine("Route", if (taskRouteReady) "Ready" else "Waiting")
+        InfoLine("AI health", "$aiHealthScore/100 · ${aiHealthLabel(aiHealthScore)}")
+        InfoLine("Alert", missionAlertLabel)
+        InfoLine("Encryption", encryptionModeLabel)
+        InfoLine("Proof target", "Android-to-Android off-grid task coordination")
+    }
+}
+
+@Composable
 fun TesterSafetyCard(
     connected: Boolean,
     peerCount: Int,
@@ -915,6 +962,19 @@ fun PollenConsoleScreen(
                 connected = connected,
                 peerCount = peerCount,
                 buildLabel = buildLabel
+            )
+
+            MissionControlHeroCard(
+                connected = connected,
+                peerCount = peerCount,
+                trustedPeerLabel = trustedPeerLabel,
+                completedCount = completedCount,
+                failedCount = failedCount,
+                aiHealthScore = aiHealthScore,
+                missionModeLabel = missionModeLabel,
+                missionAlertLabel = missionAlertLabel,
+                taskRouteReady = taskRouteReady,
+                encryptionModeLabel = encryptionModeLabel
             )
 
             PremiumPanel {
