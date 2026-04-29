@@ -969,6 +969,10 @@ fun PollenConsoleScreen(
     missionAckRetryCount: Int = 0,
     missionAckRetryLimit: Int = 2,
     missionAckRetryStatusLabel: String = "Controlled ACK retry idle",
+    missionAckLastPendingAt: Long? = null,
+    missionAckLastRetryAt: Long? = null,
+    missionAckRetryCooldownMs: Long = 15000L,
+    missionAckLastSendSessionKeyLabel: String = "No mission send session",
     pathAttestationStatusLabel: String = "Path attestation planned",
     sessionKeyRotationStatusLabel: String = "Session key rotation planned",
     pathReceiptPolicyLabel: String = "Path receipts planned",
@@ -1981,6 +1985,21 @@ fun PollenConsoleScreen(
                 )
                 Text(
                     text = "Status: $missionAckRetryStatusLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Cooldown: ${missionAckRetryCooldownMs}ms",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Pending ACK at: ${missionAckLastPendingAt ?: "None"}",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Mission send session: $missionAckLastSendSessionKeyLabel",
                     color = Color.LightGray,
                     fontSize = 12.sp
                 )

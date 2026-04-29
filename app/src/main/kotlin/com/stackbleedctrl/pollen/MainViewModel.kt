@@ -2049,9 +2049,15 @@ fun brainServiceStarted() {
             logEvent("Mission message sent: $safeMessage · sent=$sent")
 
             if (sent) {
-                val ackDeadlineAt = System.currentTimeMillis() + MISSION_ACK_TIMEOUT_MS
-                logEvent("MISSION_ACK_PENDING: body=$safeMessage · deadline=$ackDeadlineAt")
-                appendDebug("mission ACK pending: body=$safeMessage deadline=$ackDeadlineAt")
+                val ackPendingAt = System.currentTimeMillis()
+                val ackDeadlineAt = ackPendingAt + MISSION_ACK_TIMEOUT_MS
+                state = state.copy(
+                    missionAckLastPendingAt = ackPendingAt,
+                    missionAckLastSendSessionKeyLabel = state.currentSessionKeyLabel,
+                    missionAckRetryStatusLabel = "ACK pending · controlled retry available after timeout"
+                )
+                logEvent("MISSION_ACK_PENDING: body=$safeMessage · pendingAt=$ackPendingAt · deadline=$ackDeadlineAt · session=${state.currentSessionKeyLabel}")
+                appendDebug("mission ACK pending: body=$safeMessage pendingAt=$ackPendingAt deadline=$ackDeadlineAt")
 
                 runAi(
                     AiSignal(
@@ -2304,23 +2310,116 @@ fun brainServiceStarted() {
         )
     }
 
+
+    private fun hasRecentRoutePolicyBlock(): Boolean {
+        return state.routeDecisionHistory.take(5).any {
+            it.contains("ROUTE_BLOCKED_BY_TRUST_POLICY", ignoreCase = true)
+        }
+    }
+
+    private fun missionAckRetryCooldownRemainingMs(now: Long): Long {
+        val lastRetryAt = state.missionAckLastRetryAt ?: return 0L
+        val elapsed = now - lastRetryAt
+        return (state.missionAckRetryCooldownMs - elapsed).coerceAtLeast(0L)
+    }
+
     fun runControlledMissionAckRetry() {
+        val now = System.currentTimeMillis()
         val tier = currentPeerTrustTier()
-        val decision = recordRouteDecision(PayloadSensitivity.MISSION, "MISSION_ACK_CONTROLLED_RETRY")
+        val decision = recordRouteDecision(PayloadSensitivity.MISSION, "MISSION_ACK_HARDENED_RETRY")
         val retryCount = state.missionAckRetryCount
         val retryLimit = state.missionAckRetryLimit
+        val pendingAt = state.missionAckLastPendingAt
+        val cooldownRemaining = missionAckRetryCooldownRemainingMs(now)
 
-        appendDebug("controlled mission ACK retry requested: count=$retryCount/$retryLimit tier=${tier.name} decision=${decision.name}")
-        logEvent("MISSION_ACK_RETRY_REQUESTED: count=$retryCount/$retryLimit · tier=${tier.name} · decision=${decision.name}")
+        appendDebug("hardened mission ACK retry requested: count=$retryCount/$retryLimit tier=${tier.name} decision=${decision.name}")
+        logEvent("MISSION_ACK_RETRY_HARDENED_REQUESTED: count=$retryCount/$retryLimit · tier=${tier.name} · decision=${decision.name}")
+
+        if (pendingAt == null) {
+            state = state.copy(
+                missionAckRetryStatusLabel = "Blocked · no pending mission ACK"
+            )
+            appendDebug("hardened ACK retry blocked: no pending ACK")
+            logEvent("MISSION_ACK_RETRY_NO_PENDING_ACK")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Controlled ACK retry blocked: no pending ACK",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        if (cooldownRemaining > 0L) {
+            state = state.copy(
+                missionAckRetryStatusLabel = "Cooldown active · ${cooldownRemaining}ms remaining"
+            )
+            appendDebug("hardened ACK retry cooldown active: ${cooldownRemaining}ms remaining")
+            logEvent("MISSION_ACK_RETRY_COOLDOWN_ACTIVE: remainingMs=$cooldownRemaining")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Controlled ACK retry cooldown active",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        if (state.missionAckLastSendSessionKeyLabel != "No mission send session" &&
+            state.currentSessionKeyLabel != state.missionAckLastSendSessionKeyLabel
+        ) {
+            state = state.copy(
+                missionAckRetryStatusLabel = "Blocked · session changed since mission send"
+            )
+            appendDebug("hardened ACK retry blocked: session key changed since mission send")
+            logEvent("MISSION_ACK_RETRY_SESSION_CHANGED: sentSession=${state.missionAckLastSendSessionKeyLabel} · currentSession=${state.currentSessionKeyLabel}")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Controlled ACK retry blocked: session changed",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        if (hasRecentRoutePolicyBlock()) {
+            state = state.copy(
+                missionAckRetryStatusLabel = "Blocked · recent route policy block"
+            )
+            appendDebug("hardened ACK retry blocked: recent route policy block")
+            logEvent("MISSION_ACK_RETRY_RECENT_POLICY_BLOCK")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Controlled ACK retry blocked: recent route policy block",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
 
         if (decision == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
             val reason = routePolicyReason(PayloadSensitivity.MISSION)
             state = state.copy(
                 missionAckRetryStatusLabel = "Blocked by trust policy · ${tier.name}"
             )
-            appendDebug("controlled mission ACK retry blocked by trust policy: $reason")
+            appendDebug("hardened ACK retry blocked by trust policy: $reason")
             logEvent("MISSION_ACK_RETRY_BLOCKED_BY_POLICY: tier=${tier.name} · reason=$reason")
-
             runAi(
                 AiSignal(
                     type = AiSignalType.ERROR,
@@ -2338,9 +2437,8 @@ fun brainServiceStarted() {
             state = state.copy(
                 missionAckRetryStatusLabel = "Blocked · no trusted route"
             )
-            appendDebug("controlled mission ACK retry blocked: no trusted route")
+            appendDebug("hardened ACK retry blocked: no trusted route")
             logEvent("MISSION_ACK_RETRY_BLOCKED_NO_TRUSTED_ROUTE: tier=${tier.name}")
-
             runAi(
                 AiSignal(
                     type = AiSignalType.ERROR,
@@ -2358,9 +2456,8 @@ fun brainServiceStarted() {
             state = state.copy(
                 missionAckRetryStatusLabel = "Retry limit reached · $retryCount/$retryLimit"
             )
-            appendDebug("controlled mission ACK retry blocked: limit reached $retryCount/$retryLimit")
+            appendDebug("hardened ACK retry blocked: limit reached $retryCount/$retryLimit")
             logEvent("MISSION_ACK_RETRY_LIMIT_REACHED: count=$retryCount · limit=$retryLimit")
-
             runAi(
                 AiSignal(
                     type = AiSignalType.ERROR,
@@ -2376,35 +2473,36 @@ fun brainServiceStarted() {
 
         val nextAttempt = retryCount + 1
         val packet = createTaskPacket(AlphaTaskType.FIELD_NOTE).copy(
-            payload = "MISSION_ACK_RETRY|mode=CONTROLLED|attempt=$nextAttempt|limit=$retryLimit"
+            payload = "MISSION_ACK_RETRY|mode=CONTROLLED_HARDENED|attempt=$nextAttempt|limit=$retryLimit|pendingAt=$pendingAt"
         )
 
         state = state.copy(
             missionAckRetryCount = nextAttempt,
-            missionAckRetryStatusLabel = "Retry $nextAttempt/$retryLimit queued"
+            missionAckLastRetryAt = now,
+            missionAckRetryStatusLabel = "Hardened retry $nextAttempt/$retryLimit queued"
         )
 
         viewModelScope.launch {
-            appendDebug("controlled mission ACK retry send attempt: $nextAttempt/$retryLimit")
-            logEvent("MISSION_ACK_RETRY_READY: attempt=$nextAttempt · limit=$retryLimit · tier=${tier.name}")
+            appendDebug("hardened mission ACK retry send attempt: $nextAttempt/$retryLimit")
+            logEvent("MISSION_ACK_RETRY_HARDENED_READY: attempt=$nextAttempt · limit=$retryLimit · tier=${tier.name}")
 
             val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
 
             state = state.copy(
                 missionAckRetryStatusLabel = if (sent) {
-                    "Retry $nextAttempt/$retryLimit sent"
+                    "Hardened retry $nextAttempt/$retryLimit sent"
                 } else {
-                    "Retry $nextAttempt/$retryLimit failed to send"
+                    "Hardened retry $nextAttempt/$retryLimit failed to send"
                 }
             )
 
-            appendDebug("controlled mission ACK retry sent=$sent attempt=$nextAttempt/$retryLimit")
-            logEvent("MISSION_ACK_RETRY_SENT: sent=$sent · attempt=$nextAttempt · limit=$retryLimit")
+            appendDebug("hardened mission ACK retry sent=$sent attempt=$nextAttempt/$retryLimit")
+            logEvent("MISSION_ACK_RETRY_SENT: sent=$sent · attempt=$nextAttempt · limit=$retryLimit · hardened=true")
 
             runAi(
                 AiSignal(
                     type = if (sent) AiSignalType.TASK_SENT else AiSignalType.ERROR,
-                    message = if (sent) "Controlled ACK retry sent" else "Controlled ACK retry failed to send",
+                    message = if (sent) "Hardened controlled ACK retry sent" else "Hardened controlled ACK retry failed",
                     peerCount = state.peerCount,
                     meshStatus = state.meshStatus,
                     trustedPeerLabel = state.trustedPeerLabel,
