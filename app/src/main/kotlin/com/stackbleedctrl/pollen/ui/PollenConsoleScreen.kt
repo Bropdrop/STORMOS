@@ -834,10 +834,27 @@ private fun readableTaskMeaning(taskType: String, result: String?): String {
         AlphaTaskType.DEVICE_VITALS.name -> "Peer returned battery/device health information"
 
         AlphaTaskType.REQUEST_COORDINATES.name -> {
-            if (value.contains("Approval required", ignoreCase = true)) {
-                "Peer received coordinate request and needs local approval"
-            } else {
-                "Coordinate request sent to peer"
+            when {
+                value.contains("COORDINATE_REQUEST_DENIED", ignoreCase = true) ->
+                    "Peer denied the coordinate request"
+
+                value.contains("Coordinates unavailable", ignoreCase = true) ||
+                    value.contains("Location unavailable", ignoreCase = true) ->
+                    "Peer answered but location was unavailable"
+
+                value.contains("Lat=", ignoreCase = true) ->
+                    "Peer shared an approved navigation fix"
+
+                value.contains("Approval required", ignoreCase = true) ||
+                    value.contains("WAITING_FOR_PEER_APPROVAL", ignoreCase = true) ->
+                    "Peer received coordinate request and needs local approval"
+
+                value.contains("expired", ignoreCase = true) ||
+                    value.contains("Timed out", ignoreCase = true) ->
+                    "Coordinate request expired before approval"
+
+                else ->
+                    "Coordinate request sent to peer"
             }
         }
 

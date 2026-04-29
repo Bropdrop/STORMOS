@@ -118,7 +118,7 @@ data class PollenUiState(
     val lastReconnectedAt: Long? = null,
     val reconnectCount: Int = 0,
 
-    val buildLabel: String = "Alpha 2.18-relay-checklist",
+    val buildLabel: String = "Alpha 2.20-navigation-polish",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,

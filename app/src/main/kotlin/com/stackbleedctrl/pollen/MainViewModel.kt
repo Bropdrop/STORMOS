@@ -1035,6 +1035,33 @@ fun brainServiceStarted() {
         logEvent("Peer coordinates received: $sender · $navigationSummary · accuracy=$accuracyLabel")
     }
 
+    private fun coordinateResultSummary(packet: MeshPacket): String? {
+        if (packet.taskType != AlphaTaskType.REQUEST_COORDINATES.name) {
+            return null
+        }
+
+        val payload = packet.payload.orEmpty()
+
+        return when {
+            payload.contains("COORDINATE_REQUEST_DENIED", ignoreCase = true) ->
+                "Coordinate request denied by peer"
+
+            payload.contains("Coordinates unavailable", ignoreCase = true) ||
+                payload.contains("Location unavailable", ignoreCase = true) ->
+                "Coordinate request answered, but peer location is unavailable"
+
+            packet.success == true && payload.contains("Lat=", ignoreCase = true) ->
+                "Coordinates received from peer"
+
+            packet.success == false ->
+                "Coordinate request failed or expired"
+
+            else ->
+                "Coordinate request result received"
+        }
+    }
+
+
     private fun compactPayloadForLog(payload: String?, maxLength: Int = 140): String {
         if (payload.isNullOrBlank()) return "No payload"
 
@@ -1157,7 +1184,12 @@ fun brainServiceStarted() {
             }
         }
 
-        state = state.copy(tasks = updatedTasks)
+        val coordinateSummary = coordinateResultSummary(packet)
+
+        state = state.copy(
+            tasks = updatedTasks,
+            missionSummary = coordinateSummary ?: state.missionSummary
+        )
         updatePeerCompatibility(packet)
         updatePeerCoordinateState(packet)
 
@@ -2769,6 +2801,24 @@ fun brainServiceStarted() {
         }
     }
 
+    private fun coordinateDeniedCount(): Int {
+        return state.tasks.count { task ->
+            task.taskType == AlphaTaskType.REQUEST_COORDINATES.name &&
+                task.result?.contains("COORDINATE_REQUEST_DENIED", ignoreCase = true) == true
+        }
+    }
+
+    private fun coordinateUnavailableCount(): Int {
+        return state.tasks.count { task ->
+            task.taskType == AlphaTaskType.REQUEST_COORDINATES.name &&
+                (
+                    task.result?.contains("Coordinates unavailable", ignoreCase = true) == true ||
+                        task.result?.contains("Location unavailable", ignoreCase = true) == true
+                )
+        }
+    }
+
+
     private fun coordinateFixCount(): Int {
         return state.tasks.count { task ->
             task.taskType == AlphaTaskType.REQUEST_COORDINATES.name &&
@@ -2942,6 +2992,8 @@ Environment: ${state.fieldTestEnvironment}
 Mission messages: ${missionMessageCount()}
 Mission ACKs: ${missionAckCount()}
 Coordinate fixes: ${coordinateFixCount()}
+Coordinate denied: ${coordinateDeniedCount()}
+Coordinate unavailable: ${coordinateUnavailableCount()}
 
 FIELD TEST METRICS
 ------------------
