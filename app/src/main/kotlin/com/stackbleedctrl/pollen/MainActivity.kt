@@ -174,6 +174,7 @@ class MainActivity : ComponentActivity() {
                 onGeneratePathAttestationReceipt = vm::generatePathAttestationReceipt,
                 onEvaluateTrustedRerouteAfterAckTimeout = vm::evaluateTrustedRerouteAfterAckTimeout,
                 onSampleBatteryAndConnectionStability = vm::sampleBatteryAndConnectionStability,
+                onGenerateFieldAnalyticsExportV2 = vm::generateFieldAnalyticsExportV2,
                 onRunTrustPolicyStressTest = vm::runTrustPolicyStressTest,
                 onTrustSelectedPeer = vm::trustSelectedPeer,
                 onClearTrustedPeer = vm::clearTrustedPeer,

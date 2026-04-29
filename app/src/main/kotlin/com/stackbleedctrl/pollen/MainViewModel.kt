@@ -2367,6 +2367,86 @@ fun brainServiceStarted() {
 
 
 
+
+    private fun finalFieldVerdictV2(): String {
+        val routeBlocked = state.routeDecisionHistory.any {
+            it.contains("ROUTE_BLOCKED_BY_TRUST_POLICY", ignoreCase = true)
+        }
+        val trustedRerouteSent = state.eventLog.any {
+            it.contains("TRUSTED_REROUTE_SENT: sent=true", ignoreCase = true)
+        }
+        val retrySent = state.eventLog.any {
+            it.contains("MISSION_ACK_RETRY_SENT: sent=true", ignoreCase = true)
+        }
+        val relayScored = state.eventLog.any {
+            it.contains("RELAY_CANDIDATE_SCORE", ignoreCase = true)
+        }
+
+        return when {
+            trustedRerouteSent -> "PASS · trusted mission re-route sent after ACK timeout"
+            retrySent -> "PASS · controlled mission ACK retry sent"
+            relayScored -> "PARTIAL · relay candidate scored; verify downstream delivery with 3 phones"
+            routeBlocked -> "BLOCKED · trust policy denied unsafe route as expected"
+            state.connectionStabilityScore >= 70 -> "PASS · stable field session metrics recorded"
+            else -> "OBSERVED · export captured; continue field testing"
+        }
+    }
+
+    fun generateFieldAnalyticsExportV2() {
+        appendDebug("field tester analytics export v2 generated")
+        logEvent("FIELD_TESTER_ANALYTICS_EXPORT_V2_GENERATED: verdict=${finalFieldVerdictV2()}")
+        logEvent("FIELD_TESTER_ANALYTICS_EXPORT_V2_SUMMARY: stability=${state.connectionStabilityLabel} · receipts=${state.pathAttestationReceiptCount} · reroutes=${state.trustedRerouteAttemptCount}")
+
+        logEvent("EXPORT_V2: ROUTE DECISION HISTORY")
+        state.routeDecisionHistory.take(12).forEach { logEvent("EXPORT_V2: $it") }
+
+        logEvent("EXPORT_V2: ACK RETRY HISTORY")
+        state.eventLog.filter {
+            it.contains("MISSION_ACK_RETRY", ignoreCase = true) ||
+                it.contains("TRUSTED_REROUTE", ignoreCase = true)
+        }.takeLast(12).forEach { logEvent("EXPORT_V2: $it") }
+
+        logEvent("EXPORT_V2: SESSION KEY ROTATION")
+        logEvent("EXPORT_V2: Current session key: ${state.currentSessionKeyLabel}")
+        logEvent("EXPORT_V2: Rotation count: ${state.sessionKeyRotationCount}")
+        logEvent("EXPORT_V2: Rotation status: ${state.sessionKeyRotationStatusLabel}")
+
+        logEvent("EXPORT_V2: PATH ATTESTATION RECEIPTS")
+        state.pathAttestationReceiptHistory.take(8).forEach { logEvent("EXPORT_V2: $it") }
+
+        logEvent("EXPORT_V2: RELAY CANDIDATE SCORES")
+        state.eventLog.filter {
+            it.contains("RELAY_CANDIDATE_SCORE", ignoreCase = true) ||
+                it.contains("RELAY_ROUTE_ALLOWED", ignoreCase = true)
+        }.takeLast(8).forEach { logEvent("EXPORT_V2: $it") }
+
+        logEvent("EXPORT_V2: RELAY ABUSE GUARD")
+        state.eventLog.filter {
+            it.contains("RELAY_ABUSE_GUARD_ACTIVE", ignoreCase = true) ||
+                it.contains("RELAY_SKIPPED_LOOP_GUARD", ignoreCase = true) ||
+                it.contains("RELAY_SKIPPED_RATE_LIMIT", ignoreCase = true) ||
+                it.contains("RELAY_SKIPPED_SCORE_TOO_LOW", ignoreCase = true)
+        }.takeLast(8).forEach { logEvent("EXPORT_V2: $it") }
+
+        logEvent("EXPORT_V2: BATTERY / CONNECTION STABILITY")
+        logEvent("EXPORT_V2: Stability: ${state.connectionStabilityLabel}")
+        logEvent("EXPORT_V2: Battery drain: ${state.fieldMetricsBatteryDrainLabel}")
+        logEvent("EXPORT_V2: Session duration: ${state.fieldMetricsSessionDurationLabel}")
+        logEvent("EXPORT_V2: Reconnects: ${state.reconnectCount}")
+        logEvent("EXPORT_V2: Peer freshness: ${state.peerFreshnessStatusLabel}")
+
+        runAi(
+            AiSignal(
+                type = AiSignalType.TASK_SENT,
+                message = "Field tester analytics export v2 generated",
+                peerCount = state.peerCount,
+                meshStatus = state.meshStatus,
+                trustedPeerLabel = state.trustedPeerLabel,
+                taskType = "FIELD_ANALYTICS_EXPORT_V2"
+            )
+        )
+    }
+
     fun sampleBatteryAndConnectionStability() {
         val now = System.currentTimeMillis()
         val sessionStartedAt = state.fieldMetricsSessionStartedAt

@@ -1051,6 +1051,7 @@ fun PollenConsoleScreen(
     onGeneratePathAttestationReceipt: () -> Unit = {},
     onEvaluateTrustedRerouteAfterAckTimeout: () -> Unit = {},
     onSampleBatteryAndConnectionStability: () -> Unit = {},
+    onGenerateFieldAnalyticsExportV2: () -> Unit = {},
     onRunTrustPolicyStressTest: () -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
@@ -2190,6 +2191,14 @@ fun PollenConsoleScreen(
                 GoldButton("Sample Stability") {
                     onSampleBatteryAndConnectionStability()
                 }
+
+
+                GoldButton("Generate Analytics Export v2") {
+                    onGenerateFieldAnalyticsExportV2()
+                }
+                Spacer(Modifier.height(12.dp))
+
+
                 Spacer(Modifier.height(12.dp))
 
 
