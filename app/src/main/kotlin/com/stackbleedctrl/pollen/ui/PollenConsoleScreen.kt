@@ -1078,6 +1078,24 @@ fun PollenConsoleScreen(
             )
 
             PremiumPanel {
+                SectionTitle("TESTER READINESS CHECKLIST")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                InfoLine("Peer", if (peerCount > 0) "PASS · peer detected" else "WAIT · start brain / move closer")
+                InfoLine("Trust", if (trustedPeerLabel.isNotBlank()) "PASS · $trustedPeerLabel" else "WAIT · trust selected peer")
+                InfoLine("Route", if (taskRouteReady) "PASS · task route ready" else "WAIT · refresh trusted route")
+                InfoLine("Pairing", if (keyModeLabel.contains("Active", ignoreCase = true)) "PASS · key active" else "WAIT · pairing/key inactive")
+                InfoLine("Encryption", encryptionModeLabel)
+                InfoLine("Navigation", if (lastPeerCoordinateNavigationSummary.startsWith("NAV:")) "PASS · $lastPeerCoordinateDistanceLabel · $lastPeerCoordinateBearingLabel" else "WAIT · request peer coordinates")
+                InfoLine("Local location", localLocationReadinessLabel)
+                InfoLine("SEEK", seekModeLabel)
+                InfoLine("Field test", if (fieldTestRunning) "RUNNING · $fieldTestDistanceLabel" else "READY")
+                InfoLine("Recommended", missionRecommendedAction)
+            }
+
+
+            PremiumPanel {
                 SectionTitle("ADVANCED SYSTEM BADGES")
 
                 Spacer(modifier = Modifier.height(12.dp))

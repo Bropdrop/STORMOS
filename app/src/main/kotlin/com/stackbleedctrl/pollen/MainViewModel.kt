@@ -2869,6 +2869,27 @@ fun brainServiceStarted() {
     }
 
 
+    private fun testerReadinessVerdict(): String {
+        val peerReady = state.peerCount > 0
+        val trustReady = state.trustedPeerLabel.isNotBlank()
+        val routeReady = state.taskRouteReady
+        val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true)
+        val navReady = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")
+
+        return if (peerReady && trustReady && routeReady && keyReady && navReady) {
+            "FIELD READY"
+        } else {
+            listOfNotNull(
+                if (!peerReady) "peer" else null,
+                if (!trustReady) "trust" else null,
+                if (!routeReady) "route" else null,
+                if (!keyReady) "key" else null,
+                if (!navReady) "navigation" else null
+            ).joinToString(prefix = "NEEDS: ")
+        }
+    }
+
+
     private fun fieldTestSessionStatus(): String {
         return when {
             state.fieldTestRunning -> "Running"
@@ -2921,6 +2942,15 @@ Name: ${identity.displayName}
 Node ID: ${identity.nodeId}
 Model: ${identity.modelName}
 Role: ${identity.role}
+
+TEST VERDICT
+------------
+Overall: ${testerReadinessVerdict()}
+Trusted mesh: ${if (state.trustedPeerLabel.isNotBlank() && state.taskRouteReady) "PASS" else "WAIT"}
+Encryption: ${state.encryptionModeLabel}
+Navigation: ${if (state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")) "PASS" else "WAIT"}
+Messages: ${if (missionMessageCount() > 0 || missionAckCount() > 0) "PASS" else "NOT TESTED"}
+Relay: ${relayTestVerdict()}
 
 MISSION LAYER
 -------------
