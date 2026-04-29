@@ -2777,6 +2777,21 @@ fun brainServiceStarted() {
         }
     }
 
+    private fun relayEventCount(): Int {
+        return state.eventLog.count { event ->
+            event.contains("Relay candidate", ignoreCase = true) ||
+                event.contains("Relay forwarded", ignoreCase = true) ||
+                event.contains("Relay skipped", ignoreCase = true)
+        }
+    }
+
+    private fun relaySkippedCount(): Int {
+        return state.eventLog.count { event ->
+            event.contains("Relay skipped", ignoreCase = true)
+        }
+    }
+
+
     private fun fieldTestSessionStatus(): String {
         return when {
             state.fieldTestRunning -> "Running"
@@ -2839,6 +2854,8 @@ Mission alert: ${state.missionAlertLabel}
 Mission group: ${state.missionGroupLabel}
 Mission group expires: ${state.missionGroupExpiresAt ?: "None"}
 Relay forwards: ${state.relayForwardCount}
+Relay events: ${relayEventCount()}
+Relay skipped: ${relaySkippedCount()}
 Last relay: ${state.lastRelayLabel}
 SEEK mode: ${state.seekModeLabel}
 SEEK summary: ${state.seekSummary}
@@ -2910,6 +2927,8 @@ Task pending: ${pendingTaskCount()}
 Timeouts: ${state.tasks.count { it.result?.contains("Timed out", ignoreCase = true) == true }}
 Average latency: ${averageLatencyMs()?.let { "${it}ms" } ?: "n/a"}
 Relay forwards: ${state.relayForwardCount}
+Relay events: ${relayEventCount()}
+Relay skipped: ${relaySkippedCount()}
 BLE contacts: ${state.seekBleContactCount}
 SEEK broadcasts: ${state.seekContactBroadcastCount}
 Local location readiness: ${state.localLocationReadinessLabel}
