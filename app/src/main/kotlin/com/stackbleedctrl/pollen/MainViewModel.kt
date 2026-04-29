@@ -2858,6 +2858,7 @@ FIELD TEST SESSION
 Session: ${fieldTestSessionStatus()}
 Started: ${state.fieldTestStartedAt ?: "Not started"}
 Ended: ${state.fieldTestEndedAt ?: "Not ended"}
+Checklist: ${if (state.fieldTestChecklistRunning) "${state.fieldTestChecklistStep}/${state.fieldTestChecklistTotal} running" else "Ready"}
 Checks: ${state.fieldTestCheckCount}
 Distance marker: ${state.fieldTestDistanceLabel}
 Environment: ${state.fieldTestEnvironment}
