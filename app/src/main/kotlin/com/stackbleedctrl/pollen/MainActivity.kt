@@ -173,6 +173,7 @@ class MainActivity : ComponentActivity() {
                 onRotateSessionScopedKey = vm::rotateSessionScopedKey,
                 onGeneratePathAttestationReceipt = vm::generatePathAttestationReceipt,
                 onEvaluateTrustedRerouteAfterAckTimeout = vm::evaluateTrustedRerouteAfterAckTimeout,
+                onSampleBatteryAndConnectionStability = vm::sampleBatteryAndConnectionStability,
                 onRunTrustPolicyStressTest = vm::runTrustPolicyStressTest,
                 onTrustSelectedPeer = vm::trustSelectedPeer,
                 onClearTrustedPeer = vm::clearTrustedPeer,

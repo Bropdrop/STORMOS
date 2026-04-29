@@ -2366,6 +2366,107 @@ fun brainServiceStarted() {
     }
 
 
+
+    fun sampleBatteryAndConnectionStability() {
+        val now = System.currentTimeMillis()
+        val sessionStartedAt = state.fieldMetricsSessionStartedAt
+        val durationMs = sessionStartedAt?.let { now - it } ?: 0L
+
+        val batteryStart = state.fieldMetricsBatteryStartPercent
+        val batteryCurrent = state.fieldMetricsBatteryCurrentPercent
+        val batteryDrain = if (batteryStart != null && batteryCurrent != null) {
+            (batteryStart - batteryCurrent).coerceAtLeast(0)
+        } else {
+            null
+        }
+
+        val peerFreshnessScore = when {
+            state.peerCount <= 0 -> 0
+            state.peerFreshnessLabel.contains("fresh", ignoreCase = true) -> 95
+            state.peerFreshnessLabel.contains("good", ignoreCase = true) -> 85
+            state.peerFreshnessLabel.contains("stale", ignoreCase = true) -> 35
+            else -> 60
+        }
+
+        val reconnectPenalty = (state.reconnectCount * 8).coerceAtMost(40)
+        val freshnessPenalty = when {
+            peerFreshnessScore >= 85 -> 0
+            peerFreshnessScore >= 60 -> 10
+            peerFreshnessScore > 0 -> 25
+            else -> 35
+        }
+
+        val batteryPenalty = when {
+            batteryDrain == null -> 5
+            batteryDrain <= 2 -> 0
+            batteryDrain <= 5 -> 5
+            batteryDrain <= 10 -> 12
+            else -> 20
+        }
+
+        val stabilityScore = (100 - reconnectPenalty - freshnessPenalty - batteryPenalty).coerceIn(0, 100)
+
+        val stabilityLabel = when {
+            stabilityScore >= 85 -> "Excellent"
+            stabilityScore >= 70 -> "Good"
+            stabilityScore >= 50 -> "Watch"
+            else -> "Poor"
+        }
+
+        val durationLabel = if (durationMs > 0L) {
+            val minutes = durationMs / 60_000L
+            "${minutes}m"
+        } else {
+            "Not started"
+        }
+
+        val drainLabel = if (batteryDrain != null) {
+            "$batteryDrain% over $durationLabel"
+        } else {
+            "Unknown"
+        }
+
+        val lastDisconnectedAt = state.lastDisconnectedAt
+        val lastReconnectedAt = state.lastReconnectedAt
+
+        val disconnectLabel = when {
+            lastDisconnectedAt == null -> "No disconnect recorded"
+            lastReconnectedAt == null -> "Disconnected"
+            else -> {
+                val disconnectMs = (lastReconnectedAt - lastDisconnectedAt).coerceAtLeast(0L)
+                "${disconnectMs / 1000L}s"
+            }
+        }
+
+        state = state.copy(
+            fieldMetricsBatteryDrainLabel = drainLabel,
+            fieldMetricsSessionDurationLabel = durationLabel,
+            connectionStabilityScore = stabilityScore,
+            connectionStabilityLabel = "$stabilityLabel · $stabilityScore/100",
+            peerFreshnessScore = peerFreshnessScore,
+            peerFreshnessStatusLabel = "${state.peerFreshnessLabel} · score=$peerFreshnessScore",
+            longestDisconnectLabel = disconnectLabel,
+            lastConnectionStabilitySampleAt = now
+        )
+
+        appendDebug("connection stability sampled: score=$stabilityScore battery=$drainLabel reconnects=${state.reconnectCount} peerFreshness=$peerFreshnessScore")
+        logEvent("CONNECTION_STABILITY_SAMPLE: score=$stabilityScore · label=$stabilityLabel · reconnects=${state.reconnectCount} · duration=$durationLabel")
+        logEvent("BATTERY_FIELD_DRAIN_RECORDED: drain=$drainLabel · start=$batteryStart · current=$batteryCurrent")
+        logEvent("PEER_FRESHNESS_SAMPLE: score=$peerFreshnessScore · label=${state.peerFreshnessLabel} · peers=${state.peerCount}")
+        logEvent("RECONNECT_STABILITY_SCORE: reconnects=${state.reconnectCount} · longestDisconnect=$disconnectLabel · score=$stabilityScore")
+
+        runAi(
+            AiSignal(
+                type = AiSignalType.TASK_SENT,
+                message = "Battery and connection stability sampled",
+                peerCount = state.peerCount,
+                meshStatus = state.meshStatus,
+                trustedPeerLabel = state.trustedPeerLabel,
+                taskType = "CONNECTION_STABILITY_SAMPLE"
+            )
+        )
+    }
+
     fun evaluateTrustedRerouteAfterAckTimeout() {
         val now = System.currentTimeMillis()
         val tier = currentPeerTrustTier()

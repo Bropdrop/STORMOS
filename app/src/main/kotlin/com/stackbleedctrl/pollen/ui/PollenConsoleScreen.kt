@@ -1021,6 +1021,12 @@ fun PollenConsoleScreen(
     lastDisconnectedAt: Long? = null,
     lastReconnectedAt: Long? = null,
     reconnectCount: Int = 0,
+    connectionStabilityScore: Int = 60,
+    connectionStabilityLabel: String = "Not sampled",
+    peerFreshnessScore: Int = 0,
+    peerFreshnessStatusLabel: String = "No peer freshness sample",
+    longestDisconnectLabel: String = "Unknown",
+    lastConnectionStabilitySampleAt: Long? = null,
     buildLabel: String = "Alpha 2.11-reliability",
     protocolLabel: String = "0.5",
     fullTestRunning: Boolean = false,
@@ -1044,6 +1050,7 @@ fun PollenConsoleScreen(
     onRotateSessionScopedKey: () -> Unit = {},
     onGeneratePathAttestationReceipt: () -> Unit = {},
     onEvaluateTrustedRerouteAfterAckTimeout: () -> Unit = {},
+    onSampleBatteryAndConnectionStability: () -> Unit = {},
     onRunTrustPolicyStressTest: () -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
@@ -2141,6 +2148,51 @@ fun PollenConsoleScreen(
                 GoldButton("Evaluate Trusted Re-route") {
                     onEvaluateTrustedRerouteAfterAckTimeout()
                 }
+
+
+                Text(
+                    text = "Battery / Connection Stability",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Stability: $connectionStabilityLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Battery drain: $fieldMetricsBatteryDrainLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Session duration: $fieldMetricsSessionDurationLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Reconnects: $reconnectCount",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Disconnect duration: $longestDisconnectLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Peer freshness: $peerFreshnessStatusLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                GoldButton("Sample Stability") {
+                    onSampleBatteryAndConnectionStability()
+                }
+                Spacer(Modifier.height(12.dp))
+
+
                 Spacer(Modifier.height(12.dp))
 
 

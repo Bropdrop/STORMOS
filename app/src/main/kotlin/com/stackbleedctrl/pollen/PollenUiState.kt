@@ -118,6 +118,13 @@ data class PollenUiState(
     val lastReconnectedAt: Long? = null,
     val reconnectCount: Int = 0,
 
+    val connectionStabilityScore: Int = 60,
+    val connectionStabilityLabel: String = "Not sampled",
+    val peerFreshnessScore: Int = 0,
+    val peerFreshnessStatusLabel: String = "No peer freshness sample",
+    val longestDisconnectLabel: String = "Unknown",
+    val lastConnectionStabilitySampleAt: Long? = null,
+
     val routeDecisionHistory: List<String> = emptyList(),
 
     val missionAckRetryCount: Int = 0,
@@ -147,7 +154,7 @@ data class PollenUiState(
     val trustedRerouteLastBandLabel: String = "No relay score",
     val trustedRerouteLastDecisionLabel: String = "Not evaluated",
 
-    val buildLabel: String = "Alpha 4.6-relay-abuse-loop-hardening",
+    val buildLabel: String = "Alpha 4.7-battery-connection-stability",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,
