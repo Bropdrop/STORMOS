@@ -983,6 +983,11 @@ fun PollenConsoleScreen(
     pathAttestationReceiptCount: Int = 0,
     lastPathAttestationReceiptLabel: String = "No path receipt generated",
     pathAttestationReceiptHistory: List<String> = emptyList(),
+    trustedRerouteStatusLabel: String = "Trusted re-route idle",
+    trustedRerouteAttemptCount: Int = 0,
+    trustedRerouteLastAt: Long? = null,
+    trustedRerouteLastBandLabel: String = "No relay score",
+    trustedRerouteLastDecisionLabel: String = "Not evaluated",
     identity: DeviceIdentity? = null,
     tasks: List<AlphaTaskState> = emptyList(),
     eventLog: List<String> = emptyList(),
@@ -1038,6 +1043,7 @@ fun PollenConsoleScreen(
     onEvaluatePathAttestationPlan: () -> Unit = {},
     onRotateSessionScopedKey: () -> Unit = {},
     onGeneratePathAttestationReceipt: () -> Unit = {},
+    onEvaluateTrustedRerouteAfterAckTimeout: () -> Unit = {},
     onRunTrustPolicyStressTest: () -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
@@ -2098,6 +2104,46 @@ fun PollenConsoleScreen(
                 GoldButton("Generate Path Receipt") {
                     onGeneratePathAttestationReceipt()
                 }
+
+
+                Text(
+                    text = "Trusted Re-route After ACK Timeout",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Policy: mission only · ACK timeout required · path receipt + session key + GOOD/STRONG relay score",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Status: $trustedRerouteStatusLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Attempts: $trustedRerouteAttemptCount",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Last relay band: $trustedRerouteLastBandLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Last route decision: $trustedRerouteLastDecisionLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                GoldButton("Evaluate Trusted Re-route") {
+                    onEvaluateTrustedRerouteAfterAckTimeout()
+                }
+                Spacer(Modifier.height(12.dp))
+
+
                 Spacer(Modifier.height(12.dp))
 
 

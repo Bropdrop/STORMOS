@@ -172,6 +172,7 @@ class MainActivity : ComponentActivity() {
                 onEvaluatePathAttestationPlan = vm::evaluatePathAttestationPlan,
                 onRotateSessionScopedKey = vm::rotateSessionScopedKey,
                 onGeneratePathAttestationReceipt = vm::generatePathAttestationReceipt,
+                onEvaluateTrustedRerouteAfterAckTimeout = vm::evaluateTrustedRerouteAfterAckTimeout,
                 onRunTrustPolicyStressTest = vm::runTrustPolicyStressTest,
                 onTrustSelectedPeer = vm::trustSelectedPeer,
                 onClearTrustedPeer = vm::clearTrustedPeer,

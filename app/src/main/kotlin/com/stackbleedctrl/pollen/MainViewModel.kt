@@ -2323,6 +2323,171 @@ fun brainServiceStarted() {
         return (state.missionAckRetryCooldownMs - elapsed).coerceAtLeast(0L)
     }
 
+
+    private fun latestRelayCandidateBandLabel(): String {
+        val candidates = state.eventLog + listOf(
+            state.meshStatus,
+            state.lastRelayLabel
+        )
+
+        val latest = candidates.lastOrNull {
+            it.contains("RELAY_CANDIDATE_SCORE", ignoreCase = true) ||
+                it.contains("RELAY_ROUTE_ALLOWED", ignoreCase = true)
+        } ?: return "NO_SCORE"
+
+        return when {
+            latest.contains("band=STRONG", ignoreCase = true) -> "STRONG"
+            latest.contains("band=GOOD", ignoreCase = true) -> "GOOD"
+            latest.contains("band=WEAK", ignoreCase = true) -> "WEAK"
+            latest.contains("band=BLOCKED_OR_POOR", ignoreCase = true) -> "BLOCKED_OR_POOR"
+            else -> "UNKNOWN"
+        }
+    }
+
+    private fun hasTrustedRerouteRelayBand(): Boolean {
+        val band = latestRelayCandidateBandLabel()
+        return band == "STRONG" || band == "GOOD"
+    }
+
+    private fun hasPathReceiptForTrustedReroute(): Boolean {
+        return state.pathAttestationReceiptCount > 0 ||
+            state.pathAttestationReceiptHistory.isNotEmpty()
+    }
+
+    private fun hasSessionKeyForTrustedReroute(): Boolean {
+        return state.currentSessionKeyLabel.isNotBlank() &&
+            state.currentSessionKeyLabel != "Session key not rotated" &&
+            state.currentSessionKeyLabel != "Rotation blocked"
+    }
+
+    private fun missionAckHasTimedOut(now: Long): Boolean {
+        val pendingAt = state.missionAckLastPendingAt ?: return false
+        return now - pendingAt >= MISSION_ACK_TIMEOUT_MS
+    }
+
+
+    fun evaluateTrustedRerouteAfterAckTimeout() {
+        val now = System.currentTimeMillis()
+        val tier = currentPeerTrustTier()
+        val decision = recordRouteDecision(PayloadSensitivity.MISSION, "TRUSTED_REROUTE_ACK_TIMEOUT")
+        val relayBand = latestRelayCandidateBandLabel()
+        val retryCount = state.missionAckRetryCount
+        val retryLimit = state.missionAckRetryLimit
+
+        appendDebug("trusted re-route evaluated: tier=${tier.name} decision=${decision.name} relayBand=$relayBand retry=$retryCount/$retryLimit")
+        logEvent("TRUSTED_REROUTE_EVALUATED: tier=${tier.name} · decision=${decision.name} · relayBand=$relayBand · retry=$retryCount/$retryLimit")
+
+        state = state.copy(
+            trustedRerouteLastBandLabel = relayBand,
+            trustedRerouteLastDecisionLabel = decision.name
+        )
+
+        if (!missionAckHasTimedOut(now)) {
+            state = state.copy(
+                trustedRerouteStatusLabel = "Blocked · ACK timeout not reached"
+            )
+            appendDebug("trusted re-route blocked: ACK timeout not reached")
+            logEvent("TRUSTED_REROUTE_BLOCKED_ACK_TIMEOUT_NOT_REACHED")
+            return
+        }
+
+        if (decision == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            val reason = routePolicyReason(PayloadSensitivity.MISSION)
+            state = state.copy(
+                trustedRerouteStatusLabel = "Blocked by trust policy · ${tier.name}"
+            )
+            appendDebug("trusted re-route blocked by policy: $reason")
+            logEvent("TRUSTED_REROUTE_BLOCKED_BY_POLICY: tier=${tier.name} · reason=$reason")
+            return
+        }
+
+        if (!hasUsablePeerForTask(AlphaTaskType.FIELD_NOTE)) {
+            state = state.copy(
+                trustedRerouteStatusLabel = "Blocked · no trusted mission route"
+            )
+            appendDebug("trusted re-route blocked: no trusted route")
+            logEvent("TRUSTED_REROUTE_BLOCKED_NO_TRUSTED_ROUTE: tier=${tier.name}")
+            return
+        }
+
+        if (!hasPathReceiptForTrustedReroute()) {
+            state = state.copy(
+                trustedRerouteStatusLabel = "Blocked · no path receipt"
+            )
+            appendDebug("trusted re-route blocked: no path receipt")
+            logEvent("TRUSTED_REROUTE_BLOCKED_NO_RECEIPT")
+            return
+        }
+
+        if (!hasSessionKeyForTrustedReroute()) {
+            state = state.copy(
+                trustedRerouteStatusLabel = "Blocked · no session key"
+            )
+            appendDebug("trusted re-route blocked: no session key")
+            logEvent("TRUSTED_REROUTE_BLOCKED_NO_SESSION_KEY")
+            return
+        }
+
+        if (!hasTrustedRerouteRelayBand()) {
+            state = state.copy(
+                trustedRerouteStatusLabel = "Blocked · relay score too low: $relayBand"
+            )
+            appendDebug("trusted re-route blocked: low relay score band=$relayBand")
+            logEvent("TRUSTED_REROUTE_BLOCKED_LOW_SCORE: band=$relayBand")
+            return
+        }
+
+        if (retryCount >= retryLimit) {
+            state = state.copy(
+                trustedRerouteStatusLabel = "Blocked · retry limit reached $retryCount/$retryLimit"
+            )
+            appendDebug("trusted re-route blocked: retry limit reached")
+            logEvent("TRUSTED_REROUTE_BLOCKED_RETRY_LIMIT: count=$retryCount · limit=$retryLimit")
+            return
+        }
+
+        val nextAttempt = retryCount + 1
+        val packet = createTaskPacket(AlphaTaskType.FIELD_NOTE).copy(
+            payload = "MISSION_TRUSTED_REROUTE|reason=ACK_TIMEOUT|attempt=$nextAttempt|limit=$retryLimit|band=$relayBand|session=${state.currentSessionKeyLabel}"
+        )
+
+        state = state.copy(
+            missionAckRetryCount = nextAttempt,
+            trustedRerouteAttemptCount = state.trustedRerouteAttemptCount + 1,
+            trustedRerouteLastAt = now,
+            trustedRerouteStatusLabel = "Trusted re-route queued · attempt $nextAttempt/$retryLimit · band=$relayBand"
+        )
+
+        viewModelScope.launch {
+            appendDebug("trusted mission re-route send attempt: attempt=$nextAttempt/$retryLimit band=$relayBand")
+            logEvent("TRUSTED_REROUTE_ALLOWED: payload=MISSION · attempt=$nextAttempt · limit=$retryLimit · band=$relayBand · session=${state.currentSessionKeyLabel}")
+
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+
+            state = state.copy(
+                trustedRerouteStatusLabel = if (sent) {
+                    "Trusted re-route sent · attempt $nextAttempt/$retryLimit"
+                } else {
+                    "Trusted re-route failed to send · attempt $nextAttempt/$retryLimit"
+                }
+            )
+
+            appendDebug("trusted mission re-route sent=$sent attempt=$nextAttempt/$retryLimit")
+            logEvent("TRUSTED_REROUTE_SENT: sent=$sent · payload=MISSION · attempt=$nextAttempt · band=$relayBand")
+
+            runAi(
+                AiSignal(
+                    type = if (sent) AiSignalType.TASK_SENT else AiSignalType.ERROR,
+                    message = if (sent) "Trusted mission re-route sent" else "Trusted mission re-route failed",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = "TRUSTED_REROUTE_ACK_TIMEOUT"
+                )
+            )
+        }
+    }
+
     fun runControlledMissionAckRetry() {
         val now = System.currentTimeMillis()
         val tier = currentPeerTrustTier()

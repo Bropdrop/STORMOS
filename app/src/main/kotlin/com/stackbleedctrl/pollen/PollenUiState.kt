@@ -141,7 +141,13 @@ data class PollenUiState(
     val lastPathAttestationReceiptLabel: String = "No path receipt generated",
     val pathAttestationReceiptHistory: List<String> = emptyList(),
 
-    val buildLabel: String = "Alpha 4.4-controlled-ack-retry-hardening",
+    val trustedRerouteStatusLabel: String = "Trusted re-route idle",
+    val trustedRerouteAttemptCount: Int = 0,
+    val trustedRerouteLastAt: Long? = null,
+    val trustedRerouteLastBandLabel: String = "No relay score",
+    val trustedRerouteLastDecisionLabel: String = "Not evaluated",
+
+    val buildLabel: String = "Alpha 4.5-trusted-reroute-after-ack-timeout",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,
