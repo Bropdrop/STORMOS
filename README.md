@@ -1,3 +1,114 @@
+# POLLEN-OS
+
+**POLLEN-OS is an experimental off-grid Android mesh system for trusted field communication, consent-gated location sharing, mission messages, acknowledgements, and relay testing.**
+
+Current build: **Alpha 2.24-release-polish**  
+Roadmap target: **Alpha 3.0 public field tester RC**
+
+---
+
+## What works now
+
+- Trusted encrypted Android mesh
+- Peer discovery, peer trust, and peer key flow
+- Consent-gated coordinate sharing
+- Navigation summary with distance + bearing
+- Mission messages and ACK
+- Mission message history panel
+- Field test session start/end/export
+- One-button field test checklist
+- Tester readiness checklist in app
+- In-app field test guide
+- Relay foundation hardening
+- Relay test action
+- 3-phone relay checklist foundation
+- Tester log with PASS / PARTIAL / FAIL verdict
+
+---
+
+## Field tester quick start
+
+Use **two Android phones** first.
+
+1. Install the debug APK on both phones.
+2. Open POLLEN-OS on both devices.
+3. Start Brain on both phones.
+4. Wait for peer discovery.
+5. Approve trust on the receiving phone.
+6. Send `PING` or `DEVICE_STATUS`.
+7. Request coordinates from the peer.
+8. Approve coordinate sharing on the receiving phone.
+9. Confirm `NAV:` distance + bearing appears.
+10. Send a mission message.
+11. Send an ACK.
+12. Export tester log.
+
+For relay testing, use **three Android phones**:
+
+1. Phone A = sender
+2. Phone B = relay/middle device
+3. Phone C = receiver
+4. Start Brain on all three.
+5. Establish trusted routes.
+6. Run relay test action.
+7. Export tester logs from all devices.
+
+---
+
+## Tester verdict meaning
+
+The exported tester log includes a clear verdict:
+
+- **PASS** — core field test path is ready.
+- **PARTIAL** — mesh is working, but one or more checks still need confirmation.
+- **FAIL** — no peer contact or core route failure.
+- **WAIT / NOT TESTED** — tester has not run that action yet.
+
+---
+
+## Safety and privacy model
+
+POLLEN-OS is designed around explicit user consent.
+
+- Location sharing requires approval.
+- Trust must be confirmed before trusted task routing.
+- Tester logs are intended for debugging and may include device/session diagnostics.
+- Do not use this alpha build for emergency operations, medical response, life safety, or production deployment.
+
+---
+
+## Alpha warning
+
+This is alpha software.
+
+POLLEN-OS is being actively developed and field tested. Expect bugs, UI changes, battery impact, connection drops, and incomplete relay behavior. The current purpose is structured testing, feedback, and rapid iteration toward **Alpha 3.0 public field tester RC**.
+
+---
+
+## Current roadmap
+
+- **Alpha 2.24** — README / release polish
+- **Alpha 2.25** — APK GitHub release
+- **Alpha 3.0** — public field tester release candidate
+
+---
+
+## Project vision
+
+The goal of POLLEN-OS is to build a fully functional off-grid Android coordination layer for situations where normal infrastructure is weak, unavailable, or intentionally avoided.
+
+Long-term direction:
+
+- stronger autonomous relay routing
+- field team coordination
+- disaster / rural / underground communication support
+- drone and robotics integration
+- AI-assisted mission layer
+- privacy-preserving peer intelligence
+
+
+---
+
 ![Pollen-OS Banner](./pollen-os-banner.png)
 
 🌼 POLLEN-OS
