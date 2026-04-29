@@ -2657,6 +2657,38 @@ fun brainServiceStarted() {
         logEvent("Field distance test ended after ${state.fieldTestCheckCount} checks")
     }
 
+
+    private fun missionMessageCount(): Int {
+        return state.tasks.count { task ->
+            val result = task.result.orEmpty()
+            result.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true)
+        }
+    }
+
+    private fun missionAckCount(): Int {
+        return state.tasks.count { task ->
+            val result = task.result.orEmpty()
+            result.contains("MISSION_ACK_RECEIVED", ignoreCase = true)
+        }
+    }
+
+    private fun coordinateFixCount(): Int {
+        return state.tasks.count { task ->
+            task.taskType == AlphaTaskType.REQUEST_COORDINATES.name &&
+                task.status == TaskStatus.COMPLETED &&
+                task.result?.contains("Lat=", ignoreCase = true) == true
+        }
+    }
+
+    private fun fieldTestSessionStatus(): String {
+        return when {
+            state.fieldTestRunning -> "Running"
+            state.fieldTestStartedAt != null && state.fieldTestEndedAt != null -> "Completed"
+            state.fieldTestStartedAt != null -> "Started"
+            else -> "Not started"
+        }
+    }
+
     fun buildTesterLog(): String {
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
 
@@ -2754,6 +2786,18 @@ Readiness: ${state.localLocationReadinessLabel}
 Fix: ${state.localLocationFixLabel}
 Accuracy: ${state.localLocationAccuracyLabel}
 Age: ${state.localLocationAgeLabel}
+
+FIELD TEST SESSION
+------------------
+Session: ${fieldTestSessionStatus()}
+Started: ${state.fieldTestStartedAt ?: "Not started"}
+Ended: ${state.fieldTestEndedAt ?: "Not ended"}
+Checks: ${state.fieldTestCheckCount}
+Distance marker: ${state.fieldTestDistanceLabel}
+Environment: ${state.fieldTestEnvironment}
+Mission messages: ${missionMessageCount()}
+Mission ACKs: ${missionAckCount()}
+Coordinate fixes: ${coordinateFixCount()}
 
 FIELD TEST METRICS
 ------------------
