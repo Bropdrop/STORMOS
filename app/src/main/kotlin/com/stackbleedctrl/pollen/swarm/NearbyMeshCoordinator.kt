@@ -37,6 +37,20 @@ class NearbyMeshCoordinator @Inject constructor(
     private val tracer: PollenTracer,
     private val bus: BrainEventBus
 ) {
+
+    private val recentRelayFingerprints = ArrayDeque<String>()
+    private val relayAttemptCounts = mutableMapOf<String, Int>()
+    private var relayGuardWindowStartedAt: Long = 0L
+    private var relayGuardWindowForwardCount: Int = 0
+
+    private companion object {
+        private const val RELAY_RECENT_FINGERPRINT_LIMIT = 64
+        private const val RELAY_PACKET_ATTEMPT_LIMIT = 3
+        private const val RELAY_RATE_WINDOW_MS = 60_000L
+        private const val RELAY_RATE_FORWARD_LIMIT = 24
+        private const val RELAY_MIN_SCORE_TO_CONTINUE = 40
+    }
+
     private val client: ConnectionsClient = Nearby.getConnectionsClient(context)
     private val serviceId: String = context.packageName
     private val localIdentity = DeviceIdProvider.getIdentity(context)
@@ -147,6 +161,38 @@ class NearbyMeshCoordinator @Inject constructor(
         client.sendPayload(endpointId, Payload.fromBytes(text.toByteArray()))
         emitMeshStatus("Payload sent directly to ${peerLabel(endpointId)}")
         return true
+    }
+
+
+    private fun relayFingerprintFor(packetId: String, taskName: String): String {
+        return "$packetId:$taskName"
+    }
+
+    private fun rememberRelayFingerprint(fingerprint: String) {
+        recentRelayFingerprints.addLast(fingerprint)
+        while (recentRelayFingerprints.size > RELAY_RECENT_FINGERPRINT_LIMIT) {
+            recentRelayFingerprints.removeFirst()
+        }
+    }
+
+    private fun hasRelayLoopFingerprint(fingerprint: String): Boolean {
+        return recentRelayFingerprints.contains(fingerprint)
+    }
+
+    private fun relayAttemptAllowed(fingerprint: String): Boolean {
+        val next = (relayAttemptCounts[fingerprint] ?: 0) + 1
+        relayAttemptCounts[fingerprint] = next
+        return next <= RELAY_PACKET_ATTEMPT_LIMIT
+    }
+
+    private fun relayRateAllowed(now: Long): Boolean {
+        if (relayGuardWindowStartedAt == 0L || now - relayGuardWindowStartedAt > RELAY_RATE_WINDOW_MS) {
+            relayGuardWindowStartedAt = now
+            relayGuardWindowForwardCount = 0
+        }
+
+        relayGuardWindowForwardCount += 1
+        return relayGuardWindowForwardCount <= RELAY_RATE_FORWARD_LIMIT
     }
 
     private fun isReplayPacket(packetNonce: String): Boolean {
@@ -328,6 +374,32 @@ class NearbyMeshCoordinator @Inject constructor(
             if (safeTaskBonus > 0) "mission-task-safe" else "non-mission-task",
             "band=$relayCandidateBand"
         ).joinToString("+")
+
+        val relayFingerprint = relayFingerprintFor(packet.packetId, taskName)
+        val relayGuardNow = System.currentTimeMillis()
+
+        if (hasRelayLoopFingerprint(relayFingerprint)) {
+            emitMeshStatus("RELAY_SKIPPED_LOOP_GUARD: task=$taskName · packet=${packet.packetId.takeLast(8)}")
+            return
+        }
+
+        if (!relayAttemptAllowed(relayFingerprint)) {
+            emitMeshStatus("RELAY_SKIPPED_LOOP_GUARD: task=$taskName · reason=attempt-limit · packet=${packet.packetId.takeLast(8)}")
+            return
+        }
+
+        if (!relayRateAllowed(relayGuardNow)) {
+            emitMeshStatus("RELAY_SKIPPED_RATE_LIMIT: task=$taskName · windowMs=$RELAY_RATE_WINDOW_MS · limit=$RELAY_RATE_FORWARD_LIMIT")
+            return
+        }
+
+        if (relayCandidateScore < RELAY_MIN_SCORE_TO_CONTINUE) {
+            emitMeshStatus("RELAY_SKIPPED_SCORE_TOO_LOW: task=$taskName · score=$relayCandidateScore · min=$RELAY_MIN_SCORE_TO_CONTINUE · packet=${packet.packetId.takeLast(8)}")
+            return
+        }
+
+        rememberRelayFingerprint(relayFingerprint)
+        emitMeshStatus("RELAY_ABUSE_GUARD_ACTIVE: task=$taskName · score=$relayCandidateScore · packet=${packet.packetId.takeLast(8)}")
 
         emitMeshStatus(
             "RELAY_CANDIDATE_SCORE: task=$taskName · score=$relayCandidateScore · " +
