@@ -211,6 +211,7 @@ class NearbyMeshCoordinator @Inject constructor(
 
         if (message.ttl <= 0) {
             emitMeshStatus("Relay skipped: ttl expired $taskName")
+            emitMeshStatus("RELAY_SKIPPED_TTL_EXPIRED: task=$taskName · packet=${packet.packetId.takeLast(8)}")
             return
         }
 
@@ -218,6 +219,7 @@ class NearbyMeshCoordinator @Inject constructor(
             emitMeshStatus(
                 "Relay skipped: duplicate packet $taskName · packet=${packet.packetId.takeLast(8)}"
             )
+            emitMeshStatus("RELAY_SKIPPED_DUPLICATE: task=$taskName · packet=${packet.packetId.takeLast(8)}")
             return
         }
 
@@ -225,6 +227,7 @@ class NearbyMeshCoordinator @Inject constructor(
             emitMeshStatus(
                 "Relay skipped: sensitive task relay disabled for $taskName"
             )
+            emitMeshStatus("RELAY_SKIPPED_SENSITIVE_PAYLOAD: task=$taskName · packet=${packet.packetId.takeLast(8)}")
             return
         }
 
@@ -232,6 +235,7 @@ class NearbyMeshCoordinator @Inject constructor(
             emitMeshStatus(
                 "Relay skipped: invalid integrity $taskName"
             )
+            emitMeshStatus("RELAY_SKIPPED_INVALID_INTEGRITY: task=$taskName · packet=${packet.packetId.takeLast(8)}")
             return
         }
 
@@ -239,6 +243,7 @@ class NearbyMeshCoordinator @Inject constructor(
             emitMeshStatus(
                 "Relay skipped: stale $taskName"
             )
+            emitMeshStatus("RELAY_SKIPPED_STALE_PACKET: task=$taskName · packet=${packet.packetId.takeLast(8)}")
             return
         }
 
@@ -248,6 +253,7 @@ class NearbyMeshCoordinator @Inject constructor(
             emitMeshStatus(
                 "Relay skipped: expired mission group ${packet.missionGroupId ?: "unknown"}"
             )
+            emitMeshStatus("RELAY_SKIPPED_EXPIRED_MISSION_GROUP: task=$taskName · group=${packet.missionGroupId ?: "unknown"} · packet=${packet.packetId.takeLast(8)}")
             return
         }
 
@@ -257,6 +263,7 @@ class NearbyMeshCoordinator @Inject constructor(
 
         if (connectedPeers.isEmpty()) {
             emitMeshStatus("Relay skipped: no downstream peers for $taskName")
+            emitMeshStatus("RELAY_SKIPPED_NO_DOWNSTREAM_PEERS: task=$taskName · packet=${packet.packetId.takeLast(8)}")
             return
         }
 
@@ -273,6 +280,7 @@ class NearbyMeshCoordinator @Inject constructor(
         emitMeshStatus(
             "Relay forwarded: $taskName · peers=${connectedPeers.size} · ttl=${message.ttl - 1} · packet=${packet.packetId.takeLast(8)}"
         )
+        emitMeshStatus("RELAY_ROUTE_ALLOWED: task=$taskName · peers=${connectedPeers.size} · ttl=${message.ttl - 1} · packet=${packet.packetId.takeLast(8)}")
     }
 
     private fun peerLabel(endpointId: String): String {

@@ -167,6 +167,7 @@ class MainActivity : ComponentActivity() {
                 onMeshPing = vm::meshPing,
                 onRefreshTrustedRoute = vm::refreshTrustedRoute,
                 onAlphaTask = vm::sendAlphaTask,
+                onEvaluateMissionAckRetryPath = vm::evaluateMissionAckRetryPath,
                 onTrustSelectedPeer = vm::trustSelectedPeer,
                 onClearTrustedPeer = vm::clearTrustedPeer,
                 onExportLogs = ::shareTesterLog,

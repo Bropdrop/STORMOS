@@ -1819,6 +1819,23 @@ fun brainServiceStarted() {
             return
         }
 
+        if (routeDecisionFor(PayloadSensitivity.COORDINATE) == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            val reason = routePolicyReason(PayloadSensitivity.COORDINATE)
+            appendDebug("coordinate share blocked by trust policy: $reason")
+            logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=COORDINATE · tier=${currentPeerTrustTier().name} · reason=$reason")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Coordinate share blocked by trust policy",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.SHARE_COORDINATES.name
+                )
+            )
+            return
+        }
+
         val peerKeyMaterial = outboundPeerKeyMaterial()
 
         if (peerKeyMaterial.isNullOrBlank()) {
@@ -1981,6 +1998,27 @@ fun brainServiceStarted() {
         appendDebug("MISSION MESSAGE BUTTON HIT: $safeMessage")
         logEvent("MISSION MESSAGE BUTTON HIT: $safeMessage")
 
+        val missionRoutePolicy = routePolicyStatusLine(PayloadSensitivity.MISSION)
+        appendDebug("mission route policy: $missionRoutePolicy")
+        logEvent("Mission route policy: $missionRoutePolicy")
+
+        if (routeDecisionFor(PayloadSensitivity.MISSION) == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            val reason = routePolicyReason(PayloadSensitivity.MISSION)
+            appendDebug("mission message blocked by trust policy: $reason")
+            logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=MISSION · tier=${currentPeerTrustTier().name} · reason=$reason")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Mission message blocked by trust policy",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
         if (!hasUsablePeerForTask(AlphaTaskType.FIELD_NOTE)) {
             appendDebug("mission message paused: waiting for trusted peer")
             logEvent("Mission message paused: waiting for trusted peer")
@@ -2030,11 +2068,57 @@ fun brainServiceStarted() {
     }
 
 
+    fun evaluateMissionAckRetryPath() {
+        val policy = missionAckPolicyStatusLine()
+        val nextAction = missionAckNextActionLine()
+        val tier = currentPeerTrustTier()
+        val decision = routeDecisionFor(PayloadSensitivity.MISSION)
+
+        appendDebug("mission ACK retry path evaluated: policy=$policy next=$nextAction tier=${tier.name} decision=${decision.name}")
+        logEvent("MISSION_ACK_RETRY_EVALUATED: policy=$policy · next=$nextAction · tier=${tier.name} · decision=${decision.name}")
+
+        if (decision == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=MISSION_RETRY · tier=${tier.name} · reason=${routePolicyReason(PayloadSensitivity.MISSION)}")
+        }
+
+        runAi(
+            AiSignal(
+                type = if (decision == RouteDecision.ROUTE_ALLOWED) AiSignalType.TASK_SENT else AiSignalType.ERROR,
+                message = "Mission ACK retry path evaluated",
+                peerCount = state.peerCount,
+                meshStatus = state.meshStatus,
+                trustedPeerLabel = state.trustedPeerLabel,
+                taskType = AlphaTaskType.FIELD_NOTE.name
+            )
+        )
+    }
+
     fun sendMissionAckPreset(message: String = "ACK received") {
         val safeMessage = message.trim().ifBlank { "ACK received" }
 
         appendDebug("MISSION ACK BUTTON HIT: $safeMessage")
         logEvent("MISSION ACK BUTTON HIT: $safeMessage")
+
+        val ackRoutePolicy = routePolicyStatusLine(PayloadSensitivity.MISSION)
+        appendDebug("mission ACK route policy: $ackRoutePolicy")
+        logEvent("Mission ACK route policy: $ackRoutePolicy")
+
+        if (routeDecisionFor(PayloadSensitivity.MISSION) == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            val reason = routePolicyReason(PayloadSensitivity.MISSION)
+            appendDebug("mission ACK blocked by trust policy: $reason")
+            logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=MISSION_ACK · tier=${currentPeerTrustTier().name} · reason=$reason")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Mission ACK blocked by trust policy",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
 
         if (!hasUsablePeerForTask(AlphaTaskType.FIELD_NOTE)) {
             appendDebug("mission ACK paused: waiting for trusted peer")
@@ -2866,6 +2950,33 @@ fun brainServiceStarted() {
         return if (!hasAck && System.currentTimeMillis() > deadline) 1 else 0
     }
 
+    private fun missionAckNextActionLine(): String {
+        val deadline = latestMissionAckPendingDeadline()
+        val hasAck = missionAckCount() > 0 ||
+            state.eventLog.any { it.contains("MISSION_ACK_CONFIRMED:", ignoreCase = true) }
+
+        return when {
+            hasAck ->
+                "No retry needed. ACK confirmed."
+
+            deadline == null ->
+                "No pending ACK. Send a mission message to start ACK tracking."
+
+            System.currentTimeMillis() <= deadline ->
+                "Hold current route until ACK window expires."
+
+            currentPeerTrustTier() == PeerTrustTier.SENSITIVE_TRUSTED ||
+                currentPeerTrustTier() == PeerTrustTier.TRUSTED ->
+                "Retry allowed on trusted route. Re-route may be attempted when alternate trusted peer path is available."
+
+            currentPeerTrustTier() == PeerTrustTier.PROVISIONAL ->
+                "Do not retry mission payload through provisional route. Confirm trust first."
+
+            else ->
+                "Do not retry. No trusted route available."
+        }
+    }
+
     private fun missionAckPolicyStatusLine(): String {
         val deadline = latestMissionAckPendingDeadline()
         val hasAck = missionAckCount() > 0 ||
@@ -2881,6 +2992,103 @@ fun brainServiceStarted() {
                 "PENDING_ACK - waiting up to ${remaining}s for ACK"
             }
         }
+    }
+
+    private enum class PeerTrustTier {
+        DISCOVERED,
+        PROVISIONAL,
+        TRUSTED,
+        SENSITIVE_TRUSTED,
+        BLOCKED
+    }
+
+    private enum class PayloadSensitivity {
+        HEALTH,
+        TASK,
+        MISSION,
+        COORDINATE,
+        RELAY_CONTROL
+    }
+
+    private enum class RouteDecision {
+        ROUTE_ALLOWED,
+        ROUTE_BLOCKED_BY_TRUST_POLICY
+    }
+
+    private fun currentPeerTrustTier(): PeerTrustTier {
+        val peerSeen = state.peerCount > 0
+        val trusted = state.trustedPeerLabel.isNotBlank()
+        val routeReady = state.taskRouteReady
+        val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true) ||
+            state.encryptionModeLabel.contains("Active", ignoreCase = true)
+
+        return when {
+            !peerSeen -> PeerTrustTier.BLOCKED
+            peerSeen && !trusted -> PeerTrustTier.PROVISIONAL
+            trusted && routeReady && keyReady -> PeerTrustTier.SENSITIVE_TRUSTED
+            trusted && routeReady -> PeerTrustTier.TRUSTED
+            trusted -> PeerTrustTier.DISCOVERED
+            else -> PeerTrustTier.BLOCKED
+        }
+    }
+
+    private fun canRoutePayload(
+        tier: PeerTrustTier,
+        sensitivity: PayloadSensitivity
+    ): Boolean {
+        return when (sensitivity) {
+            PayloadSensitivity.HEALTH ->
+                tier == PeerTrustTier.PROVISIONAL ||
+                    tier == PeerTrustTier.TRUSTED ||
+                    tier == PeerTrustTier.SENSITIVE_TRUSTED
+
+            PayloadSensitivity.TASK,
+            PayloadSensitivity.MISSION,
+            PayloadSensitivity.RELAY_CONTROL ->
+                tier == PeerTrustTier.TRUSTED ||
+                    tier == PeerTrustTier.SENSITIVE_TRUSTED
+
+            PayloadSensitivity.COORDINATE ->
+                tier == PeerTrustTier.SENSITIVE_TRUSTED
+        }
+    }
+
+    private fun routeDecisionFor(sensitivity: PayloadSensitivity): RouteDecision {
+        return if (canRoutePayload(currentPeerTrustTier(), sensitivity)) {
+            RouteDecision.ROUTE_ALLOWED
+        } else {
+            RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY
+        }
+    }
+
+    private fun routePolicyReason(sensitivity: PayloadSensitivity): String {
+        val tier = currentPeerTrustTier()
+
+        return when {
+            canRoutePayload(tier, sensitivity) ->
+                "payload allowed by current trust tier"
+
+            sensitivity == PayloadSensitivity.COORDINATE ->
+                "coordinate payload requires sensitive trusted route"
+
+            sensitivity == PayloadSensitivity.MISSION ->
+                "mission payload requires trusted route"
+
+            sensitivity == PayloadSensitivity.RELAY_CONTROL ->
+                "relay control requires trusted route"
+
+            sensitivity == PayloadSensitivity.TASK ->
+                "task payload requires trusted route"
+
+            else ->
+                "health/discovery requires at least provisional peer"
+        }
+    }
+
+    private fun routePolicyStatusLine(sensitivity: PayloadSensitivity): String {
+        val tier = currentPeerTrustTier()
+        val decision = routeDecisionFor(sensitivity)
+        return "${sensitivity.name}: ${decision.name} · tier=${tier.name} · ${routePolicyReason(sensitivity)}"
     }
 
     private fun relayForwardedCountFromEvents(): Int {
@@ -2922,6 +3130,24 @@ fun brainServiceStarted() {
         return state.eventLog.count { event ->
             event.contains("Relay skipped", ignoreCase = true)
         }
+    }
+
+    private fun relayStructuredEventCount(token: String): Int {
+        return state.eventLog.count { event ->
+            event.contains(token, ignoreCase = true)
+        }
+    }
+
+    private fun relayTrustSurfaceSummary(): String {
+        val allowed = relayStructuredEventCount("RELAY_ROUTE_ALLOWED")
+        val sensitiveBlocked = relayStructuredEventCount("RELAY_SKIPPED_SENSITIVE_PAYLOAD")
+        val ttlExpired = relayStructuredEventCount("RELAY_SKIPPED_TTL_EXPIRED")
+        val duplicate = relayStructuredEventCount("RELAY_SKIPPED_DUPLICATE")
+        val stale = relayStructuredEventCount("RELAY_SKIPPED_STALE_PACKET")
+        val integrity = relayStructuredEventCount("RELAY_SKIPPED_INVALID_INTEGRITY")
+        val noDownstream = relayStructuredEventCount("RELAY_SKIPPED_NO_DOWNSTREAM_PEERS")
+
+        return "allowed=$allowed · sensitiveBlocked=$sensitiveBlocked · ttlExpired=$ttlExpired · duplicate=$duplicate · stale=$stale · integrity=$integrity · noDownstream=$noDownstream"
     }
 
 
@@ -3093,6 +3319,18 @@ Readiness:
 Tester action:
 ${testerActionLine()}
 
+ALPHA 3 RELIABILITY POLICY
+--------------------------
+ACK policy: ${missionAckPolicyStatusLine()}
+ACK next action: ${missionAckNextActionLine()}
+Peer tier: ${currentPeerTrustTier().name}
+Health route: ${routePolicyStatusLine(PayloadSensitivity.HEALTH)}
+Mission route: ${routePolicyStatusLine(PayloadSensitivity.MISSION)}
+Coordinate route: ${routePolicyStatusLine(PayloadSensitivity.COORDINATE)}
+Relay control route: ${routePolicyStatusLine(PayloadSensitivity.RELAY_CONTROL)}
+Relay trust surface: ${relayTrustSurfaceSummary()}
+Retry evaluation: use Evaluate ACK Retry Path button to log MISSION_ACK_RETRY_EVALUATED
+
 MISSION LAYER
 -------------
 Mission mode: ${state.missionModeLabel}
@@ -3106,6 +3344,7 @@ Relay events: ${relayEventCount()}
 Relay candidates: ${relayCandidateCount()}
 Relay skipped: ${relaySkippedCount()}
 Relay verdict: ${relayTestVerdict()}
+Relay trust surface: ${relayTrustSurfaceSummary()}
 Last relay: ${state.lastRelayLabel}
 SEEK mode: ${state.seekModeLabel}
 SEEK summary: ${state.seekSummary}
@@ -3163,6 +3402,7 @@ Environment: ${state.fieldTestEnvironment}
 Mission messages: ${missionMessageCount()}
 Mission ACKs: ${missionAckCount()}
 Mission ACK policy: ${missionAckPolicyStatusLine()}
+Mission ACK next action: ${missionAckNextActionLine()}
 Mission ACK timeouts: ${missionAckTimeoutCount()}
 Coordinate fixes: ${coordinateFixCount()}
 Coordinate denied: ${coordinateDeniedCount()}

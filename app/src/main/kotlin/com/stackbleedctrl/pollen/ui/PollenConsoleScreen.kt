@@ -1014,6 +1014,7 @@ fun PollenConsoleScreen(
     onAlphaTask: (AlphaTaskType) -> Unit = {},
     onMissionMessage: (String, String) -> Unit = { _, _ -> },
     onMissionAck: (String) -> Unit = {},
+    onEvaluateMissionAckRetryPath: () -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
     onExportLogs: () -> Unit = {},
@@ -1088,6 +1089,9 @@ fun PollenConsoleScreen(
                 InfoLine("Pairing", if (keyModeLabel.contains("Active", ignoreCase = true)) "PASS · key active" else "WAIT · pairing/key inactive")
                 InfoLine("Encryption", encryptionModeLabel)
                 InfoLine("Navigation", if (lastPeerCoordinateNavigationSummary.startsWith("NAV:")) "PASS · $lastPeerCoordinateDistanceLabel · $lastPeerCoordinateBearingLabel" else "WAIT · request peer coordinates")
+                InfoLine("Route policy", if (trustedPeerLabel.isNotBlank() && taskRouteReady) "TRUSTED · mission route allowed" else if (peerCount > 0) "PROVISIONAL · health/discovery only" else "BLOCKED · no peer")
+                InfoLine("ACK policy", if (tasks.any { it.result?.contains("MISSION_ACK_RECEIVED", ignoreCase = true) == true }) "ACK_CONFIRMED · mission ACK observed" else if (tasks.any { it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true }) "PENDING_ACK · wait, retry only on trusted route" else "NOT_TESTED · send mission message + ACK")
+                InfoLine("ACK action", if (trustedPeerLabel.isNotBlank() && taskRouteReady) "Trusted retry path available if ACK times out" else if (peerCount > 0) "Do not retry mission over provisional route" else "No retry path · no peer")
                 InfoLine("Local location", localLocationReadinessLabel)
                 InfoLine("SEEK", seekModeLabel)
                 InfoLine("Field test", if (fieldTestRunning) "RUNNING · $fieldTestDistanceLabel" else "READY")
@@ -1931,6 +1935,11 @@ fun PollenConsoleScreen(
 
                 GoldButton("Send Field Note") {
                     onAlphaTask(AlphaTaskType.FIELD_NOTE)
+                }
+
+                
+                GoldButton("Evaluate ACK Retry Path") {
+                    onEvaluateMissionAckRetryPath()
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

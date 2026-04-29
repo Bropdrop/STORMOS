@@ -118,7 +118,7 @@ data class PollenUiState(
     val lastReconnectedAt: Long? = null,
     val reconnectCount: Int = 0,
 
-    val buildLabel: String = "Alpha 3.1-ack-timeout-policy",
+    val buildLabel: String = "Alpha 3.5-reliability-export-polish",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,
