@@ -705,36 +705,50 @@ fun MissionMessagesCard(tasks: List<AlphaTaskState>) {
             result.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) ||
                 result.contains("MISSION_ACK_RECEIVED", ignoreCase = true)
         }
-        .take(5)
+        .take(10)
 
     PremiumPanel {
-        SectionTitle("MISSION MESSAGES")
+        SectionTitle("MISSION MESSAGE HISTORY")
 
         Spacer(modifier = Modifier.height(12.dp))
 
         if (messages.isEmpty()) {
             InfoLine("Status", "No mission messages yet")
-            InfoLine("Next", "Send MSG: I am OK or MSG: Need assistance")
-            InfoLine("ACK", "Use MSG: ACK received to confirm")
+            InfoLine("Send", "MSG: I am OK / Need assistance / Request status")
+            InfoLine("Acknowledge", "Use MSG: ACK received after reading")
         } else {
             messages.forEach { task ->
                 val result = task.result.orEmpty()
                 val peer = task.targetPeerLabel ?: task.targetNodeId ?: "Trusted mesh peer"
+                val direction = "IN"
 
-                val label = when {
+                val priority = when {
                     result.contains("MISSION_ACK_RECEIVED", ignoreCase = true) -> "ACK"
-                    result.contains("[URGENT]", ignoreCase = true) -> "URGENT"
                     result.contains("[DISTRESS]", ignoreCase = true) -> "DISTRESS"
+                    result.contains("[URGENT]", ignoreCase = true) -> "URGENT"
+                    result.contains("[NORMAL]", ignoreCase = true) -> "NORMAL"
                     else -> "MESSAGE"
                 }
 
-                val clean = result
+                val body = result
                     .replace("MISSION_MESSAGE_RECEIVED:", "")
                     .replace("MISSION_ACK_RECEIVED:", "")
+                    .replace("[URGENT]", "")
+                    .replace("[DISTRESS]", "")
+                    .replace("[NORMAL]", "")
                     .trim()
 
-                InfoLine(label, clean.ifBlank { result })
+                val status = when (task.status.name) {
+                    "COMPLETED" -> "DELIVERED"
+                    "FAILED" -> "FAILED"
+                    else -> "SENDING"
+                }
+
+                InfoLine("Message", "$direction · $priority · $status")
                 InfoLine("Peer", peer)
+                InfoLine("Body", body.ifBlank { result })
+                InfoLine("Time", task.completedAt?.let { displayTimestamp(it) } ?: displayTimestamp(task.createdAt))
+
                 if (task.latencyMs != null) {
                     InfoLine("Latency", "${task.latencyMs}ms")
                 }
@@ -744,7 +758,6 @@ fun MissionMessagesCard(tasks: List<AlphaTaskState>) {
         }
     }
 }
-
 
 @Composable
 fun TesterTaskResultsCard(tasks: List<AlphaTaskState>) {
