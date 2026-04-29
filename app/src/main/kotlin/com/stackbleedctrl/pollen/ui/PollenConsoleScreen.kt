@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.stackbleedctrl.pollen.identity.DeviceIdentity
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
 import com.stackbleedctrl.pollen.tasks.AlphaTaskType
@@ -964,6 +965,7 @@ fun PollenConsoleScreen(
     lastDecision: String = "Waiting",
     meshStatus: String = "Idle",
     debugLines: List<String> = emptyList(),
+    routeDecisionHistory: List<String> = emptyList(),
     identity: DeviceIdentity? = null,
     tasks: List<AlphaTaskState> = emptyList(),
     eventLog: List<String> = emptyList(),
@@ -1947,6 +1949,32 @@ fun PollenConsoleScreen(
                 GoldButton("Run Trust Policy Stress Test") {
                     onRunTrustPolicyStressTest()
                 }
+
+
+                Text(
+                    text = "Route Decision History",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                if (routeDecisionHistory.isEmpty()) {
+                    Text(
+                        text = "No route decisions recorded yet. Run Trust Policy Stress Test.",
+                        color = Color.LightGray,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    routeDecisionHistory.take(10).forEach { decisionLine ->
+                        Text(
+                            text = decisionLine,
+                            color = Color.LightGray,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
+
 
                 Spacer(modifier = Modifier.height(8.dp))
 

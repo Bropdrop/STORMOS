@@ -1819,7 +1819,7 @@ fun brainServiceStarted() {
             return
         }
 
-        if (routeDecisionFor(PayloadSensitivity.COORDINATE) == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+        if (recordRouteDecision(PayloadSensitivity.COORDINATE, "COORDINATE") == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
             val reason = routePolicyReason(PayloadSensitivity.COORDINATE)
             appendDebug("coordinate share blocked by trust policy: $reason")
             logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=COORDINATE · tier=${currentPeerTrustTier().name} · reason=$reason")
@@ -2002,7 +2002,7 @@ fun brainServiceStarted() {
         appendDebug("mission route policy: $missionRoutePolicy")
         logEvent("Mission route policy: $missionRoutePolicy")
 
-        if (routeDecisionFor(PayloadSensitivity.MISSION) == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+        if (recordRouteDecision(PayloadSensitivity.MISSION, "MISSION") == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
             val reason = routePolicyReason(PayloadSensitivity.MISSION)
             appendDebug("mission message blocked by trust policy: $reason")
             logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=MISSION · tier=${currentPeerTrustTier().name} · reason=$reason")
@@ -2076,13 +2076,17 @@ fun brainServiceStarted() {
         val relayControl = routePolicyStatusLine(PayloadSensitivity.RELAY_CONTROL)
 
         appendDebug("trust policy stress test: tier=${tier.name} health=$health mission=$mission coordinate=$coordinate relay=$relayControl")
+        recordRouteDecision(PayloadSensitivity.HEALTH, "HEALTH_STRESS_TEST")
+        recordRouteDecision(PayloadSensitivity.MISSION, "MISSION_STRESS_TEST")
+        recordRouteDecision(PayloadSensitivity.COORDINATE, "COORDINATE_STRESS_TEST")
+        recordRouteDecision(PayloadSensitivity.RELAY_CONTROL, "RELAY_CONTROL_STRESS_TEST")
         logEvent("TRUST_POLICY_STRESS_TEST: tier=${tier.name}")
         logEvent("TRUST_POLICY_STRESS_HEALTH: $health")
         logEvent("TRUST_POLICY_STRESS_MISSION: $mission")
         logEvent("TRUST_POLICY_STRESS_COORDINATE: $coordinate")
         logEvent("TRUST_POLICY_STRESS_RELAY_CONTROL: $relayControl")
 
-        if (routeDecisionFor(PayloadSensitivity.MISSION) == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+        if (recordRouteDecision(PayloadSensitivity.MISSION, "MISSION_ACK") == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
             logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=MISSION_STRESS_TEST · tier=${tier.name} · reason=${routePolicyReason(PayloadSensitivity.MISSION)}")
         }
 
@@ -2106,7 +2110,7 @@ fun brainServiceStarted() {
         val policy = missionAckPolicyStatusLine()
         val nextAction = missionAckNextActionLine()
         val tier = currentPeerTrustTier()
-        val decision = routeDecisionFor(PayloadSensitivity.MISSION)
+        val decision = recordRouteDecision(PayloadSensitivity.MISSION, "MISSION_ACK_RETRY")
 
         appendDebug("mission ACK retry path evaluated: policy=$policy next=$nextAction tier=${tier.name} decision=${decision.name}")
         logEvent("MISSION_ACK_RETRY_EVALUATED: policy=$policy · next=$nextAction · tier=${tier.name} · decision=${decision.name}")
@@ -3026,6 +3030,25 @@ fun brainServiceStarted() {
                 "PENDING_ACK - waiting up to ${remaining}s for ACK"
             }
         }
+    }
+
+
+    private fun recordRouteDecision(
+        sensitivity: PayloadSensitivity,
+        payloadLabel: String = sensitivity.name
+    ): RouteDecision {
+        val tier = currentPeerTrustTier()
+        val decision = routeDecisionFor(sensitivity)
+        val reason = routePolicyReason(sensitivity)
+        val line = "$payloadLabel → ${decision.name} · tier=${tier.name} · reason=$reason"
+
+        state = state.copy(
+            routeDecisionHistory = (listOf(line) + state.routeDecisionHistory)
+                .distinct()
+                .take(10)
+        )
+
+        return decision
     }
 
     private enum class PeerTrustTier {
