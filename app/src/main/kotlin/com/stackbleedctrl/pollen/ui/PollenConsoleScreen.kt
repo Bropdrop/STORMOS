@@ -1113,7 +1113,7 @@ fun PollenConsoleScreen(
 
 
             PremiumPanel {
-                SectionTitle("ADVANCED SYSTEM BADGES")
+                SectionTitle("SYSTEM BADGES")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -1128,7 +1128,7 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("ADVANCED MISSION COMMAND CENTER")
+                SectionTitle("MISSION COMMAND")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -1689,7 +1689,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED EXPORT REPORT DETAILS",
+                title = "EXPORT REPORT",
                 initiallyExpanded = false
             ) {
 
@@ -1815,7 +1815,7 @@ fun PollenConsoleScreen(
             )
 
             CollapsiblePanel(
-                title = "ADVANCED PACKET / MESH NETWORK",
+                title = "MESH NETWORK",
                 initiallyExpanded = false
             ) {
 
@@ -1827,7 +1827,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED MANUAL TASK ACTIONS",
+                title = "MANUAL TASKS",
                 initiallyExpanded = false
             ) {
 
@@ -1971,7 +1971,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED TASK CONSOLE",
+                title = "TASK CONSOLE",
                 initiallyExpanded = false
             ) {
 
@@ -1986,7 +1986,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED PACKET EVENT LOG",
+                title = "EVENT LOG",
                 initiallyExpanded = false
             ) {
 
@@ -2000,7 +2000,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED PACKET DEBUG LOG",
+                title = "DEBUG LOG",
                 initiallyExpanded = false
             ) {
 
