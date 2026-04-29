@@ -1094,6 +1094,23 @@ fun PollenConsoleScreen(
                 InfoLine("Recommended", missionRecommendedAction)
             }
 
+            PremiumPanel {
+                SectionTitle("FIELD TEST GUIDE")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                InfoLine("1", "Start Brain on both phones")
+                InfoLine("2", "Confirm peer appears")
+                InfoLine("3", "Approve trust on receiving phone")
+                InfoLine("4", "Send PING or DEVICE_STATUS")
+                InfoLine("5", "Request coordinates and approve")
+                InfoLine("6", "Confirm NAV distance + bearing")
+                InfoLine("7", "Send mission message")
+                InfoLine("8", "Send ACK")
+                InfoLine("9", "Run relay test with 3 phones")
+                InfoLine("10", "Export tester log")
+            }
+
 
             PremiumPanel {
                 SectionTitle("ADVANCED SYSTEM BADGES")
