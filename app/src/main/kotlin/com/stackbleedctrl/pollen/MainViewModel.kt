@@ -2873,19 +2873,96 @@ fun brainServiceStarted() {
         val peerReady = state.peerCount > 0
         val trustReady = state.trustedPeerLabel.isNotBlank()
         val routeReady = state.taskRouteReady
-        val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true)
+        val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true) ||
+                state.encryptionModeLabel.contains("Active", ignoreCase = true)
         val navReady = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")
+        val messageReady = missionMessageCount() > 0 || missionAckCount() > 0
 
-        return if (peerReady && trustReady && routeReady && keyReady && navReady) {
-            "FIELD READY"
+        return when {
+            peerReady && trustReady && routeReady && keyReady && navReady && messageReady -> "PASS — FIELD READY"
+            peerReady && trustReady && routeReady && keyReady -> "PARTIAL — MESH READY, NAV/MESSAGE TEST NEEDED"
+            peerReady && trustReady -> "PARTIAL — TRUST READY, ROUTE TEST NEEDED"
+            peerReady -> "PARTIAL — PEER SEEN, TRUST TEST NEEDED"
+            else -> "FAIL — NO PEER CONTACT YET"
+        }
+    }
+
+    private fun testerReadinessReason(): String {
+        val missing = mutableListOf<String>()
+
+        if (state.peerCount <= 0) missing += "peer discovery"
+        if (state.trustedPeerLabel.isBlank()) missing += "trusted peer"
+        if (!state.taskRouteReady) missing += "task route"
+        if (
+            !state.keyModeLabel.contains("Active", ignoreCase = true) &&
+            !state.encryptionModeLabel.contains("Active", ignoreCase = true)
+        ) missing += "active encryption"
+        if (!state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")) missing += "coordinate navigation"
+        if (missionMessageCount() <= 0 && missionAckCount() <= 0) missing += "mission message or ACK"
+
+        return if (missing.isEmpty()) {
+            "All core tester checks passed. This device is ready for public field testing."
         } else {
-            listOfNotNull(
-                if (!peerReady) "peer" else null,
-                if (!trustReady) "trust" else null,
-                if (!routeReady) "route" else null,
-                if (!keyReady) "key" else null,
-                if (!navReady) "navigation" else null
-            ).joinToString(prefix = "NEEDS: ")
+            "Missing or unverified: ${missing.joinToString(", ")}."
+        }
+    }
+
+    private fun testerMissionReadinessLine(): String {
+        return when {
+            state.missionReadinessScore >= 80 -> "PASS — ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}"
+            state.missionReadinessScore >= 50 -> "PARTIAL — ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}"
+            else -> "WAIT — ${state.missionReadinessScore}/100 · ${state.missionReadinessLabel}"
+        }
+    }
+
+    private fun testerCoordinateReadinessLine(): String {
+        return if (state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")) {
+            "PASS — ${state.lastPeerCoordinateNavigationSummary}"
+        } else {
+            "WAIT — request/approve coordinates, then confirm distance + bearing appears."
+        }
+    }
+
+    private fun testerTrustReadinessLine(): String {
+        return when {
+            state.trustedPeerLabel.isNotBlank() && state.taskRouteReady ->
+                "PASS — trusted route active for ${state.trustedPeerLabel}"
+            state.trustedPeerLabel.isNotBlank() ->
+                "PARTIAL — trusted peer known, route not confirmed"
+            state.peerCount > 0 ->
+                "WAIT — peer discovered, confirm trust on receiving device"
+            else ->
+                "WAIT — start Brain on both phones and wait for peer discovery"
+        }
+    }
+
+    private fun testerMessageReadinessLine(): String {
+        return when {
+            missionMessageCount() > 0 && missionAckCount() > 0 ->
+                "PASS — mission message and ACK observed"
+            missionMessageCount() > 0 ->
+                "PARTIAL — mission message observed, ACK still needed"
+            missionAckCount() > 0 ->
+                "PARTIAL — ACK observed, mission message still needed"
+            else ->
+                "NOT TESTED — send mission message and ACK between phones"
+        }
+    }
+
+    private fun testerActionLine(): String {
+        return when {
+            state.peerCount <= 0 ->
+                "Start Brain on both devices and keep them nearby until peer discovery appears."
+            state.trustedPeerLabel.isBlank() ->
+                "Use the receiving phone to confirm/deny trust, then rerun the checklist."
+            !state.taskRouteReady ->
+                "Send PING or DEVICE_STATUS to confirm the trusted task route."
+            !state.lastPeerCoordinateNavigationSummary.startsWith("NAV:") ->
+                "Run consent-gated coordinate sharing and confirm NAV distance + bearing."
+            missionMessageCount() <= 0 && missionAckCount() <= 0 ->
+                "Send one mission message and one ACK, then export this tester log again."
+            else ->
+                "Ready for the next field test: distance, relay, or 3-phone checklist."
         }
     }
 
@@ -2946,11 +3023,18 @@ Role: ${identity.role}
 TEST VERDICT
 ------------
 Overall: ${testerReadinessVerdict()}
-Trusted mesh: ${if (state.trustedPeerLabel.isNotBlank() && state.taskRouteReady) "PASS" else "WAIT"}
-Encryption: ${state.encryptionModeLabel}
-Navigation: ${if (state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")) "PASS" else "WAIT"}
-Messages: ${if (missionMessageCount() > 0 || missionAckCount() > 0) "PASS" else "NOT TESTED"}
-Relay: ${relayTestVerdict()}
+Reason: ${testerReadinessReason()}
+
+Readiness:
+- Trust: ${testerTrustReadinessLine()}
+- Encryption: ${state.encryptionModeLabel}
+- Navigation: ${testerCoordinateReadinessLine()}
+- Messages: ${testerMessageReadinessLine()}
+- Relay: ${relayTestVerdict()}
+- Mission: ${testerMissionReadinessLine()}
+
+Tester action:
+${testerActionLine()}
 
 MISSION LAYER
 -------------
