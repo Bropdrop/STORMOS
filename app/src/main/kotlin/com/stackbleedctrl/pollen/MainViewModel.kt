@@ -2068,6 +2068,40 @@ fun brainServiceStarted() {
     }
 
 
+    fun runTrustPolicyStressTest() {
+        val tier = currentPeerTrustTier()
+        val health = routePolicyStatusLine(PayloadSensitivity.HEALTH)
+        val mission = routePolicyStatusLine(PayloadSensitivity.MISSION)
+        val coordinate = routePolicyStatusLine(PayloadSensitivity.COORDINATE)
+        val relayControl = routePolicyStatusLine(PayloadSensitivity.RELAY_CONTROL)
+
+        appendDebug("trust policy stress test: tier=${tier.name} health=$health mission=$mission coordinate=$coordinate relay=$relayControl")
+        logEvent("TRUST_POLICY_STRESS_TEST: tier=${tier.name}")
+        logEvent("TRUST_POLICY_STRESS_HEALTH: $health")
+        logEvent("TRUST_POLICY_STRESS_MISSION: $mission")
+        logEvent("TRUST_POLICY_STRESS_COORDINATE: $coordinate")
+        logEvent("TRUST_POLICY_STRESS_RELAY_CONTROL: $relayControl")
+
+        if (routeDecisionFor(PayloadSensitivity.MISSION) == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=MISSION_STRESS_TEST · tier=${tier.name} · reason=${routePolicyReason(PayloadSensitivity.MISSION)}")
+        }
+
+        if (routeDecisionFor(PayloadSensitivity.COORDINATE) == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=COORDINATE_STRESS_TEST · tier=${tier.name} · reason=${routePolicyReason(PayloadSensitivity.COORDINATE)}")
+        }
+
+        runAi(
+            AiSignal(
+                type = AiSignalType.TASK_SENT,
+                message = "Trust policy stress test evaluated",
+                peerCount = state.peerCount,
+                meshStatus = state.meshStatus,
+                trustedPeerLabel = state.trustedPeerLabel,
+                taskType = "TRUST_POLICY_STRESS_TEST"
+            )
+        )
+    }
+
     fun evaluateMissionAckRetryPath() {
         val policy = missionAckPolicyStatusLine()
         val nextAction = missionAckNextActionLine()

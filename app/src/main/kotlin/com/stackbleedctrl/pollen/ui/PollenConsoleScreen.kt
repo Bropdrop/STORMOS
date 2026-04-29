@@ -1015,6 +1015,7 @@ fun PollenConsoleScreen(
     onMissionMessage: (String, String) -> Unit = { _, _ -> },
     onMissionAck: (String) -> Unit = {},
     onEvaluateMissionAckRetryPath: () -> Unit = {},
+    onRunTrustPolicyStressTest: () -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
     onExportLogs: () -> Unit = {},
@@ -1940,6 +1941,11 @@ fun PollenConsoleScreen(
                 
                 GoldButton("Evaluate ACK Retry Path") {
                     onEvaluateMissionAckRetryPath()
+                }
+
+                
+                GoldButton("Run Trust Policy Stress Test") {
+                    onRunTrustPolicyStressTest()
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
