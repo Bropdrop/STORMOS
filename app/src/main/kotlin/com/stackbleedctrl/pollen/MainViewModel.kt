@@ -2596,6 +2596,72 @@ fun brainServiceStarted() {
         return requested
     }
 
+    fun runFieldTestChecklist() {
+        if (state.fieldTestChecklistRunning) {
+            appendDebug("field test checklist already running")
+            logEvent("Field test checklist already running")
+            return
+        }
+
+        if (!state.fieldTestRunning) {
+            startFieldTest()
+        }
+
+        state = state.copy(
+            fieldTestChecklistRunning = true,
+            fieldTestChecklistStep = 0,
+            fieldTestChecklistTotal = 5,
+            lastIntent = "Field Test Checklist",
+            lastDecision = "Field test checklist started"
+        )
+
+        appendDebug("field test checklist started")
+        logEvent("Field test checklist started")
+
+        viewModelScope.launch {
+            val steps = listOf(
+                "MESH_ECHO" to AlphaTaskType.MESH_ECHO,
+                "NODE_CHECKIN" to AlphaTaskType.NODE_CHECKIN,
+                "RESOURCE_STATUS" to AlphaTaskType.RESOURCE_STATUS,
+                "MISSION_MESSAGE" to AlphaTaskType.FIELD_NOTE,
+                "REQUEST_COORDINATES" to AlphaTaskType.REQUEST_COORDINATES
+            )
+
+            steps.forEachIndexed { index, pair ->
+                val label = pair.first
+                val taskType = pair.second
+
+                state = state.copy(
+                    fieldTestChecklistStep = index + 1,
+                    lastDecision = "Field test ${index + 1}/${steps.size}: $label"
+                )
+
+                logEvent("Field test checklist ${index + 1}/${steps.size}: $label")
+
+                if (label == "MISSION_MESSAGE") {
+                    sendMissionMessagePreset("Field test checkpoint", "NORMAL")
+                } else {
+                    sendAlphaTask(taskType)
+                }
+
+                delay(1_100L)
+            }
+
+            markFieldDistanceCheck()
+
+            delay(taskTimeoutMs + 1_000L)
+
+            state = state.copy(
+                fieldTestChecklistRunning = false,
+                lastDecision = "Field test checklist completed"
+            )
+
+            appendDebug("field test checklist completed")
+            logEvent("Field test checklist completed")
+        }
+    }
+
+
     fun startFieldTest() {
         startFieldMetricsSession()
 

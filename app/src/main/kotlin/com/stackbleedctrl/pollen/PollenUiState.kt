@@ -109,6 +109,9 @@ data class PollenUiState(
     val fieldTestCheckCount: Int = 0,
     val fieldTestDistanceLabel: String = "Unmarked",
     val fieldTestEnvironment: String = "Indoor/outdoor",
+    val fieldTestChecklistRunning: Boolean = false,
+    val fieldTestChecklistStep: Int = 0,
+    val fieldTestChecklistTotal: Int = 5,
 
     val connectionStartedAt: Long? = null,
     val lastDisconnectedAt: Long? = null,

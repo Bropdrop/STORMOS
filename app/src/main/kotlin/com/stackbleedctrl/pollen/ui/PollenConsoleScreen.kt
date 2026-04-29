@@ -960,6 +960,9 @@ fun PollenConsoleScreen(
     fieldTestCheckCount: Int = 0,
     fieldTestDistanceLabel: String = "Unmarked",
     fieldTestEnvironment: String = "Indoor/outdoor",
+    fieldTestChecklistRunning: Boolean = false,
+    fieldTestChecklistStep: Int = 0,
+    fieldTestChecklistTotal: Int = 5,
     connectionStartedAt: Long? = null,
     lastDisconnectedAt: Long? = null,
     lastReconnectedAt: Long? = null,
@@ -1006,7 +1009,8 @@ fun PollenConsoleScreen(
     onClearSeekState: () -> Unit = {},
     onStartFieldTest: () -> Unit = {},
     onMarkFieldDistanceCheck: () -> Unit = {},
-    onEndFieldTest: () -> Unit = {}
+    onEndFieldTest: () -> Unit = {},
+    onRunFieldTestChecklist: () -> Unit = {}
 ) {
     val visibleIntent = lastIntent.ifBlank { "Mesh Health Check" }
     val visibleDecision = lastDecision.ifBlank { "Waiting" }
@@ -1536,6 +1540,7 @@ fun PollenConsoleScreen(
             ) {
 
                 InfoLine("Status", if (fieldTestRunning) "Running" else "Ready")
+                InfoLine("Checklist", if (fieldTestChecklistRunning) "$fieldTestChecklistStep/$fieldTestChecklistTotal running" else "Ready")
                 InfoLine("Checks", fieldTestCheckCount.toString())
                 InfoLine("Distance", fieldTestDistanceLabel)
                 InfoLine("Environment", fieldTestEnvironment)
@@ -1548,6 +1553,14 @@ fun PollenConsoleScreen(
                     text = if (fieldTestRunning) "Field Test Running" else "Start Field Test",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStartFieldTest
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = if (fieldTestChecklistRunning) "Checklist Running" else "Run Field Test Checklist",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRunFieldTestChecklist
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
