@@ -2131,6 +2131,117 @@ fun brainServiceStarted() {
         )
     }
 
+
+    fun runControlledMissionAckRetry() {
+        val tier = currentPeerTrustTier()
+        val decision = recordRouteDecision(PayloadSensitivity.MISSION, "MISSION_ACK_CONTROLLED_RETRY")
+        val retryCount = state.missionAckRetryCount
+        val retryLimit = state.missionAckRetryLimit
+
+        appendDebug("controlled mission ACK retry requested: count=$retryCount/$retryLimit tier=${tier.name} decision=${decision.name}")
+        logEvent("MISSION_ACK_RETRY_REQUESTED: count=$retryCount/$retryLimit · tier=${tier.name} · decision=${decision.name}")
+
+        if (decision == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            val reason = routePolicyReason(PayloadSensitivity.MISSION)
+            state = state.copy(
+                missionAckRetryStatusLabel = "Blocked by trust policy · ${tier.name}"
+            )
+            appendDebug("controlled mission ACK retry blocked by trust policy: $reason")
+            logEvent("MISSION_ACK_RETRY_BLOCKED_BY_POLICY: tier=${tier.name} · reason=$reason")
+
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Controlled ACK retry blocked by trust policy",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        if (!hasUsablePeerForTask(AlphaTaskType.FIELD_NOTE)) {
+            state = state.copy(
+                missionAckRetryStatusLabel = "Blocked · no trusted route"
+            )
+            appendDebug("controlled mission ACK retry blocked: no trusted route")
+            logEvent("MISSION_ACK_RETRY_BLOCKED_NO_TRUSTED_ROUTE: tier=${tier.name}")
+
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Controlled ACK retry blocked: no trusted route",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        if (retryCount >= retryLimit) {
+            state = state.copy(
+                missionAckRetryStatusLabel = "Retry limit reached · $retryCount/$retryLimit"
+            )
+            appendDebug("controlled mission ACK retry blocked: limit reached $retryCount/$retryLimit")
+            logEvent("MISSION_ACK_RETRY_LIMIT_REACHED: count=$retryCount · limit=$retryLimit")
+
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Controlled ACK retry limit reached",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        val nextAttempt = retryCount + 1
+        val packet = createTaskPacket(AlphaTaskType.FIELD_NOTE).copy(
+            payload = "MISSION_ACK_RETRY|mode=CONTROLLED|attempt=$nextAttempt|limit=$retryLimit"
+        )
+
+        state = state.copy(
+            missionAckRetryCount = nextAttempt,
+            missionAckRetryStatusLabel = "Retry $nextAttempt/$retryLimit queued"
+        )
+
+        viewModelScope.launch {
+            appendDebug("controlled mission ACK retry send attempt: $nextAttempt/$retryLimit")
+            logEvent("MISSION_ACK_RETRY_READY: attempt=$nextAttempt · limit=$retryLimit · tier=${tier.name}")
+
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+
+            state = state.copy(
+                missionAckRetryStatusLabel = if (sent) {
+                    "Retry $nextAttempt/$retryLimit sent"
+                } else {
+                    "Retry $nextAttempt/$retryLimit failed to send"
+                }
+            )
+
+            appendDebug("controlled mission ACK retry sent=$sent attempt=$nextAttempt/$retryLimit")
+            logEvent("MISSION_ACK_RETRY_SENT: sent=$sent · attempt=$nextAttempt · limit=$retryLimit")
+
+            runAi(
+                AiSignal(
+                    type = if (sent) AiSignalType.TASK_SENT else AiSignalType.ERROR,
+                    message = if (sent) "Controlled ACK retry sent" else "Controlled ACK retry failed to send",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+        }
+    }
+
     fun sendMissionAckPreset(message: String = "ACK received") {
         val safeMessage = message.trim().ifBlank { "ACK received" }
 

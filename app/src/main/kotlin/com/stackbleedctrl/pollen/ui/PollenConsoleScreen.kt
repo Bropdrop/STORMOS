@@ -966,6 +966,9 @@ fun PollenConsoleScreen(
     meshStatus: String = "Idle",
     debugLines: List<String> = emptyList(),
     routeDecisionHistory: List<String> = emptyList(),
+    missionAckRetryCount: Int = 0,
+    missionAckRetryLimit: Int = 2,
+    missionAckRetryStatusLabel: String = "Controlled ACK retry idle",
     identity: DeviceIdentity? = null,
     tasks: List<AlphaTaskState> = emptyList(),
     eventLog: List<String> = emptyList(),
@@ -1017,6 +1020,7 @@ fun PollenConsoleScreen(
     onMissionMessage: (String, String) -> Unit = { _, _ -> },
     onMissionAck: (String) -> Unit = {},
     onEvaluateMissionAckRetryPath: () -> Unit = {},
+    onRunControlledMissionAckRetry: () -> Unit = {},
     onRunTrustPolicyStressTest: () -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
@@ -1944,6 +1948,36 @@ fun PollenConsoleScreen(
                 GoldButton("Evaluate ACK Retry Path") {
                     onEvaluateMissionAckRetryPath()
                 }
+
+
+                Text(
+                    text = "Controlled ACK Retry",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Policy: mission ACK only · trusted route required · no unsafe autonomous re-route",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Retry count: $missionAckRetryCount / $missionAckRetryLimit",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Status: $missionAckRetryStatusLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                GoldButton("Run Controlled ACK Retry") {
+                    onRunControlledMissionAckRetry()
+                }
+                Spacer(Modifier.height(12.dp))
+
+
 
                 
                 GoldButton("Run Trust Policy Stress Test") {

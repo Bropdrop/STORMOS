@@ -120,7 +120,11 @@ data class PollenUiState(
 
     val routeDecisionHistory: List<String> = emptyList(),
 
-    val buildLabel: String = "Alpha 3.7-route-decision-history",
+    val missionAckRetryCount: Int = 0,
+    val missionAckRetryLimit: Int = 2,
+    val missionAckRetryStatusLabel: String = "Controlled ACK retry idle",
+
+    val buildLabel: String = "Alpha 3.8-controlled-ack-retry",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,

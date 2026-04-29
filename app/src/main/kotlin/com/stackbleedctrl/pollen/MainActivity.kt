@@ -168,6 +168,7 @@ class MainActivity : ComponentActivity() {
                 onRefreshTrustedRoute = vm::refreshTrustedRoute,
                 onAlphaTask = vm::sendAlphaTask,
                 onEvaluateMissionAckRetryPath = vm::evaluateMissionAckRetryPath,
+                onRunControlledMissionAckRetry = vm::runControlledMissionAckRetry,
                 onRunTrustPolicyStressTest = vm::runTrustPolicyStressTest,
                 onTrustSelectedPeer = vm::trustSelectedPeer,
                 onClearTrustedPeer = vm::clearTrustedPeer,
