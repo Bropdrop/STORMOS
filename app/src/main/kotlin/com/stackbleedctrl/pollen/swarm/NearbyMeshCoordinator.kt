@@ -280,7 +280,32 @@ class NearbyMeshCoordinator @Inject constructor(
         emitMeshStatus(
             "Relay forwarded: $taskName · peers=${connectedPeers.size} · ttl=${message.ttl - 1} · packet=${packet.packetId.takeLast(8)}"
         )
-        emitMeshStatus("RELAY_ROUTE_ALLOWED: task=$taskName · peers=${connectedPeers.size} · ttl=${message.ttl - 1} · packet=${packet.packetId.takeLast(8)}")
+        val relayCandidateScore = (
+            50 +
+                if (message.ttl > 1) 15 else 0 +
+                if (connectedPeers.size > 1) 15 else 0 +
+                if (
+                    taskName.contains("MISSION", ignoreCase = true) ||
+                        taskName.contains("TASK", ignoreCase = true) ||
+                        taskName.contains("FIELD_NOTE", ignoreCase = true)
+                ) 10 else 0
+            ).coerceIn(0, 100)
+
+        val relayCandidateReason = buildList {
+            add("base")
+            if (message.ttl > 1) add("ttl-ok") else add("ttl-low")
+            if (connectedPeers.size > 1) add("downstream-peers") else add("single-downstream-peer")
+            if (
+                taskName.contains("MISSION", ignoreCase = true) ||
+                    taskName.contains("TASK", ignoreCase = true) ||
+                    taskName.contains("FIELD_NOTE", ignoreCase = true)
+            ) {
+                add("mission-task-safe")
+            }
+        }.joinToString("+")
+
+        emitMeshStatus("RELAY_CANDIDATE_SCORE: task=$taskName · score=$relayCandidateScore · ttl=${message.ttl} · peers=${connectedPeers.size} · reason=$relayCandidateReason · packet=${packet.packetId.takeLast(8)}")
+        emitMeshStatus("RELAY_ROUTE_ALLOWED: task=$taskName · score=$relayCandidateScore · peers=${connectedPeers.size} · ttl=${message.ttl - 1} · packet=${packet.packetId.takeLast(8)}")
     }
 
     private fun peerLabel(endpointId: String): String {

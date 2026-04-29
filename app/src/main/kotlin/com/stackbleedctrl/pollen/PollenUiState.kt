@@ -124,7 +124,7 @@ data class PollenUiState(
     val missionAckRetryLimit: Int = 2,
     val missionAckRetryStatusLabel: String = "Controlled ACK retry idle",
 
-    val buildLabel: String = "Alpha 3.8-controlled-ack-retry",
+    val buildLabel: String = "Alpha 3.9-relay-candidate-scoring",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,
