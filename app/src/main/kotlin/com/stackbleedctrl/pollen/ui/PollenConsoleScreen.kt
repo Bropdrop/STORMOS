@@ -976,6 +976,9 @@ fun PollenConsoleScreen(
     sessionKeyRotationCount: Int = 0,
     sessionKeyRotationLastAt: Long? = null,
     currentSessionKeyLabel: String = "Session key not rotated",
+    pathAttestationReceiptCount: Int = 0,
+    lastPathAttestationReceiptLabel: String = "No path receipt generated",
+    pathAttestationReceiptHistory: List<String> = emptyList(),
     identity: DeviceIdentity? = null,
     tasks: List<AlphaTaskState> = emptyList(),
     eventLog: List<String> = emptyList(),
@@ -1030,6 +1033,7 @@ fun PollenConsoleScreen(
     onRunControlledMissionAckRetry: () -> Unit = {},
     onEvaluatePathAttestationPlan: () -> Unit = {},
     onRotateSessionScopedKey: () -> Unit = {},
+    onGeneratePathAttestationReceipt: () -> Unit = {},
     onRunTrustPolicyStressTest: () -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
@@ -2043,6 +2047,41 @@ fun PollenConsoleScreen(
                 GoldButton("Rotate Session Key") {
                     onRotateSessionScopedKey()
                 }
+
+
+                Text(
+                    text = "Path Attestation Receipts",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Receipt count: $pathAttestationReceiptCount",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Last receipt: $lastPathAttestationReceiptLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                if (pathAttestationReceiptHistory.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    pathAttestationReceiptHistory.take(5).forEach { receipt ->
+                        Text(
+                            text = receipt,
+                            color = Color.LightGray,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                GoldButton("Generate Path Receipt") {
+                    onGeneratePathAttestationReceipt()
+                }
+                Spacer(Modifier.height(12.dp))
+
+
                 Spacer(Modifier.height(12.dp))
 
 

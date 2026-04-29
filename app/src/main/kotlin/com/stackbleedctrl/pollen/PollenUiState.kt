@@ -133,7 +133,11 @@ data class PollenUiState(
     val sessionKeyRotationLastAt: Long? = null,
     val currentSessionKeyLabel: String = "Session key not rotated",
 
-    val buildLabel: String = "Alpha 4.1-session-key-rotation",
+    val pathAttestationReceiptCount: Int = 0,
+    val lastPathAttestationReceiptLabel: String = "No path receipt generated",
+    val pathAttestationReceiptHistory: List<String> = emptyList(),
+
+    val buildLabel: String = "Alpha 4.2-path-attestation-receipts",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,

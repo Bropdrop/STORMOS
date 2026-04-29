@@ -2134,6 +2134,64 @@ fun brainServiceStarted() {
 
 
 
+
+    private fun buildPathAttestationReceipt(
+        label: String,
+        sensitivity: PayloadSensitivity
+    ): String {
+        val tier = currentPeerTrustTier()
+        val decision = recordRouteDecision(sensitivity, label)
+        val timestamp = System.currentTimeMillis()
+        val sessionKey = state.currentSessionKeyLabel
+        val receiptId = "path-receipt-${timestamp.toString(16).takeLast(8)}"
+
+        return "$receiptId · payload=${sensitivity.name} · decision=${decision.name} · tier=${tier.name} · session=$sessionKey · at=$timestamp"
+    }
+
+    fun generatePathAttestationReceipt() {
+        val missionReceipt = buildPathAttestationReceipt(
+            label = "PATH_RECEIPT_MISSION",
+            sensitivity = PayloadSensitivity.MISSION
+        )
+        val coordinateReceipt = buildPathAttestationReceipt(
+            label = "PATH_RECEIPT_COORDINATE_POLICY",
+            sensitivity = PayloadSensitivity.COORDINATE
+        )
+        val relayReceipt = buildPathAttestationReceipt(
+            label = "PATH_RECEIPT_RELAY_POLICY",
+            sensitivity = PayloadSensitivity.RELAY_CONTROL
+        )
+
+        val receiptLines = listOf(missionReceipt, coordinateReceipt, relayReceipt)
+        val newHistory = (receiptLines + state.pathAttestationReceiptHistory).take(12)
+
+        state = state.copy(
+            pathAttestationReceiptCount = state.pathAttestationReceiptCount + 1,
+            lastPathAttestationReceiptLabel = missionReceipt,
+            pathAttestationReceiptHistory = newHistory,
+            pathReceiptPolicyLabel = "Receipt generated · tester export ready",
+            pathAttestationStatusLabel = "Receipt generated · autonomous re-route still disabled"
+        )
+
+        appendDebug("path attestation receipt generated: $missionReceipt")
+        logEvent("PATH_ATTESTATION_RECEIPT_GENERATED: $missionReceipt")
+        logEvent("PATH_ATTESTATION_RECEIPT_COORDINATE_POLICY: $coordinateReceipt")
+        logEvent("PATH_ATTESTATION_RECEIPT_RELAY_POLICY: $relayReceipt")
+        logEvent("PATH_ATTESTATION_EXPORT_READY: receipts=${state.pathAttestationReceiptCount + 1}")
+        logEvent("PATH_ATTESTATION_SAFETY: autonomous_re_route=disabled · coordinate_requires=sensitive_trusted_explicit_consent")
+
+        runAi(
+            AiSignal(
+                type = AiSignalType.TASK_SENT,
+                message = "Path attestation receipt generated for tester export",
+                peerCount = state.peerCount,
+                meshStatus = state.meshStatus,
+                trustedPeerLabel = state.trustedPeerLabel,
+                taskType = "PATH_ATTESTATION_RECEIPT"
+            )
+        )
+    }
+
     fun rotateSessionScopedKey() {
         val tier = currentPeerTrustTier()
         val decision = recordRouteDecision(PayloadSensitivity.MISSION, "SESSION_KEY_ROTATION_POLICY")
