@@ -2777,6 +2777,33 @@ fun brainServiceStarted() {
         }
     }
 
+    private fun relayForwardedCountFromEvents(): Int {
+        return state.eventLog.count { event ->
+            event.contains("Relay forwarded", ignoreCase = true)
+        }
+    }
+
+    private fun relayCandidateCount(): Int {
+        return state.eventLog.count { event ->
+            event.contains("Relay candidate", ignoreCase = true)
+        }
+    }
+
+    private fun relayTestVerdict(): String {
+        val forwarded = relayForwardedCountFromEvents()
+        val candidates = relayCandidateCount()
+        val skipped = relaySkippedCount()
+
+        return when {
+            forwarded > 0 -> "PASS · relay forwarded packet(s)"
+            candidates > 0 && skipped > 0 -> "PARTIAL · relay candidate seen but skipped"
+            candidates > 0 -> "OBSERVED · relay candidate seen"
+            state.relayForwardCount > 0 -> "PASS · relay counter increased"
+            else -> "NOT TESTED · use 3 phones"
+        }
+    }
+
+
     private fun relayEventCount(): Int {
         return state.eventLog.count { event ->
             event.contains("Relay candidate", ignoreCase = true) ||
@@ -2855,7 +2882,9 @@ Mission group: ${state.missionGroupLabel}
 Mission group expires: ${state.missionGroupExpiresAt ?: "None"}
 Relay forwards: ${state.relayForwardCount}
 Relay events: ${relayEventCount()}
+Relay candidates: ${relayCandidateCount()}
 Relay skipped: ${relaySkippedCount()}
+Relay verdict: ${relayTestVerdict()}
 Last relay: ${state.lastRelayLabel}
 SEEK mode: ${state.seekModeLabel}
 SEEK summary: ${state.seekSummary}
@@ -2928,7 +2957,9 @@ Timeouts: ${state.tasks.count { it.result?.contains("Timed out", ignoreCase = tr
 Average latency: ${averageLatencyMs()?.let { "${it}ms" } ?: "n/a"}
 Relay forwards: ${state.relayForwardCount}
 Relay events: ${relayEventCount()}
+Relay candidates: ${relayCandidateCount()}
 Relay skipped: ${relaySkippedCount()}
+Relay verdict: ${relayTestVerdict()}
 BLE contacts: ${state.seekBleContactCount}
 SEEK broadcasts: ${state.seekContactBroadcastCount}
 Local location readiness: ${state.localLocationReadinessLabel}

@@ -1590,6 +1590,29 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
+                title = "3-PHONE RELAY CHECKLIST",
+                initiallyExpanded = false
+            ) {
+                InfoLine("Phone A", "Sender · press Run Relay Foundation Test")
+                InfoLine("Phone B", "Middle relay · watch for Relay candidate / forwarded")
+                InfoLine("Phone C", "Receiver · watch for mission message or field note")
+                InfoLine("Allowed", "MESH_ECHO / FIELD_NOTE / mission messages")
+                InfoLine("Blocked", "Sensitive coordinate relay is disabled")
+                InfoLine("Pass", "Relay forwarded once and no duplicate loop")
+                InfoLine("Relay forwards", relayForwardCount.toString())
+                InfoLine("Last relay", lastRelayLabel)
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Run Relay Foundation Test",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRunRelayFoundationTest
+                )
+            }
+
+
+            CollapsiblePanel(
                 title = "CONNECTION STABILITY",
                 initiallyExpanded = false
             ) {
