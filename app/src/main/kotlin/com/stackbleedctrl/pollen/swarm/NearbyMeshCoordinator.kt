@@ -203,24 +203,41 @@ class NearbyMeshCoordinator @Inject constructor(
         message: MeshMessage,
         packet: MeshPacket
     ) {
+        val taskName = packet.taskType ?: packet.type.name
+
+        emitMeshStatus(
+            "Relay candidate: $taskName · packet=${packet.packetId.takeLast(8)} · ttl=${message.ttl}"
+        )
+
         if (message.ttl <= 0) {
+            emitMeshStatus("Relay skipped: ttl expired $taskName")
             return
         }
 
-        if (!markRelayMessageSeen(message.id)) {
+        if (!markRelayMessageSeen(packet.packetId)) {
+            emitMeshStatus(
+                "Relay skipped: duplicate packet $taskName · packet=${packet.packetId.takeLast(8)}"
+            )
+            return
+        }
+
+        if (isSensitiveTask(packet)) {
+            emitMeshStatus(
+                "Relay skipped: sensitive task relay disabled for $taskName"
+            )
             return
         }
 
         if (!packet.integrityValid()) {
             emitMeshStatus(
-                "Relay skipped: invalid integrity ${packet.taskType ?: packet.type.name}"
+                "Relay skipped: invalid integrity $taskName"
             )
             return
         }
 
         if (packet.isStale(maxPacketAgeMs)) {
             emitMeshStatus(
-                "Relay skipped: stale ${packet.taskType ?: packet.type.name}"
+                "Relay skipped: stale $taskName"
             )
             return
         }
@@ -239,6 +256,7 @@ class NearbyMeshCoordinator @Inject constructor(
             .filterValues { peer -> peer.connected }
 
         if (connectedPeers.isEmpty()) {
+            emitMeshStatus("Relay skipped: no downstream peers for $taskName")
             return
         }
 
@@ -249,12 +267,11 @@ class NearbyMeshCoordinator @Inject constructor(
             client.sendPayload(endpointId, Payload.fromBytes(encoded.toByteArray()))
         }
 
-        val taskName = packet.taskType ?: packet.type.name
         emitMeshStatus(
             "POLLEN_RELAY_FORWARDED|$taskName|${connectedPeers.size}|${message.ttl - 1}"
         )
         emitMeshStatus(
-            "Relay forwarded: $taskName · peers=${connectedPeers.size} · ttl=${message.ttl - 1}"
+            "Relay forwarded: $taskName · peers=${connectedPeers.size} · ttl=${message.ttl - 1} · packet=${packet.packetId.takeLast(8)}"
         )
     }
 

@@ -111,7 +111,7 @@ data class MeshPacket(
     }
 
     fun ageMs(now: Long = System.currentTimeMillis()): Long {
-        return now - createdAt
+        return maxOf(0L, now - createdAt)
     }
 
     fun isStale(maxAgeMs: Long): Boolean {
