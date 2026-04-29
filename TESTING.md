@@ -6,8 +6,8 @@ POLLEN-OS is experimental alpha software. The goal is to collect real-world feed
 
 ## Download
 
-Latest release: Alpha 2.25
-APK: POLLEN-OS-Alpha-2.25-debug.apk
+Latest release: Alpha 2.25.1
+APK: POLLEN-OS-Alpha-2.25.1-debug.apk
 
 ## Tester Requirements
 
