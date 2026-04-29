@@ -154,7 +154,7 @@ data class PollenUiState(
     val trustedRerouteLastBandLabel: String = "No relay score",
     val trustedRerouteLastDecisionLabel: String = "Not evaluated",
 
-    val buildLabel: String = "Alpha 4.8-field-tester-analytics-export-v2",
+    val buildLabel: String = "Alpha 4.9-signed-release-apk-prep",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,
