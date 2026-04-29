@@ -2596,6 +2596,37 @@ fun brainServiceStarted() {
         return requested
     }
 
+    fun runRelayFoundationTest() {
+        appendDebug("relay foundation test started")
+        logEvent("Relay foundation test started")
+
+        state = state.copy(
+            lastIntent = "Relay Foundation Test",
+            lastDecision = "Sending safe relay-capable packets",
+            missionSummary = "Relay foundation test running"
+        )
+
+        viewModelScope.launch {
+            sendAlphaTask(AlphaTaskType.MESH_ECHO)
+            delay(900L)
+
+            sendMissionMessagePreset("Relay test packet", "NORMAL")
+            delay(900L)
+
+            sendAlphaTask(AlphaTaskType.FIELD_NOTE)
+            delay(900L)
+
+            state = state.copy(
+                lastDecision = "Relay foundation test completed",
+                missionSummary = "Relay foundation test completed"
+            )
+
+            appendDebug("relay foundation test completed")
+            logEvent("Relay foundation test completed")
+        }
+    }
+
+
     fun runFieldTestChecklist() {
         if (state.fieldTestChecklistRunning) {
             appendDebug("field test checklist already running")

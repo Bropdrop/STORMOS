@@ -1010,7 +1010,8 @@ fun PollenConsoleScreen(
     onStartFieldTest: () -> Unit = {},
     onMarkFieldDistanceCheck: () -> Unit = {},
     onEndFieldTest: () -> Unit = {},
-    onRunFieldTestChecklist: () -> Unit = {}
+    onRunFieldTestChecklist: () -> Unit = {},
+    onRunRelayFoundationTest: () -> Unit = {}
 ) {
     val visibleIntent = lastIntent.ifBlank { "Mesh Health Check" }
     val visibleDecision = lastDecision.ifBlank { "Waiting" }
@@ -1268,6 +1269,14 @@ fun PollenConsoleScreen(
                 InfoLine("Mission group", missionGroupLabel)
                 InfoLine("Relay forwards", relayForwardCount.toString())
                 InfoLine("Last relay", lastRelayLabel)
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GoldButton(
+                    text = "Run Relay Foundation Test",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRunRelayFoundationTest
+                )
                 InfoLine("Infrastructure", infrastructureLabel)
                 InfoLine("Mission summary", missionSummary)
                 InfoLine("Console", "Primary demo flow is now the top card stack")

@@ -179,6 +179,7 @@ class MainActivity : ComponentActivity() {
                 onMarkFieldDistanceCheck = vm::markFieldDistanceCheck,
                 onEndFieldTest = vm::endFieldTest,
                 onRunFieldTestChecklist = vm::runFieldTestChecklist,
+                onRunRelayFoundationTest = vm::runRelayFoundationTest,
                 onRunRangeProbe = vm::runRangeProbe,
                 onSharePendingCoordinates = vm::shareCoordinatesForPendingRequest,
                 onDenyCoordinateRequest = vm::denyPendingCoordinateRequest,
