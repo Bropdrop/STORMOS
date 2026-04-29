@@ -137,7 +137,7 @@ data class PollenUiState(
     val lastPathAttestationReceiptLabel: String = "No path receipt generated",
     val pathAttestationReceiptHistory: List<String> = emptyList(),
 
-    val buildLabel: String = "Alpha 4.2-path-attestation-receipts",
+    val buildLabel: String = "Alpha 4.3-relay-candidate-scoring-refinement",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,
