@@ -124,7 +124,16 @@ data class PollenUiState(
     val missionAckRetryLimit: Int = 2,
     val missionAckRetryStatusLabel: String = "Controlled ACK retry idle",
 
-    val buildLabel: String = "Alpha 3.9-relay-candidate-scoring",
+    val pathAttestationStatusLabel: String = "Path attestation planned",
+    val sessionKeyRotationStatusLabel: String = "Session key rotation planned",
+    val pathReceiptPolicyLabel: String = "Path receipts planned",
+    val relayHopAttestationPolicyLabel: String = "Relay hop attestation planned",
+
+    val sessionKeyRotationCount: Int = 0,
+    val sessionKeyRotationLastAt: Long? = null,
+    val currentSessionKeyLabel: String = "Session key not rotated",
+
+    val buildLabel: String = "Alpha 4.1-session-key-rotation",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,

@@ -969,6 +969,13 @@ fun PollenConsoleScreen(
     missionAckRetryCount: Int = 0,
     missionAckRetryLimit: Int = 2,
     missionAckRetryStatusLabel: String = "Controlled ACK retry idle",
+    pathAttestationStatusLabel: String = "Path attestation planned",
+    sessionKeyRotationStatusLabel: String = "Session key rotation planned",
+    pathReceiptPolicyLabel: String = "Path receipts planned",
+    relayHopAttestationPolicyLabel: String = "Relay hop attestation planned",
+    sessionKeyRotationCount: Int = 0,
+    sessionKeyRotationLastAt: Long? = null,
+    currentSessionKeyLabel: String = "Session key not rotated",
     identity: DeviceIdentity? = null,
     tasks: List<AlphaTaskState> = emptyList(),
     eventLog: List<String> = emptyList(),
@@ -1021,6 +1028,8 @@ fun PollenConsoleScreen(
     onMissionAck: (String) -> Unit = {},
     onEvaluateMissionAckRetryPath: () -> Unit = {},
     onRunControlledMissionAckRetry: () -> Unit = {},
+    onEvaluatePathAttestationPlan: () -> Unit = {},
+    onRotateSessionScopedKey: () -> Unit = {},
     onRunTrustPolicyStressTest: () -> Unit = {},
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
@@ -1975,6 +1984,71 @@ fun PollenConsoleScreen(
                 GoldButton("Run Controlled ACK Retry") {
                     onRunControlledMissionAckRetry()
                 }
+
+
+                Text(
+                    text = "Path Attestation / Key Rotation Plan",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Path attestation: $pathAttestationStatusLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Session keys: $sessionKeyRotationStatusLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Path receipts: $pathReceiptPolicyLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Relay hop proof: $relayHopAttestationPolicyLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                GoldButton("Evaluate Path Attestation Plan") {
+                    onEvaluatePathAttestationPlan()
+                }
+
+
+                Text(
+                    text = "Session Key Rotation",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "Current session key: $currentSessionKeyLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Rotation count: $sessionKeyRotationCount",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Text(
+                    text = "Status: $sessionKeyRotationStatusLabel",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                GoldButton("Rotate Session Key") {
+                    onRotateSessionScopedKey()
+                }
+                Spacer(Modifier.height(12.dp))
+
+
+                Spacer(Modifier.height(12.dp))
+
+
                 Spacer(Modifier.height(12.dp))
 
 

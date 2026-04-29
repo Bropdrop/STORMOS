@@ -2132,6 +2132,120 @@ fun brainServiceStarted() {
     }
 
 
+
+
+    fun rotateSessionScopedKey() {
+        val tier = currentPeerTrustTier()
+        val decision = recordRouteDecision(PayloadSensitivity.MISSION, "SESSION_KEY_ROTATION_POLICY")
+
+        appendDebug("session key rotation requested: tier=${tier.name} decision=${decision.name}")
+        logEvent("SESSION_KEY_ROTATION_REQUESTED: tier=${tier.name} · decision=${decision.name}")
+
+        if (decision == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
+            val reason = routePolicyReason(PayloadSensitivity.MISSION)
+            state = state.copy(
+                sessionKeyRotationStatusLabel = "Blocked by trust policy · ${tier.name}",
+                currentSessionKeyLabel = "Rotation blocked"
+            )
+
+            appendDebug("session key rotation blocked by trust policy: $reason")
+            logEvent("SESSION_KEY_ROTATION_BLOCKED_BY_POLICY: tier=${tier.name} · reason=$reason")
+
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Session key rotation blocked by trust policy",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = "SESSION_KEY_ROTATION"
+                )
+            )
+            return
+        }
+
+        if (!hasUsablePeerForTask(AlphaTaskType.FIELD_NOTE)) {
+            state = state.copy(
+                sessionKeyRotationStatusLabel = "Blocked · no trusted route",
+                currentSessionKeyLabel = "Rotation blocked"
+            )
+
+            appendDebug("session key rotation blocked: no trusted route")
+            logEvent("SESSION_KEY_ROTATION_BLOCKED_NO_TRUSTED_ROUTE: tier=${tier.name}")
+
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "Session key rotation blocked: no trusted route",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = "SESSION_KEY_ROTATION"
+                )
+            )
+            return
+        }
+
+        val rotatedAt = System.currentTimeMillis()
+        val nextGeneration = state.sessionKeyRotationCount + 1
+        val sessionKeyId = "session-key-v$nextGeneration-${rotatedAt.toString(16).takeLast(6)}"
+
+        state = state.copy(
+            sessionKeyRotationCount = nextGeneration,
+            sessionKeyRotationLastAt = rotatedAt,
+            currentSessionKeyLabel = sessionKeyId,
+            sessionKeyRotationStatusLabel = "Rotated · generation $nextGeneration · session-scoped"
+        )
+
+        appendDebug("session key rotated: generation=$nextGeneration id=$sessionKeyId tier=${tier.name}")
+        logEvent("SESSION_KEY_ROTATED: generation=$nextGeneration · id=$sessionKeyId · tier=${tier.name} · scope=session")
+        logEvent("SESSION_KEY_ROTATION_POLICY: manual_controlled · trusted_route_required · coordinate_unchanged")
+        logEvent("SESSION_KEY_ROTATION_EXPORT_READY: generation=$nextGeneration · rotatedAt=$rotatedAt")
+
+        runAi(
+            AiSignal(
+                type = AiSignalType.TASK_SENT,
+                message = "Session key rotated for current trusted session",
+                peerCount = state.peerCount,
+                meshStatus = state.meshStatus,
+                trustedPeerLabel = state.trustedPeerLabel,
+                taskType = "SESSION_KEY_ROTATION"
+            )
+        )
+    }
+
+    fun evaluatePathAttestationPlan() {
+        val tier = currentPeerTrustTier()
+        val missionDecision = recordRouteDecision(PayloadSensitivity.MISSION, "PATH_ATTESTATION_MISSION_POLICY")
+        val coordinateDecision = recordRouteDecision(PayloadSensitivity.COORDINATE, "PATH_ATTESTATION_COORDINATE_POLICY")
+        val relayDecision = recordRouteDecision(PayloadSensitivity.RELAY_CONTROL, "PATH_ATTESTATION_RELAY_POLICY")
+
+        state = state.copy(
+            pathAttestationStatusLabel = "Planned · receipts required before autonomous trusted re-route",
+            sessionKeyRotationStatusLabel = "Planned · session-scoped rotation target Alpha 4.1",
+            pathReceiptPolicyLabel = "Planned · route receipt required for tester export",
+            relayHopAttestationPolicyLabel = "Planned · relay hop proof before trusted re-route"
+        )
+
+        appendDebug("path attestation plan evaluated: tier=${tier.name} mission=${missionDecision.name} coordinate=${coordinateDecision.name} relay=${relayDecision.name}")
+        logEvent("PATH_ATTESTATION_PLAN_EVALUATED: tier=${tier.name} · mission=${missionDecision.name} · coordinate=${coordinateDecision.name} · relay=${relayDecision.name}")
+        logEvent("SESSION_KEY_ROTATION_PLAN_EVALUATED: status=planned · target=Alpha_4.1")
+        logEvent("PATH_RECEIPT_POLICY: planned · required_for=trusted_re_route_and_tester_export")
+        logEvent("RELAY_HOP_ATTESTATION_POLICY: planned · required_before=autonomous_relay_route")
+        logEvent("COORDINATE_ATTESTATION_POLICY: explicit_consent_required · sensitive_trusted_only")
+
+        runAi(
+            AiSignal(
+                type = AiSignalType.TASK_SENT,
+                message = "Path attestation and session key rotation plan evaluated",
+                peerCount = state.peerCount,
+                meshStatus = state.meshStatus,
+                trustedPeerLabel = state.trustedPeerLabel,
+                taskType = "PATH_ATTESTATION_PLAN"
+            )
+        )
+    }
+
     fun runControlledMissionAckRetry() {
         val tier = currentPeerTrustTier()
         val decision = recordRouteDecision(PayloadSensitivity.MISSION, "MISSION_ACK_CONTROLLED_RETRY")
