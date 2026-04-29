@@ -698,6 +698,55 @@ fun Phase4AiFieldLayerCard(
 }
 
 @Composable
+fun MissionMessagesCard(tasks: List<AlphaTaskState>) {
+    val messages = tasks
+        .filter { task ->
+            val result = task.result.orEmpty()
+            result.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) ||
+                result.contains("MISSION_ACK_RECEIVED", ignoreCase = true)
+        }
+        .take(5)
+
+    PremiumPanel {
+        SectionTitle("MISSION MESSAGES")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (messages.isEmpty()) {
+            InfoLine("Status", "No mission messages yet")
+            InfoLine("Next", "Send MSG: I am OK or MSG: Need assistance")
+            InfoLine("ACK", "Use MSG: ACK received to confirm")
+        } else {
+            messages.forEach { task ->
+                val result = task.result.orEmpty()
+                val peer = task.targetPeerLabel ?: task.targetNodeId ?: "Trusted mesh peer"
+
+                val label = when {
+                    result.contains("MISSION_ACK_RECEIVED", ignoreCase = true) -> "ACK"
+                    result.contains("[URGENT]", ignoreCase = true) -> "URGENT"
+                    result.contains("[DISTRESS]", ignoreCase = true) -> "DISTRESS"
+                    else -> "MESSAGE"
+                }
+
+                val clean = result
+                    .replace("MISSION_MESSAGE_RECEIVED:", "")
+                    .replace("MISSION_ACK_RECEIVED:", "")
+                    .trim()
+
+                InfoLine(label, clean.ifBlank { result })
+                InfoLine("Peer", peer)
+                if (task.latencyMs != null) {
+                    InfoLine("Latency", "${task.latencyMs}ms")
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+        }
+    }
+}
+
+
+@Composable
 fun TesterTaskResultsCard(tasks: List<AlphaTaskState>) {
     val recent = tasks.takeLast(5).reversed()
 
