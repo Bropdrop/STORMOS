@@ -2011,6 +2011,10 @@ fun brainServiceStarted() {
             logEvent("Mission message sent: $safeMessage · sent=$sent")
 
             if (sent) {
+                val ackDeadlineAt = System.currentTimeMillis() + MISSION_ACK_TIMEOUT_MS
+                logEvent("MISSION_ACK_PENDING: body=$safeMessage · deadline=$ackDeadlineAt")
+                appendDebug("mission ACK pending: body=$safeMessage deadline=$ackDeadlineAt")
+
                 runAi(
                     AiSignal(
                         type = AiSignalType.TASK_SENT,
@@ -2062,6 +2066,9 @@ fun brainServiceStarted() {
             logEvent("Mission ACK sent: $safeMessage · sent=$sent")
 
             if (sent) {
+                logEvent("MISSION_ACK_CONFIRMED: body=$safeMessage · at=${System.currentTimeMillis()}")
+                appendDebug("mission ACK confirmed locally: body=$safeMessage")
+
                 runAi(
                     AiSignal(
                         type = AiSignalType.TASK_SENT,
@@ -2827,6 +2834,55 @@ fun brainServiceStarted() {
         }
     }
 
+    companion object {
+        private const val MISSION_ACK_TIMEOUT_MS: Long = 60_000L
+    }
+
+    private fun latestMissionAckPendingDeadline(): Long? {
+        return state.eventLog.asReversed()
+            .firstOrNull { it.contains("MISSION_ACK_PENDING:", ignoreCase = true) }
+            ?.substringAfter("deadline=", "")
+            ?.substringBefore(" ")
+            ?.substringBefore("·")
+            ?.trim()
+            ?.toLongOrNull()
+    }
+
+    private fun latestMissionAckPendingBody(): String {
+        return state.eventLog.asReversed()
+            .firstOrNull { it.contains("MISSION_ACK_PENDING:", ignoreCase = true) }
+            ?.substringAfter("body=", "")
+            ?.substringBefore(" ·")
+            ?.trim()
+            .orEmpty()
+            .ifBlank { "mission message" }
+    }
+
+    private fun missionAckTimeoutCount(): Int {
+        val deadline = latestMissionAckPendingDeadline() ?: return 0
+        val hasAck = missionAckCount() > 0 ||
+            state.eventLog.any { it.contains("MISSION_ACK_CONFIRMED:", ignoreCase = true) }
+
+        return if (!hasAck && System.currentTimeMillis() > deadline) 1 else 0
+    }
+
+    private fun missionAckPolicyStatusLine(): String {
+        val deadline = latestMissionAckPendingDeadline()
+        val hasAck = missionAckCount() > 0 ||
+            state.eventLog.any { it.contains("MISSION_ACK_CONFIRMED:", ignoreCase = true) }
+
+        return when {
+            hasAck -> "ACK_CONFIRMED - mission ACK observed"
+            deadline == null -> "NOT_TESTED - send mission message and ACK"
+            System.currentTimeMillis() > deadline ->
+                "ACK_TIMEOUT - " + latestMissionAckPendingBody() + " exceeded " + (MISSION_ACK_TIMEOUT_MS / 1000) + "s ACK window"
+            else -> {
+                val remaining = ((deadline - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+                "PENDING_ACK - waiting up to ${remaining}s for ACK"
+            }
+        }
+    }
+
     private fun relayForwardedCountFromEvents(): Int {
         return state.eventLog.count { event ->
             event.contains("Relay forwarded", ignoreCase = true)
@@ -3030,6 +3086,7 @@ Readiness:
 - Encryption: ${state.encryptionModeLabel}
 - Navigation: ${testerCoordinateReadinessLine()}
 - Messages: ${testerMessageReadinessLine()}
+- ACK policy: ${missionAckPolicyStatusLine()}
 - Relay: ${relayTestVerdict()}
 - Mission: ${testerMissionReadinessLine()}
 
@@ -3105,6 +3162,8 @@ Distance marker: ${state.fieldTestDistanceLabel}
 Environment: ${state.fieldTestEnvironment}
 Mission messages: ${missionMessageCount()}
 Mission ACKs: ${missionAckCount()}
+Mission ACK policy: ${missionAckPolicyStatusLine()}
+Mission ACK timeouts: ${missionAckTimeoutCount()}
 Coordinate fixes: ${coordinateFixCount()}
 Coordinate denied: ${coordinateDeniedCount()}
 Coordinate unavailable: ${coordinateUnavailableCount()}
