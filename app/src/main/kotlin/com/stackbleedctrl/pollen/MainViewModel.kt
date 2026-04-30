@@ -2368,17 +2368,24 @@ fun brainServiceStarted() {
 
 
 
+    private fun nonExportEventLog(): List<String> {
+        return state.eventLog.filterNot {
+            it.startsWith("EXPORT_V2:", ignoreCase = true) ||
+                it.contains("EXPORT_V2: EXPORT_V2:", ignoreCase = true)
+        }
+    }
+
     private fun finalFieldVerdictV2(): String {
         val routeBlocked = state.routeDecisionHistory.any {
             it.contains("ROUTE_BLOCKED_BY_TRUST_POLICY", ignoreCase = true)
         }
-        val trustedRerouteSent = state.eventLog.any {
+        val trustedRerouteSent = nonExportEventLog().any {
             it.contains("TRUSTED_REROUTE_SENT: sent=true", ignoreCase = true)
         }
-        val retrySent = state.eventLog.any {
+        val retrySent = nonExportEventLog().any {
             it.contains("MISSION_ACK_RETRY_SENT: sent=true", ignoreCase = true)
         }
-        val relayScored = state.eventLog.any {
+        val relayScored = nonExportEventLog().any {
             it.contains("RELAY_CANDIDATE_SCORE", ignoreCase = true)
         }
 
@@ -2401,7 +2408,7 @@ fun brainServiceStarted() {
         state.routeDecisionHistory.take(12).forEach { logEvent("EXPORT_V2: $it") }
 
         logEvent("EXPORT_V2: ACK RETRY HISTORY")
-        state.eventLog.filter {
+        nonExportEventLog().filter {
             it.contains("MISSION_ACK_RETRY", ignoreCase = true) ||
                 it.contains("TRUSTED_REROUTE", ignoreCase = true)
         }.takeLast(12).forEach { logEvent("EXPORT_V2: $it") }
@@ -2415,13 +2422,13 @@ fun brainServiceStarted() {
         state.pathAttestationReceiptHistory.take(8).forEach { logEvent("EXPORT_V2: $it") }
 
         logEvent("EXPORT_V2: RELAY CANDIDATE SCORES")
-        state.eventLog.filter {
+        nonExportEventLog().filter {
             it.contains("RELAY_CANDIDATE_SCORE", ignoreCase = true) ||
                 it.contains("RELAY_ROUTE_ALLOWED", ignoreCase = true)
         }.takeLast(8).forEach { logEvent("EXPORT_V2: $it") }
 
         logEvent("EXPORT_V2: RELAY ABUSE GUARD")
-        state.eventLog.filter {
+        nonExportEventLog().filter {
             it.contains("RELAY_ABUSE_GUARD_ACTIVE", ignoreCase = true) ||
                 it.contains("RELAY_SKIPPED_LOOP_GUARD", ignoreCase = true) ||
                 it.contains("RELAY_SKIPPED_RATE_LIMIT", ignoreCase = true) ||
@@ -3075,8 +3082,27 @@ fun brainServiceStarted() {
 
 
     private fun hasUsablePeerForTask(taskType: AlphaTaskType): Boolean {
+        val now = System.currentTimeMillis()
         val lastSeen = state.selectedPeerLastSeenMs
-        val fresh = lastSeen != null && System.currentTimeMillis() - lastSeen <= peerFreshMs
+        val fresh = lastSeen != null && now - lastSeen <= peerFreshMs
+
+        val trustedPeerVisible = state.trustedPeerLabel.isNotBlank()
+        val selectedPeerVisible = state.selectedPeerLabel.isNotBlank()
+        val lastPeerVisible = state.lastPeerLabel.isNotBlank()
+        val hasAnyPeer = state.peerCount > 0 || trustedPeerVisible || selectedPeerVisible || lastPeerVisible
+
+        val coreFieldTestTask = when (taskType) {
+            AlphaTaskType.PING,
+            AlphaTaskType.MESH_ECHO,
+            AlphaTaskType.NODE_CHECKIN,
+            AlphaTaskType.DEVICE_STATUS,
+            AlphaTaskType.DEVICE_VITALS,
+            AlphaTaskType.FIELD_NOTE,
+            AlphaTaskType.REQUEST_COORDINATES,
+            AlphaTaskType.PROTOCOL_VERSION,
+            AlphaTaskType.SUPPORTED_TASKS -> true
+            else -> false
+        }
 
         if (state.peerCount > 0 && fresh) {
             state = state.copy(
@@ -3086,17 +3112,39 @@ fun brainServiceStarted() {
             return true
         }
 
+        if (coreFieldTestTask && trustedPeerVisible && state.taskRouteReady) {
+            state = state.copy(
+                selectedPeerLabel = state.selectedPeerLabel.ifBlank { state.trustedPeerLabel },
+                peerFreshnessLabel = if (fresh) "Fresh" else "Aging · trusted route visible",
+                taskRouteReady = true
+            )
+            appendDebug("task gate allowed by trusted route visibility: ${taskType.name} peer=${state.trustedPeerLabel}")
+            logEvent("TASK_GATE_ALLOWED_TRUSTED_ROUTE: task=${taskType.name} · peer=${state.trustedPeerLabel} · freshness=${state.peerFreshnessLabel}")
+            return true
+        }
+
+        if (coreFieldTestTask && trustedPeerVisible && !state.taskRouteReady) {
+            state = state.copy(
+                selectedPeerLabel = state.selectedPeerLabel.ifBlank { state.trustedPeerLabel },
+                peerFreshnessLabel = "Aging · trusted peer visible",
+                taskRouteReady = true
+            )
+            appendDebug("task gate allowed core test task with trusted peer visible: ${taskType.name}")
+            logEvent("TASK_GATE_ALLOWED_CORE_TEST: task=${taskType.name} · trustedPeer=${state.trustedPeerLabel}")
+            return true
+        }
+
         if (state.peerCount > 0 && !fresh) {
             state = state.copy(
                 peerFreshnessLabel = "Stale",
                 taskRouteReady = false
             )
             appendDebug("blocked task: ${taskType.name} / peer stale")
-            logEvent("Task paused: ${taskType.name} · refreshing trusted route")
+            logEvent("Task paused: ${taskType.name} · trusted peer visible but send freshness stale")
             return false
         }
 
-        if (state.lastPeerLabel.isNotBlank() && fresh) {
+        if (lastPeerVisible && fresh) {
             appendDebug("peer fallback available for ${taskType.name}: ${state.lastPeerLabel}")
             state = state.copy(
                 selectedPeerLabel = state.lastPeerLabel,
@@ -3107,9 +3155,14 @@ fun brainServiceStarted() {
         }
 
         state = state.copy(
-            peerFreshnessLabel = "No peer",
+            peerFreshnessLabel = if (hasAnyPeer) "Peer visible · send channel unavailable" else "No peer",
             taskRouteReady = false
         )
+
+        if (hasAnyPeer) {
+            appendDebug("blocked task: ${taskType.name} / peer visible but send channel unavailable")
+            logEvent("TASK_GATE_BLOCKED_SEND_CHANNEL: task=${taskType.name} · peerCount=${state.peerCount} · trusted=${state.trustedPeerLabel.ifBlank { "none" }}")
+        }
 
         return false
     }
