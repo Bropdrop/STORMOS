@@ -838,6 +838,49 @@ fun brainServiceStarted() {
         }
     }
 
+
+    private fun markCoordinateRequestPendingFromMeshStatus(status: String) {
+        if (!status.contains("REQUEST_COORDINATES", ignoreCase = true)) return
+
+        val requester = when {
+            status.contains("from ", ignoreCase = true) ->
+                status.substringAfter("from ").substringBefore(" · ").substringBefore("\n").ifBlank { "trusted peer" }
+
+            state.selectedPeerLabel.isNotBlank() ->
+                state.selectedPeerLabel
+
+            state.trustedPeerLabel.isNotBlank() ->
+                state.trustedPeerLabel
+
+            else ->
+                "trusted peer"
+        }
+
+        val requestTaskId = when {
+            status.contains("taskId=", ignoreCase = true) ->
+                status.substringAfter("taskId=").substringBefore(" ").substringBefore("·").ifBlank { "unknown" }
+
+            status.contains("packet=", ignoreCase = true) ->
+                status.substringAfter("packet=").substringBefore(" ").substringBefore("·").ifBlank { "unknown" }
+
+            else ->
+                "unknown"
+        }
+
+        if (state.pendingCoordinateRequestLabel.isBlank()) {
+            state = state.copy(
+                pendingCoordinateRequestLabel = requester,
+                pendingCoordinateRequestTaskId = requestTaskId,
+                pendingCoordinateRequestAt = System.currentTimeMillis(),
+                missionAlertLabel = "Coordinate request pending approval",
+                missionSummary = "Coordinate request pending from $requester",
+                missionRecommendedAction = "Approve or deny coordinate request"
+            )
+
+            logEvent("COORDINATE_CONSENT_PENDING: requester=$requester · task=$requestTaskId · source=mesh_status")
+        }
+    }
+
     private fun coordinateQualityLabel(fixAgeMs: Long?): String {
         return when {
             fixAgeMs == null -> "Unknown"
@@ -4321,6 +4364,7 @@ $recentDebug
     }
 
     private fun appendDebug(line: String) {
+        markCoordinateRequestPendingFromMeshStatus(line)
         val updated = (state.debugLines + line).takeLast(30)
         state = state.copy(debugLines = updated)
     }

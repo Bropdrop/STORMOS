@@ -661,7 +661,11 @@ class NearbyMeshCoordinator @Inject constructor(
                             emitMeshStatus("TASK_REQUEST ${decryptedPacket.taskType} from ${decryptedPacket.fromNodeId}")
 
                             if (decryptedPacket.taskType == "REQUEST_COORDINATES") {
-                                emitMeshStatus("REQUEST_COORDINATES received; preparing consent prompt")
+                                emitMeshStatus(
+                                    "REQUEST_COORDINATES received; preparing consent prompt · " +
+                                        "from=${decryptedPacket.senderLabel?.ifBlank { decryptedPacket.fromNodeId } ?: decryptedPacket.fromNodeId} · " +
+                                        "taskId=${decryptedPacket.taskId}"
+                                )
                                 val requester = decryptedPacket.senderLabel
                                     ?.takeIf { it.isNotBlank() }
                                     ?: decryptedPacket.fromNodeId.ifBlank { "Unknown peer" }
