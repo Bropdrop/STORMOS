@@ -840,11 +840,30 @@ fun brainServiceStarted() {
 
 
     private fun markCoordinateRequestPendingFromMeshStatus(status: String) {
-        if (!status.contains("REQUEST_COORDINATES", ignoreCase = true)) return
+        val isCoordinateRequestStatus =
+            status.contains("REQUEST_COORDINATES", ignoreCase = true) ||
+                status.startsWith("POLLEN_COORDINATE_REQUEST|", ignoreCase = true) ||
+                status.contains("COORDINATE_REQUEST pending approval", ignoreCase = true)
+
+        if (!isCoordinateRequestStatus) return
+
+        val structuredParts = if (status.startsWith("POLLEN_COORDINATE_REQUEST|", ignoreCase = true)) {
+            status.split("|")
+        } else {
+            emptyList()
+        }
 
         val requester = when {
+            structuredParts.size >= 2 && structuredParts[1].isNotBlank() ->
+                structuredParts[1].trim()
+
+            status.contains("from=", ignoreCase = true) ->
+                status.substringAfter("from=").substringBefore(" · ").substringBefore("\n").trim()
+                    .ifBlank { "trusted peer" }
+
             status.contains("from ", ignoreCase = true) ->
-                status.substringAfter("from ").substringBefore(" · ").substringBefore("\n").ifBlank { "trusted peer" }
+                status.substringAfter("from ").substringBefore(" · ").substringBefore("\n").trim()
+                    .ifBlank { "trusted peer" }
 
             state.selectedPeerLabel.isNotBlank() ->
                 state.selectedPeerLabel
@@ -857,11 +876,20 @@ fun brainServiceStarted() {
         }
 
         val requestTaskId = when {
+            structuredParts.size >= 3 && structuredParts[2].isNotBlank() ->
+                structuredParts[2].trim()
+
             status.contains("taskId=", ignoreCase = true) ->
-                status.substringAfter("taskId=").substringBefore(" ").substringBefore("·").ifBlank { "unknown" }
+                status.substringAfter("taskId=").substringBefore(" ").substringBefore("·").trim()
+                    .ifBlank { "unknown" }
+
+            status.contains("task=", ignoreCase = true) ->
+                status.substringAfter("task=").substringBefore(" ").substringBefore("·").trim()
+                    .ifBlank { "unknown" }
 
             status.contains("packet=", ignoreCase = true) ->
-                status.substringAfter("packet=").substringBefore(" ").substringBefore("·").ifBlank { "unknown" }
+                status.substringAfter("packet=").substringBefore(" ").substringBefore("·").trim()
+                    .ifBlank { "unknown" }
 
             else ->
                 "unknown"
@@ -877,6 +905,7 @@ fun brainServiceStarted() {
                 missionRecommendedAction = "Approve or deny coordinate request"
             )
 
+            logEvent("COORDINATE_REQUEST_RECEIVED: requester=$requester · task=$requestTaskId")
             logEvent("COORDINATE_CONSENT_PENDING: requester=$requester · task=$requestTaskId · source=mesh_status")
         }
     }
