@@ -2023,11 +2023,16 @@ fun brainServiceStarted() {
         val localLabel = "${identity.displayName} · ${identity.nodeId.takeLast(4)}"
         val snapshot = locationProvider.getLastKnownLocation()
 
+        if (snapshot == null) {
+            appendDebug("coordinate share unavailable: no local location snapshot · task=$requestTaskId")
+            logEvent("COORDINATE_SHARE_UNAVAILABLE: requester=$requester · task=$requestTaskId · reason=no_last_known_fix")
+        }
+
         val shareResult = MeshPacket(
             type = MeshPacketType.TASK_RESULT,
             fromNodeId = identity.nodeId,
             taskId = requestTaskId,
-            taskType = AlphaTaskType.REQUEST_COORDINATES.name,
+            taskType = AlphaTaskType.SHARE_COORDINATES.name,
             senderLabel = localLabel,
             payload = snapshot?.toDisplayString()
                 ?: "Coordinates unavailable: permission missing or no last known fix",
@@ -2044,11 +2049,11 @@ fun brainServiceStarted() {
             val sent = sdk.sendMeshPacketToBestPeer(shareResult.toJson())
 
             if (sent) {
-                appendDebug("coordinate share result sent for request=$requestTaskId")
-                logEvent("Coordinate share sent: request=$requestTaskId")
+                appendDebug("coordinate share result sent: task=$requestTaskId · requester=$requester · type=SHARE_COORDINATES")
+                logEvent("COORDINATE_SHARE_SENT: requester=$requester · task=$requestTaskId · type=SHARE_COORDINATES")
             } else {
-                appendDebug("coordinate share result failed: no peer route")
-                logEvent("Coordinate share failed: no peer route")
+                appendDebug("coordinate share result failed: task=$requestTaskId · requester=$requester · no peer route")
+                logEvent("COORDINATE_SHARE_FAILED: requester=$requester · task=$requestTaskId · reason=no_peer_route")
             }
         }
     }
