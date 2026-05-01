@@ -56,6 +56,9 @@ data class PollenUiState(
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",
     val pendingCoordinateRequestAt: Long? = null,
+    val coordinateConsentDiagnosticLabel: String = "",
+    val activeSendChannelReady: Boolean = false,
+    val activeSendChannelLabel: String = "No active send channel confirmed",
 
     val lastPeerCoordinateLabel: String = "None",
     val lastPeerCoordinateDistanceLabel: String = "Unknown",
@@ -154,7 +157,7 @@ data class PollenUiState(
     val trustedRerouteLastBandLabel: String = "No relay score",
     val trustedRerouteLastDecisionLabel: String = "Not evaluated",
 
-    val buildLabel: String = "Alpha 5.1-coordinate-consent-diagnostic",
+    val buildLabel: String = "Alpha 5.1b-coordinate-task-id-session-cleanup",
     val protocolLabel: String = "0.5",
 
     val identity: DeviceIdentity? = null,

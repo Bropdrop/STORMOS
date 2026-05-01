@@ -943,6 +943,9 @@ fun PollenConsoleScreen(
     pendingCoordinateRequestLabel: String = "",
     pendingCoordinateRequestTaskId: String = "",
     pendingCoordinateRequestAt: Long? = null,
+    coordinateConsentDiagnosticLabel: String = "",
+    activeSendChannelReady: Boolean = false,
+    activeSendChannelLabel: String = "No active send channel confirmed",
     lastPeerCoordinateLabel: String = "None",
     lastPeerCoordinateDistanceLabel: String = "Unknown",
     lastPeerCoordinateBearingLabel: String = "Unknown",
@@ -1234,7 +1237,18 @@ fun PollenConsoleScreen(
                 }
             }
 
-            if (pendingCoordinateRequestLabel.isNotBlank()) {
+            if (coordinateConsentDiagnosticLabel.isNotBlank()) {
+                Text(
+                    text = "Coordinate Consent Diagnostic",
+                    color = Gold,
+                    fontWeight = FontWeight.Bold
+                )
+                InfoLine("Status", coordinateConsentDiagnosticLabel)
+                InfoLine("Action", "Refresh trusted route and retry coordinate request.")
+                Spacer(Modifier.height(8.dp))
+            }
+
+            if (pendingCoordinateRequestLabel.isNotBlank() && pendingCoordinateRequestTaskId.isNotBlank() && !pendingCoordinateRequestTaskId.equals("unknown", ignoreCase = true)) {
                 PremiumPanel {
                     SectionTitle("COORDINATE REQUEST — APPROVAL REQUIRED")
 

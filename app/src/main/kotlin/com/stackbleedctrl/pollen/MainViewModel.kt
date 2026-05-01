@@ -174,9 +174,12 @@ class MainViewModel @Inject constructor(
                 val requestTaskId = parts.getOrNull(1).orEmpty().trim()
 
                 if (requester.isNotBlank()) {
-                    state = state.copy(
-                        pendingCoordinateRequestLabel = requester,
-                        pendingCoordinateRequestTaskId = requestTaskId,
+                    if (!isValidCoordinateRequestTaskId(requestTaskId)) {
+                        markInvalidCoordinateConsent(requester, requestTaskId, "early_mesh_status")
+                    } else {
+                        state = state.copy(
+                            pendingCoordinateRequestLabel = requester,
+                            pendingCoordinateRequestTaskId = requestTaskId,
                         pendingCoordinateRequestAt = System.currentTimeMillis(),
                         missionSummary = "Coordinate request pending approval"
                     )
@@ -185,6 +188,7 @@ class MainViewModel @Inject constructor(
 
                     appendDebug("coordinate request pending from: $requester")
                     logEvent("Coordinate request pending approval: $requester")
+                    }
                 }
             } else {
                 state = state.copy(meshStatus = status)
@@ -496,6 +500,12 @@ fun brainServiceStarted() {
             fieldMetricsBatteryCurrentPercent = battery,
             fieldMetricsBatteryDrainLabel = "0%",
             fieldMetricsSessionDurationLabel = "0s",
+            connectionStabilityScore = 60,
+            connectionStabilityLabel = "New session · not sampled",
+            peerFreshnessScore = 0,
+            peerFreshnessStatusLabel = "New session · no peer freshness sample",
+            longestDisconnectLabel = "New session",
+            lastConnectionStabilitySampleAt = null,
             missionSummary = "Field metrics session started"
         )
         refreshMissionState()
@@ -896,17 +906,21 @@ fun brainServiceStarted() {
         }
 
         if (state.pendingCoordinateRequestLabel.isBlank()) {
-            state = state.copy(
-                pendingCoordinateRequestLabel = requester,
-                pendingCoordinateRequestTaskId = requestTaskId,
-                pendingCoordinateRequestAt = System.currentTimeMillis(),
-                missionAlertLabel = "Coordinate request pending approval",
-                missionSummary = "Coordinate request pending from $requester",
+            if (!isValidCoordinateRequestTaskId(requestTaskId)) {
+                markInvalidCoordinateConsent(requester, requestTaskId, "mesh_status")
+            } else {
+                state = state.copy(
+                    pendingCoordinateRequestLabel = requester,
+                    pendingCoordinateRequestTaskId = requestTaskId,
+                    pendingCoordinateRequestAt = System.currentTimeMillis(),
+                    missionAlertLabel = "Coordinate request pending approval",
+                    missionSummary = "Coordinate request pending from $requester",
                 missionRecommendedAction = "Approve or deny coordinate request"
             )
 
             logEvent("COORDINATE_REQUEST_RECEIVED: requester=$requester · task=$requestTaskId")
             logEvent("COORDINATE_CONSENT_PENDING: requester=$requester · task=$requestTaskId · source=mesh_status")
+            }
         }
     }
 
@@ -1781,6 +1795,43 @@ fun brainServiceStarted() {
             appendDebug("mission demo completed")
             logEvent("Mission demo completed")
         }
+    }
+
+
+    private fun isValidCoordinateRequestTaskId(taskId: String): Boolean {
+        val normalized = taskId.trim()
+        return normalized.isNotBlank() &&
+            !normalized.equals("unknown", ignoreCase = true) &&
+            !normalized.equals("null", ignoreCase = true)
+    }
+
+    private fun markInvalidCoordinateConsent(requester: String, taskId: String, source: String) {
+        val diagnostic = "Invalid coordinate request — missing task id. Refresh route and retry."
+        appendDebug("coordinate consent invalid: requester=$requester task=$taskId source=$source")
+        logEvent("COORDINATE_CONSENT_INVALID_MISSING_TASK_ID: requester=$requester · task=${taskId.ifBlank { "blank" }} · source=$source")
+
+        state = state.copy(
+            pendingCoordinateRequestLabel = "",
+            pendingCoordinateRequestTaskId = "",
+            pendingCoordinateRequestAt = null,
+            coordinateConsentDiagnosticLabel = diagnostic,
+            missionAlertLabel = diagnostic,
+            missionSummary = "Coordinate request ignored: missing task id"
+        )
+    }
+
+    private fun markActiveSendChannelReady(label: String = "Active send channel confirmed") {
+        state = state.copy(
+            activeSendChannelReady = true,
+            activeSendChannelLabel = label
+        )
+    }
+
+    private fun markActiveSendChannelUnavailable(reason: String) {
+        state = state.copy(
+            activeSendChannelReady = false,
+            activeSendChannelLabel = reason
+        )
     }
 
     fun runFullMeshTest() {
@@ -4189,9 +4240,15 @@ fun brainServiceStarted() {
         }
 
         val pendingCoordinateRequest = if (state.pendingCoordinateRequestLabel.isBlank()) {
-            "None"
+            if (state.coordinateConsentDiagnosticLabel.isBlank()) {
+                "None"
+            } else {
+                state.coordinateConsentDiagnosticLabel
+            }
+        } else if (!isValidCoordinateRequestTaskId(state.pendingCoordinateRequestTaskId)) {
+            "Invalid coordinate request · missing task id"
         } else {
-            "${state.pendingCoordinateRequestLabel} · task=${state.pendingCoordinateRequestTaskId.ifBlank { "unknown" }}"
+            "${state.pendingCoordinateRequestLabel} · task=${state.pendingCoordinateRequestTaskId}"
         }
 
         return """
