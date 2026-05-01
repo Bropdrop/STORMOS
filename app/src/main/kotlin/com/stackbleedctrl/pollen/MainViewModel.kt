@@ -922,15 +922,15 @@ fun brainServiceStarted() {
 
             status.contains("taskId=", ignoreCase = true) ->
                 status.substringAfter("taskId=").substringBefore(" ").substringBefore("·").trim()
-                    .ifBlank { "unknown" }
+                    .ifBlank { "" }
 
             status.contains("task=", ignoreCase = true) ->
                 status.substringAfter("task=").substringBefore(" ").substringBefore("·").trim()
-                    .ifBlank { "unknown" }
+                    .ifBlank { "" }
 
             status.contains("packet=", ignoreCase = true) ->
                 status.substringAfter("packet=").substringBefore(" ").substringBefore("·").trim()
-                    .ifBlank { "unknown" }
+                    .ifBlank { "" }
 
             else ->
                 "unknown"
@@ -1061,10 +1061,23 @@ fun brainServiceStarted() {
         val ageLabel = formatAgeMs(ageMs)
         val accuracyLabel = snapshot.accuracyMeters?.let { "${it.roundToInt()}m" } ?: "Unknown"
 
+        val accuracyMeters = snapshot.accuracyMeters
+
         val readiness = when {
-            ageMs <= 120_000L -> "Ready"
-            ageMs <= 10 * 60 * 1000L -> "Aging"
-            else -> "Stale"
+            ageMs <= 60_000L && (accuracyMeters == null || accuracyMeters <= 25.0) ->
+                "Ready"
+
+            ageMs <= 120_000L && (accuracyMeters == null || accuracyMeters <= 50.0) ->
+                "Usable"
+
+            ageMs <= 5 * 60 * 1000L && (accuracyMeters == null || accuracyMeters <= 100.0) ->
+                "Low confidence"
+
+            ageMs <= 10 * 60 * 1000L ->
+                "Aging"
+
+            else ->
+                "Stale"
         }
 
         state = state.copy(
@@ -1081,7 +1094,11 @@ fun brainServiceStarted() {
     }
 
     private fun updatePeerCoordinateState(packet: MeshPacket) {
-        if (packet.taskType != AlphaTaskType.REQUEST_COORDINATES.name || packet.success != true) {
+        val isCoordinateResult =
+            packet.taskType == AlphaTaskType.REQUEST_COORDINATES.name ||
+                packet.taskType == AlphaTaskType.SHARE_COORDINATES.name
+
+        if (!isCoordinateResult || packet.success != true) {
             return
         }
 
@@ -1149,11 +1166,15 @@ fun brainServiceStarted() {
         refreshMissionState()
 
         appendDebug("peer coordinates received: $coordinateLabel distance=$distanceLabel bearing=$bearingLabel quality=$qualityLabel accuracy=$accuracyLabel confidence=$confidenceLabel")
-        logEvent("Peer coordinates received: $sender · $navigationSummary · accuracy=$accuracyLabel")
+        logEvent("Peer coordinates received: $sender · $navigationSummary · accuracy=$accuracyLabel · task=${packet.taskType}")
     }
 
     private fun coordinateResultSummary(packet: MeshPacket): String? {
-        if (packet.taskType != AlphaTaskType.REQUEST_COORDINATES.name) {
+        val isCoordinateResult =
+            packet.taskType == AlphaTaskType.REQUEST_COORDINATES.name ||
+                packet.taskType == AlphaTaskType.SHARE_COORDINATES.name
+
+        if (!isCoordinateResult) {
             return null
         }
 
@@ -2042,6 +2063,13 @@ fun brainServiceStarted() {
             return
         }
 
+        if (!isValidCoordinateRequestTaskId(requestTaskId)) {
+            appendDebug("coordinate share blocked: invalid coordinate request task id")
+            logEvent("Coordinate share blocked: invalid coordinate request task id")
+            markInvalidCoordinateConsent(requester, requestTaskId, "approve_pre_gate")
+            return
+        }
+
         appendDebug("coordinate request approved for: $requester")
         logEvent("Coordinate request approved: $requester")
 
@@ -2061,8 +2089,21 @@ fun brainServiceStarted() {
     }
 
     fun denyPendingCoordinateRequest() {
-        val requester = state.pendingCoordinateRequestLabel.ifBlank { "unknown requester" }
+        val requester = state.pendingCoordinateRequestLabel
         val requestTaskId = state.pendingCoordinateRequestTaskId
+
+        if (requester.isBlank()) {
+            appendDebug("coordinate denial blocked: no pending coordinate requester")
+            logEvent("Coordinate denial blocked: no pending requester")
+            return
+        }
+
+        if (!isValidCoordinateRequestTaskId(requestTaskId)) {
+            appendDebug("coordinate denial blocked: invalid coordinate request task id")
+            logEvent("Coordinate denial blocked: invalid coordinate request task id")
+            markInvalidCoordinateConsent(requester, requestTaskId, "deny_pre_gate")
+            return
+        }
 
         appendDebug("coordinate request denied: $requester")
         logEvent("Coordinate request denied: $requester")
@@ -2544,6 +2585,8 @@ fun brainServiceStarted() {
         }
 
         return when {
+            !state.activeSendChannelReady && state.trustedPeerLabel.isNotBlank() ->
+                "WATCH · trusted peer known but active send channel unavailable"
             trustedRerouteSent -> "PASS · trusted mission re-route sent after ACK timeout"
             retrySent -> "PASS · controlled mission ACK retry sent"
             relayScored -> "PARTIAL · relay candidate scored; verify downstream delivery with 3 phones"
