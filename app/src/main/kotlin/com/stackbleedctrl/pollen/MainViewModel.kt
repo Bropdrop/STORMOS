@@ -191,6 +191,23 @@ class MainViewModel @Inject constructor(
                     }
                 }
             } else {
+                when {
+                    status.contains("Target peer unavailable", ignoreCase = true) ||
+                        status.contains("No target peer available", ignoreCase = true) ||
+                        status.contains("No connected peers", ignoreCase = true) -> {
+                        markActiveSendChannelUnavailable(status)
+                        logEvent("SEND_CHANNEL_UNAVAILABLE: $status")
+                    }
+
+                    status.contains("Targeted mesh task packet sent", ignoreCase = true) ||
+                        status.contains("Payload sent directly", ignoreCase = true) ||
+                        status.contains("Payload sent to", ignoreCase = true) ||
+                        status.contains("TASK_RESULT from", ignoreCase = true) -> {
+                        markActiveSendChannelReady(status)
+                        logEvent("SEND_CHANNEL_READY: $status")
+                    }
+                }
+
                 state = state.copy(meshStatus = status)
             }
         }
@@ -198,40 +215,54 @@ class MainViewModel @Inject constructor(
         sdk.brain.handlePeerCount { count ->
             appendDebug("peer count: $count")
 
-            val effectiveCount = if (count == 0 && state.lastPeerLabel.isNotBlank()) {
-                1
-            } else {
-                count
-            }
+            val livePeerCount = count
+            val rememberedTrustedPeer = state.lastPeerLabel.isNotBlank()
 
-            updateConnectionStability(rawCount = count, effectiveCount = effectiveCount)
+            updateConnectionStability(rawCount = livePeerCount, effectiveCount = livePeerCount)
 
             val now = System.currentTimeMillis()
             val selectedLabel = when {
-                effectiveCount > 0 && state.lastPeerLabel.isNotBlank() -> state.lastPeerLabel
-                effectiveCount > 0 -> "Visible peer"
+                livePeerCount > 0 && state.lastPeerLabel.isNotBlank() -> state.lastPeerLabel
+                livePeerCount > 0 -> "Visible peer"
+                rememberedTrustedPeer -> state.lastPeerLabel
                 else -> ""
             }
 
+            val sendChannelReady = livePeerCount > 0
+            val sendChannelLabel = if (sendChannelReady) {
+                "Live Nearby endpoint available"
+            } else if (rememberedTrustedPeer) {
+                "Trusted peer remembered, but live send channel unavailable"
+            } else {
+                "No active send channel confirmed"
+            }
+
             state = state.copy(
-                peerCount = effectiveCount,
+                peerCount = livePeerCount,
                 selectedPeerLabel = selectedLabel,
-                selectedPeerLastSeenMs = if (effectiveCount > 0) now else state.selectedPeerLastSeenMs,
-                peerFreshnessLabel = if (effectiveCount > 0) "Fresh" else "No peer",
-                taskRouteReady = effectiveCount > 0
+                selectedPeerLastSeenMs = if (livePeerCount > 0) now else state.selectedPeerLastSeenMs,
+                peerFreshnessLabel = if (livePeerCount > 0) "Fresh" else if (rememberedTrustedPeer) "Known peer · send channel unavailable" else "No peer",
+                taskRouteReady = livePeerCount > 0,
+                activeSendChannelReady = sendChannelReady,
+                activeSendChannelLabel = sendChannelLabel
             )
+
+            if (!sendChannelReady && rememberedTrustedPeer) {
+                appendDebug("trusted peer remembered but active send channel unavailable: ${state.lastPeerLabel}")
+                logEvent("SEND_CHANNEL_STALE_TRUSTED_PEER: ${state.lastPeerLabel}")
+            }
 
             refreshPeerCapabilityState()
             refreshMissionState()
 
-            if (lastAiPeerCount != effectiveCount) {
-                lastAiPeerCount = effectiveCount
+            if (lastAiPeerCount != livePeerCount) {
+                lastAiPeerCount = livePeerCount
 
                 runAi(
                     AiSignal(
                         type = AiSignalType.PEER_COUNT_CHANGED,
                         message = "Peer count changed",
-                        peerCount = effectiveCount,
+                        peerCount = livePeerCount,
                         meshStatus = state.meshStatus,
                         trustedPeerLabel = state.trustedPeerLabel
                     )
