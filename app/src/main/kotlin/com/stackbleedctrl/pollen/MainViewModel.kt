@@ -1219,19 +1219,46 @@ fun brainServiceStarted() {
         val taskId = packet.taskId ?: return
         val existingTask = state.tasks.firstOrNull { it.taskId == taskId }
 
+        val isCoordinateResult =
+            packet.taskType == AlphaTaskType.REQUEST_COORDINATES.name ||
+                packet.taskType == AlphaTaskType.SHARE_COORDINATES.name ||
+                packet.taskType == AlphaTaskType.COORDINATE_REQUEST_DENIED.name ||
+                packet.payload.orEmpty().contains("Lat=", ignoreCase = true)
+
+        if (isCoordinateResult) {
+            updatePeerCoordinateState(packet)
+            appendDebug("coordinate result bound to NAV before task reconciliation: ${packet.taskType}")
+            logEvent("COORDINATE_RESULT_BOUND_TO_NAV: task=${packet.taskType} · packet=${packet.packetId.takeLast(8)}")
+        }
+
         if (existingTask == null) {
-            appendDebug("unknown task result ignored: ${packet.taskType}")
-            logEvent("Unknown task result ignored: ${packet.taskType}")
+            if (isCoordinateResult) {
+                appendDebug("coordinate result accepted for NAV despite unknown task id: ${packet.taskType}")
+                logEvent("Coordinate result accepted for NAV despite unknown task id: ${packet.taskType}")
+            } else {
+                appendDebug("unknown task result ignored: ${packet.taskType}")
+                logEvent("Unknown task result ignored: ${packet.taskType}")
+            }
             return
         }
 
         if (existingTask.status != TaskStatus.PENDING) {
-            appendDebug("duplicate task result ignored: ${packet.taskType}")
-            logEvent("Duplicate result ignored: ${packet.taskType}")
+            if (isCoordinateResult) {
+                appendDebug("duplicate coordinate result replayed into NAV state: ${packet.taskType}")
+                logEvent("Duplicate coordinate result replayed into NAV state: ${packet.taskType}")
+            } else {
+                appendDebug("duplicate task result ignored: ${packet.taskType}")
+                logEvent("Duplicate result ignored: ${packet.taskType}")
+            }
             return
         }
 
-        if (existingTask.taskType != packet.taskType) {
+        val coordinateRequestSatisfiedByShare =
+            existingTask.taskType == AlphaTaskType.REQUEST_COORDINATES.name &&
+                packet.taskType == AlphaTaskType.SHARE_COORDINATES.name &&
+                packet.payload.orEmpty().contains("Lat=", ignoreCase = true)
+
+        if (existingTask.taskType != packet.taskType && !coordinateRequestSatisfiedByShare) {
             appendDebug("task result rejected: task type mismatch expected=${existingTask.taskType} got=${packet.taskType}")
             logEvent("Task result rejected: type mismatch · expected=${existingTask.taskType} got=${packet.taskType}")
             runAi(
@@ -1245,6 +1272,11 @@ fun brainServiceStarted() {
                 )
             )
             return
+        }
+
+        if (coordinateRequestSatisfiedByShare) {
+            appendDebug("REQUEST_COORDINATES satisfied by SHARE_COORDINATES result")
+            logEvent("REQUEST_COORDINATES_SATISFIED_BY_SHARE_COORDINATES: task=$taskId")
         }
 
         if (existingTask.taskType == AlphaTaskType.LOCATION_SNAPSHOT.name ||
