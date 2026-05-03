@@ -472,7 +472,8 @@ fun NfcMissionTagCard(
     lastNfcTagLabel: String,
     lastNfcTagMission: String,
     lastNfcTagRaw: String,
-    lastNfcTagScannedAt: Long?
+    lastNfcTagScannedAt: Long?,
+    onSimulateNfcMissionTag: () -> Unit = {}
 ) {
     PremiumPanel {
         SectionTitle("NFC MISSION TAG")
@@ -490,6 +491,12 @@ fun NfcMissionTagCard(
             InfoLine("Raw", lastNfcTagRaw.take(96))
         } else {
             InfoLine("Expected", "POLLEN_TAG|type=CHECKPOINT|id=CP-A1|label=Trailhead North|mission=FIELD-TEST")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        GoldButton("Simulate NFC Mission Tag") {
+            onSimulateNfcMissionTag()
         }
     }
 }
@@ -1116,6 +1123,7 @@ fun PollenConsoleScreen(
     onTrustSelectedPeer: () -> Unit = {},
     onClearTrustedPeer: () -> Unit = {},
     onExportLogs: () -> Unit = {},
+    onSimulateNfcMissionTag: () -> Unit = {},
     onRunFullMeshTest: () -> Unit = {},
     onRunRangeProbe: () -> Unit = {},
     onRunCompatibilityCheck: () -> Unit = {},
@@ -1197,7 +1205,8 @@ fun PollenConsoleScreen(
                 lastNfcTagLabel = lastNfcTagLabel,
                 lastNfcTagMission = lastNfcTagMission,
                 lastNfcTagRaw = lastNfcTagRaw,
-                lastNfcTagScannedAt = lastNfcTagScannedAt
+                lastNfcTagScannedAt = lastNfcTagScannedAt,
+                onSimulateNfcMissionTag = onSimulateNfcMissionTag
             )
 
             PremiumPanel {

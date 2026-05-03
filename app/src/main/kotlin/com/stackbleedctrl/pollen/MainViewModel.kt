@@ -2259,6 +2259,13 @@ fun brainServiceStarted() {
         logEvent("NFC_MISSION_TAG_SCANNED: type=${tag.type} · id=${tag.id} · label=${tag.label} · mission=${tag.mission}")
     }
 
+    fun simulateNfcMissionTagScan() {
+        val simulatedPayload = "POLLEN_TAG|type=CHECKPOINT|id=SIM-NFC-001|label=Simulated NFC Field Test|mission=FIELD-TEST"
+        appendDebug("SIMULATED NFC MISSION TAG BUTTON HIT")
+        logEvent("NFC_MISSION_TAG_SIMULATION_REQUESTED: id=SIM-NFC-001")
+        onNfcMissionTagScanned(simulatedPayload)
+    }
+
     fun sendMissionMessagePreset(message: String, priority: String = "NORMAL") {
         val safeMessage = message.trim().ifBlank { "I am OK" }
         val safePriority = priority.trim().ifBlank { "NORMAL" }
