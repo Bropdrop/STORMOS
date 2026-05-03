@@ -3957,6 +3957,14 @@ fun brainServiceStarted() {
         }
     }
 
+    private fun missionMessageSentCount(): Int {
+        return state.eventLog.count { event ->
+            event.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) ||
+                event.contains("MISSION_ACK_PENDING:", ignoreCase = true) ||
+                event.contains("MISSION_MESSAGE_SEND_ATTEMPT:", ignoreCase = true)
+        }
+    }
+
     private fun missionAckCount(): Int {
         return state.tasks.count { task ->
             val result = task.result.orEmpty()
@@ -4313,15 +4321,19 @@ fun brainServiceStarted() {
     }
 
     private fun testerMessageReadinessLine(): String {
+        val sentCount = missionMessageSentCount()
+
         return when {
             missionMessageCount() > 0 && missionAckCount() > 0 ->
                 "PASS — mission message and ACK observed"
             missionMessageCount() > 0 ->
                 "PARTIAL — mission message observed, ACK still needed"
+            sentCount > 0 && missionAckCount() <= 0 ->
+                "PARTIAL — message sent to trusted peer, ACK pending"
             missionAckCount() > 0 ->
                 "PARTIAL — ACK observed, mission message still needed"
             else ->
-                "NOT TESTED — run Mission Demo or send Field Report and confirm ACK between phones"
+                "NOT TESTED — tap Send Message to Trusted Peer or run Mission Demo"
         }
     }
 
@@ -4349,8 +4361,10 @@ fun brainServiceStarted() {
                 "Send PING or DEVICE_STATUS to confirm the trusted task route."
             !state.lastPeerCoordinateNavigationSummary.startsWith("NAV:") ->
                 "Run consent-gated coordinate sharing and confirm NAV distance + bearing."
-            missionMessageCount() <= 0 && missionAckCount() <= 0 ->
-                "Run Mission Demo or Send Field Report, confirm FIELD_REPORT_ACK, then export this tester log again."
+            missionMessageCount() <= 0 && missionAckCount() <= 0 && missionMessageSentCount() <= 0 ->
+                "Tap Send Message to Trusted Peer or Run Mission Demo, then export this tester log again."
+            missionMessageSentCount() > 0 && missionAckCount() <= 0 ->
+                "Message sent. Keep both phones awake until ACK confirms, or run Mission Demo for full ACK proof."
             else ->
                 "Ready for the next field test: distance, relay, or 3-phone checklist."
         }
