@@ -2,6 +2,8 @@ package com.stackbleedctrl.pollen
 
 import android.Manifest
 import android.content.Intent
+import android.nfc.NdefMessage
+import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
 
     vm.dashboardInitialized()
+    handleNfcIntent(intent)
 
     requestPollenPermissions()
 
@@ -234,6 +237,54 @@ class MainActivity : ComponentActivity() {
                 "Export POLLEN-OS Tester Log"
             )
         )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNfcIntent(intent)
+    }
+
+    private fun handleNfcIntent(intent: Intent?) {
+        val action = intent?.action ?: return
+        if (
+            action != NfcAdapter.ACTION_NDEF_DISCOVERED &&
+            action != NfcAdapter.ACTION_TAG_DISCOVERED
+        ) {
+            return
+        }
+
+        val payload = readNfcTextPayload(intent)
+        vm.onNfcMissionTagScanned(payload)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readNfcTextPayload(intent: Intent): String? {
+        val rawMessages = intent.getParcelableArrayExtra(NfcAdapter.EXTRA_NDEF_MESSAGES)
+            ?: return null
+
+        return rawMessages
+            .mapNotNull { it as? NdefMessage }
+            .flatMap { message -> message.records.toList() }
+            .mapNotNull { record ->
+                val payload = record.payload ?: return@mapNotNull null
+                if (payload.isEmpty()) return@mapNotNull null
+
+                val type = String(record.type ?: ByteArray(0), Charsets.UTF_8)
+
+                if (type == "T" && payload.size > 1) {
+                    val status = payload[0].toInt()
+                    val langLength = status and 0x3F
+                    val isUtf16 = (status and 0x80) != 0
+                    val textStart = 1 + langLength
+                    if (payload.size <= textStart) return@mapNotNull null
+                    val charset = if (isUtf16) Charsets.UTF_16 else Charsets.UTF_8
+                    String(payload, textStart, payload.size - textStart, charset).trim()
+                } else {
+                    String(payload, Charsets.UTF_8).trim()
+                }
+            }
+            .firstOrNull { it.isNotBlank() }
     }
 
     private fun requestPollenPermissions() {
