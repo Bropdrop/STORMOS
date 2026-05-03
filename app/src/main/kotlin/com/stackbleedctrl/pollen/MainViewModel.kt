@@ -4115,6 +4115,66 @@ fun brainServiceStarted() {
         }
     }
 
+    private fun latestProofLine(vararg markers: String): String {
+        return state.eventLog.asReversed().firstOrNull { event ->
+            markers.any { marker -> event.contains(marker, ignoreCase = true) }
+        } ?: state.tasks.asReversed().firstOrNull { task ->
+            val result = task.result.orEmpty()
+            markers.any { marker -> result.contains(marker, ignoreCase = true) }
+        }?.let { task ->
+            "${task.taskType} · ${task.status} · ${task.result ?: "pending"}"
+        } ?: "None"
+    }
+
+    private fun directMessageAckProofVerdict(): String {
+        val messageSent = state.eventLog.any {
+            it.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) &&
+                it.contains("sent=true", ignoreCase = true)
+        }
+        val messageReceived = state.tasks.any {
+            it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true
+        }
+        val ackSent = state.eventLog.any {
+            it.contains("MISSION_ACK_SENT:", ignoreCase = true) &&
+                it.contains("sent=true", ignoreCase = true)
+        }
+        val ackReceived = missionAckCount() > 0 ||
+            state.eventLog.any { it.contains("MISSION_ACK_CONFIRMED:", ignoreCase = true) }
+
+        return when {
+            messageReceived && ackReceived ->
+                "PASS — DIRECT MESSAGE + ACK CONFIRMED"
+            messageSent && ackSent && ackReceived ->
+                "PASS — SENT MESSAGE + ACK CONFIRMED"
+            messageSent && ackSent ->
+                "PARTIAL — MESSAGE + ACK SENT; VERIFY RECEIVING PHONE EXPORT"
+            messageSent ->
+                "PARTIAL — MESSAGE SENT; WAITING FOR ACK PROOF"
+            else ->
+                "NOT TESTED — send direct mission message and ACK"
+        }
+    }
+
+    private fun directMessageAckProofBlock(): String {
+        val messageSent = latestProofLine("MISSION_MESSAGE_SENT:", "MISSION_MESSAGE_SEND_ATTEMPT:")
+        val messageReceived = latestProofLine("MISSION_MESSAGE_RECEIVED:")
+        val ackSent = latestProofLine("MISSION_ACK_SENT:", "MISSION_ACK_SEND_ATTEMPT:")
+        val ackReceived = latestProofLine("MISSION_ACK_RECEIVED:", "MISSION_ACK_CONFIRMED:")
+
+        return """
+DIRECT MESSAGE / ACK PROOF
+--------------------------
+Verdict: ${directMessageAckProofVerdict()}
+Message sent proof: $messageSent
+Message received proof: $messageReceived
+ACK sent proof: $ackSent
+ACK received proof: $ackReceived
+Message count: ${missionMessageCount()}
+ACK count: ${missionAckCount()}
+ACK policy: ${missionAckPolicyStatusLine()}
+""".trim()
+    }
+
 
     private fun recordRouteDecision(
         sensitivity: PayloadSensitivity,
@@ -4484,6 +4544,8 @@ Readiness:
 
 Tester action:
 ${testerActionLine()}
+
+${directMessageAckProofBlock()}
 
 ALPHA 3 RELIABILITY POLICY
 --------------------------
