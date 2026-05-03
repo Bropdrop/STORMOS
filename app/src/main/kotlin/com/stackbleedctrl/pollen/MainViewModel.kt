@@ -18,6 +18,7 @@ import com.stackbleedctrl.pollen.ai.PollenAiEngine
 import com.stackbleedctrl.pollen.identity.DeviceIdProvider
 import com.stackbleedctrl.pollen.location.LocationSnapshotProvider
 import com.stackbleedctrl.pollen.mesh.MeshCrypto
+import com.stackbleedctrl.pollen.nfc.NfcTagParser
 import com.stackbleedctrl.pollen.mesh.MeshPacket
 import com.stackbleedctrl.pollen.mesh.MeshPacketType
 import com.stackbleedctrl.pollen.sdk.PollenSdk
@@ -2228,6 +2229,36 @@ fun brainServiceStarted() {
             )
         }
     }
+    fun onNfcMissionTagScanned(rawPayload: String?) {
+        val tag = NfcTagParser.parse(rawPayload)
+
+        if (tag == null) {
+            appendDebug("NFC tag ignored: not a POLLEN_TAG payload")
+            logEvent("NFC_TAG_IGNORED: unsupported or blank payload")
+            state = state.copy(
+                missionSummary = "NFC tag ignored: not a POLLEN mission tag"
+            )
+            return
+        }
+
+        val scannedAt = System.currentTimeMillis()
+
+        state = state.copy(
+            lastNfcTagSummary = tag.summary,
+            lastNfcTagType = tag.type,
+            lastNfcTagId = tag.id,
+            lastNfcTagLabel = tag.label,
+            lastNfcTagMission = tag.mission,
+            lastNfcTagRaw = tag.rawPayload,
+            lastNfcTagScannedAt = scannedAt,
+            missionSummary = "NFC mission tag scanned: ${tag.summary}",
+            missionRecommendedAction = "Log checkpoint or continue field test"
+        )
+
+        appendDebug("NFC mission tag scanned: ${tag.summary}")
+        logEvent("NFC_MISSION_TAG_SCANNED: type=${tag.type} · id=${tag.id} · label=${tag.label} · mission=${tag.mission}")
+    }
+
     fun sendMissionMessagePreset(message: String, priority: String = "NORMAL") {
         val safeMessage = message.trim().ifBlank { "I am OK" }
         val safePriority = priority.trim().ifBlank { "NORMAL" }
