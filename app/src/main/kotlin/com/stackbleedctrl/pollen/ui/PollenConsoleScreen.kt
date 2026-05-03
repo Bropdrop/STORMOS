@@ -465,6 +465,36 @@ fun MissionHardeningCard(
 }
 
 @Composable
+fun NfcMissionTagCard(
+    lastNfcTagSummary: String,
+    lastNfcTagType: String,
+    lastNfcTagId: String,
+    lastNfcTagLabel: String,
+    lastNfcTagMission: String,
+    lastNfcTagRaw: String,
+    lastNfcTagScannedAt: Long?
+) {
+    PremiumPanel {
+        SectionTitle("NFC MISSION TAG")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Status", lastNfcTagSummary)
+        InfoLine("Type", lastNfcTagType)
+        InfoLine("ID", lastNfcTagId)
+        InfoLine("Label", lastNfcTagLabel)
+        InfoLine("Mission", lastNfcTagMission)
+        InfoLine("Scanned", displayTimestamp(lastNfcTagScannedAt))
+
+        if (lastNfcTagRaw.isNotBlank()) {
+            InfoLine("Raw", lastNfcTagRaw.take(96))
+        } else {
+            InfoLine("Expected", "POLLEN_TAG|type=CHECKPOINT|id=CP-A1|label=Trailhead North|mission=FIELD-TEST")
+        }
+    }
+}
+
+@Composable
 fun MissionControlHeroCard(
     connected: Boolean,
     peerCount: Int,
@@ -979,6 +1009,13 @@ fun PollenConsoleScreen(
     localLocationFixLabel: String = "No local fix checked",
     localLocationAccuracyLabel: String = "Unknown",
     localLocationAgeLabel: String = "Unknown",
+    lastNfcTagSummary: String = "No NFC mission tag scanned",
+    lastNfcTagType: String = "None",
+    lastNfcTagId: String = "None",
+    lastNfcTagLabel: String = "None",
+    lastNfcTagMission: String = "None",
+    lastNfcTagRaw: String = "",
+    lastNfcTagScannedAt: Long? = null,
     fieldMetricsSessionDurationLabel: String = "Not started",
     fieldMetricsBatteryStartPercent: Int? = null,
     fieldMetricsBatteryCurrentPercent: Int? = null,
@@ -1151,6 +1188,16 @@ fun PollenConsoleScreen(
                 onDeviceStatus = { onAlphaTask(AlphaTaskType.DEVICE_STATUS) },
                 onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
                 onExportLogs = onExportLogs
+            )
+
+            NfcMissionTagCard(
+                lastNfcTagSummary = lastNfcTagSummary,
+                lastNfcTagType = lastNfcTagType,
+                lastNfcTagId = lastNfcTagId,
+                lastNfcTagLabel = lastNfcTagLabel,
+                lastNfcTagMission = lastNfcTagMission,
+                lastNfcTagRaw = lastNfcTagRaw,
+                lastNfcTagScannedAt = lastNfcTagScannedAt
             )
 
             PremiumPanel {

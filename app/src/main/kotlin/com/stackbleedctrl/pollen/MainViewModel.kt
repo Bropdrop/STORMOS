@@ -4530,6 +4530,16 @@ Pairing: ${state.keyModeLabel}
 Encryption: ${state.encryptionModeLabel}
 Pending coordinate request: $pendingCoordinateRequest
 
+NFC MISSION TAG
+---------------
+Status: ${state.lastNfcTagSummary}
+Type: ${state.lastNfcTagType}
+ID: ${state.lastNfcTagId}
+Label: ${state.lastNfcTagLabel}
+Mission: ${state.lastNfcTagMission}
+Scanned: ${state.lastNfcTagScannedAt ?: "None"}
+Raw: ${state.lastNfcTagRaw.ifBlank { "None" }}
+
 NAVIGATION FIX
 --------------
 Navigation: ${state.lastPeerCoordinateNavigationSummary}
