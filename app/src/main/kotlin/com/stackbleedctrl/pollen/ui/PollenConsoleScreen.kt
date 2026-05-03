@@ -230,14 +230,16 @@ fun TesterQuickStartCard(
     completedCount: Int,
     failedCount: Int,
     onStartBrain: () -> Unit,
+    onTrustSelectedPeer: () -> Unit,
+    onSendMissionMessage: (String, String) -> Unit,
     onDeviceStatus: () -> Unit,
     onRequestCoordinates: () -> Unit,
     onExportLogs: () -> Unit
 ) {
     val currentStep = when {
         !connected || peerCount <= 0 -> "1 · Start Brain on both phones and wait for peer count"
-        trustedPeerLabel.isBlank() -> "2 · Confirm trust prompt for your test phone"
-        completedCount <= 0 -> "3 · Send Device Status or PING"
+        trustedPeerLabel.isBlank() -> "2 · Tap Trust Selected Peer for the phone you recognize"
+        completedCount <= 0 -> "3 · Send Message to Trusted Peer or Device Status"
         failedCount > 0 -> "4 · Review failed task and move devices closer"
         else -> "PASS · Export tester log or continue field tests"
     }
@@ -262,6 +264,23 @@ fun TesterQuickStartCard(
             modifier = Modifier.fillMaxWidth(),
             onClick = onStartBrain
         )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Trust Selected Peer",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onTrustSelectedPeer
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Send Message to Trusted Peer",
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            onSendMissionMessage("Two-phone direct message test", "NORMAL")
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -1045,6 +1064,7 @@ fun PollenConsoleScreen(
     onMeshPing: () -> Unit = {},
     onRefreshTrustedRoute: () -> Unit = {},
     onAlphaTask: (AlphaTaskType) -> Unit = {},
+    onSendMissionMessage: (String, String) -> Unit = { _, _ -> },
     onMissionMessage: (String, String) -> Unit = { _, _ -> },
     onMissionAck: (String) -> Unit = {},
     onEvaluateMissionAckRetryPath: () -> Unit = {},
@@ -1117,6 +1137,20 @@ fun PollenConsoleScreen(
                 missionAlertLabel = missionAlertLabel,
                 taskRouteReady = taskRouteReady,
                 encryptionModeLabel = encryptionModeLabel
+            )
+
+            TesterQuickStartCard(
+                connected = connected,
+                peerCount = peerCount,
+                trustedPeerLabel = trustedPeerLabel,
+                completedCount = completedCount,
+                failedCount = failedCount,
+                onStartBrain = onStartBrain,
+                onTrustSelectedPeer = onTrustSelectedPeer,
+                onSendMissionMessage = onSendMissionMessage,
+                onDeviceStatus = { onAlphaTask(AlphaTaskType.DEVICE_STATUS) },
+                onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
+                onExportLogs = onExportLogs
             )
 
             PremiumPanel {

@@ -170,6 +170,7 @@ class MainActivity : ComponentActivity() {
                 onMeshPing = vm::meshPing,
                 onRefreshTrustedRoute = vm::refreshTrustedRoute,
                 onAlphaTask = vm::sendAlphaTask,
+                onSendMissionMessage = vm::sendMissionMessagePreset,
                 onEvaluateMissionAckRetryPath = vm::evaluateMissionAckRetryPath,
                 onRunControlledMissionAckRetry = vm::runControlledMissionAckRetry,
                 onEvaluatePathAttestationPlan = vm::evaluatePathAttestationPlan,
