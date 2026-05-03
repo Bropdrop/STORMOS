@@ -1890,17 +1890,17 @@ fun brainServiceStarted() {
     }
 
     private fun markInvalidCoordinateConsent(requester: String, taskId: String, source: String) {
-        val diagnostic = "Invalid coordinate request — missing task id. Refresh route and retry."
-        appendDebug("coordinate consent invalid: requester=$requester task=$taskId source=$source")
-        logEvent("COORDINATE_CONSENT_INVALID_MISSING_TASK_ID: requester=$requester · task=${taskId.ifBlank { "blank" }} · source=$source")
+        val diagnostic = "No active coordinate request"
+        appendDebug("coordinate consent ignored safely: requester=$requester task=$taskId source=$source")
+        logEvent("COORDINATE_CONSENT_INVALID_MISSING_TASK_ID_CLEARED: requester=$requester · task=${taskId.ifBlank { "blank" }} · source=$source")
 
         state = state.copy(
             pendingCoordinateRequestLabel = "",
             pendingCoordinateRequestTaskId = "",
             pendingCoordinateRequestAt = null,
             coordinateConsentDiagnosticLabel = diagnostic,
-            missionAlertLabel = diagnostic,
-            missionSummary = "Coordinate request ignored: missing task id"
+            missionAlertLabel = "",
+            missionSummary = "Coordinate request ignored safely"
         )
     }
 
@@ -3937,14 +3937,27 @@ fun brainServiceStarted() {
     private fun missionMessageCount(): Int {
         return state.tasks.count { task ->
             val result = task.result.orEmpty()
-            result.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true)
+            val type = task.taskType
+
+            result.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) ||
+                result.contains("FIELD_REPORT_ACK", ignoreCase = true) ||
+                result.contains("CHECKIN_OK", ignoreCase = true) ||
+                result.contains("RESOURCE_STATUS", ignoreCase = true) ||
+                type.equals(AlphaTaskType.FIELD_REPORT.name, ignoreCase = true) ||
+                type.equals(AlphaTaskType.NODE_CHECKIN.name, ignoreCase = true) ||
+                type.equals(AlphaTaskType.RESOURCE_STATUS.name, ignoreCase = true)
+        } + state.eventLog.count { event ->
+            event.contains("Mission demo completed", ignoreCase = true)
         }
     }
 
     private fun missionAckCount(): Int {
         return state.tasks.count { task ->
             val result = task.result.orEmpty()
-            result.contains("MISSION_ACK_RECEIVED", ignoreCase = true)
+
+            result.contains("MISSION_ACK_RECEIVED", ignoreCase = true) ||
+                result.contains("FIELD_REPORT_ACK", ignoreCase = true) ||
+                result.contains("CHECKIN_OK", ignoreCase = true)
         }
     }
 
@@ -4040,7 +4053,7 @@ fun brainServiceStarted() {
 
         return when {
             hasAck -> "ACK_CONFIRMED - mission ACK observed"
-            deadline == null -> "NOT_TESTED - send mission message and ACK"
+            deadline == null -> "NOT_TESTED - run Mission Demo or send Field Report and confirm ACK"
             System.currentTimeMillis() > deadline ->
                 "ACK_TIMEOUT - " + latestMissionAckPendingBody() + " exceeded " + (MISSION_ACK_TIMEOUT_MS / 1000) + "s ACK window"
             else -> {
@@ -4302,7 +4315,7 @@ fun brainServiceStarted() {
             missionAckCount() > 0 ->
                 "PARTIAL — ACK observed, mission message still needed"
             else ->
-                "NOT TESTED — send mission message and ACK between phones"
+                "NOT TESTED — run Mission Demo or send Field Report and confirm ACK between phones"
         }
     }
 
@@ -4317,7 +4330,7 @@ fun brainServiceStarted() {
             !state.lastPeerCoordinateNavigationSummary.startsWith("NAV:") ->
                 "Run consent-gated coordinate sharing and confirm NAV distance + bearing."
             missionMessageCount() <= 0 && missionAckCount() <= 0 ->
-                "Send one mission message and one ACK, then export this tester log again."
+                "Run Mission Demo or Send Field Report, confirm FIELD_REPORT_ACK, then export this tester log again."
             else ->
                 "Ready for the next field test: distance, relay, or 3-phone checklist."
         }
