@@ -669,7 +669,9 @@ class NearbyMeshCoordinator @Inject constructor(
                                 val requester = decryptedPacket.senderLabel
                                     ?.takeIf { it.isNotBlank() }
                                     ?: decryptedPacket.fromNodeId.ifBlank { "Unknown peer" }
-                                val requestTaskId = decryptedPacket.taskId.orEmpty()
+                                val requestTaskId = decryptedPacket.taskId
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: decryptedPacket.packetId
 
                                 bus.tryEmit(
                                     BrainEvent.MeshStatus(
@@ -720,7 +722,9 @@ class NearbyMeshCoordinator @Inject constructor(
 
                                 if (decryptedPacket.taskType == AlphaTaskType.REQUEST_COORDINATES.name) {
                                     val requester = decryptedPacket.senderLabel ?: decryptedPacket.fromNodeId
-                                    val requestTaskId = decryptedPacket.taskId ?: "unknown"
+                                    val requestTaskId = decryptedPacket.taskId
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?: decryptedPacket.packetId
                                     emitMeshStatus("POLLEN_COORDINATE_REQUEST|$requester|$requestTaskId")
                                     emitMeshStatus("Coordinate request awaiting explicit local approval")
                                     return

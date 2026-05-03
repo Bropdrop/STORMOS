@@ -881,10 +881,15 @@ fun brainServiceStarted() {
 
 
     private fun markCoordinateRequestPendingFromMeshStatus(status: String) {
+        val isStructuredCoordinateRequest =
+            status.startsWith("POLLEN_COORDINATE_REQUEST|", ignoreCase = true)
+
+        val isCoordinateRequestWithTaskId =
+            status.contains("REQUEST_COORDINATES", ignoreCase = true) &&
+                status.contains("taskId=", ignoreCase = true)
+
         val isCoordinateRequestStatus =
-            status.contains("REQUEST_COORDINATES", ignoreCase = true) ||
-                status.startsWith("POLLEN_COORDINATE_REQUEST|", ignoreCase = true) ||
-                status.contains("COORDINATE_REQUEST pending approval", ignoreCase = true)
+            isStructuredCoordinateRequest || isCoordinateRequestWithTaskId
 
         if (!isCoordinateRequestStatus) return
 
