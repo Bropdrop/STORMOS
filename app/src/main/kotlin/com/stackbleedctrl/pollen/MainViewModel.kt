@@ -4324,6 +4324,20 @@ fun brainServiceStarted() {
         }
     }
 
+    private fun testerFriendlyAiAction(action: String): String {
+        return when {
+            action.equals("SEND_PING", ignoreCase = true) ->
+                "RECOMMEND_PING_TEST - peer visible; user may send a safe ping"
+            action.equals("OBSERVE", ignoreCase = true) ->
+                "OBSERVE"
+            action.equals("MARK_PEER_STABLE", ignoreCase = true) ->
+                "MARK_PEER_STABLE"
+            action.equals("RETRY_OR_RECONNECT", ignoreCase = true) ->
+                "RETRY_OR_RECONNECT"
+            else -> action
+        }
+    }
+
     private fun testerActionLine(): String {
         return when {
             state.peerCount <= 0 ->
@@ -4543,7 +4557,7 @@ Average latency: ${averageLatencyMs()?.let { "${it}ms" } ?: "n/a"}
 AI
 --
 Summary: ${state.aiSummary}
-Recommended action: ${state.aiRecommendedAction}
+Recommended action: ${testerFriendlyAiAction(state.aiRecommendedAction)}
 Confidence: ${(state.aiConfidence * 100).toInt()}%
 Health score: ${state.aiHealthScore}/100
 
