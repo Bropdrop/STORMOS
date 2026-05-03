@@ -501,6 +501,39 @@ fun NfcMissionTagCard(
     }
 }
 
+
+private fun trustVisualLabel(
+    trustedPeerLabel: String,
+    peerCount: Int,
+    taskRouteReady: Boolean,
+    peerFreshnessLabel: String,
+    lastNfcTagScannedAt: Long?
+): String {
+    val hasRecentNfcTag = lastNfcTagScannedAt != null &&
+        System.currentTimeMillis() - lastNfcTagScannedAt < 10 * 60 * 1000L
+
+    return when {
+        hasRecentNfcTag && trustedPeerLabel.isNotBlank() && taskRouteReady ->
+            "🟢 NFC VERIFIED"
+
+        trustedPeerLabel.isNotBlank() && peerFreshnessLabel.equals("Stale", ignoreCase = true) ->
+            "🟣 STALE TRUST"
+
+        trustedPeerLabel.isNotBlank() && !taskRouteReady ->
+            "🟣 STALE TRUST"
+
+        trustedPeerLabel.isNotBlank() ->
+            "🟡 MANUAL TRUST"
+
+        peerCount <= 0 ->
+            "🔴 BLOCKED"
+
+        else ->
+            "⚫ UNTRUSTED"
+    }
+}
+
+
 @Composable
 fun MissionControlHeroCard(
     connected: Boolean,
@@ -750,7 +783,7 @@ fun Phase4AiFieldLayerCard(
         InfoLine("Mission recommendation", missionRecommendedAction)
         InfoLine("Alert", missionAlertLabel)
         InfoLine("Peer freshness", peerFreshnessLabel)
-        InfoLine("Trust", trustedPeerLabel.ifBlank { "Untrusted" })
+        InfoLine("Trust", if (trustedPeerLabel.isNotBlank()) "🟡 MANUAL TRUST · $trustedPeerLabel" else "⚫ UNTRUSTED · No trusted peer")
     }
 }
 
@@ -1220,7 +1253,7 @@ fun PollenConsoleScreen(
                 InfoLine("Pairing", if (keyModeLabel.contains("Active", ignoreCase = true)) "PASS · key active" else "WAIT · pairing/key inactive")
                 InfoLine("Encryption", encryptionModeLabel)
                 InfoLine("Navigation", if (lastPeerCoordinateNavigationSummary.startsWith("NAV:")) "PASS · $lastPeerCoordinateDistanceLabel · $lastPeerCoordinateBearingLabel" else "WAIT · request peer coordinates")
-                InfoLine("Route policy", if (trustedPeerLabel.isNotBlank() && taskRouteReady) "TRUSTED · mission route allowed" else if (peerCount > 0) "PROVISIONAL · health/discovery only" else "BLOCKED · no peer")
+                InfoLine("Route policy", if (trustedPeerLabel.isNotBlank() && taskRouteReady) "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · mission route allowed" else if (peerCount > 0) "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · health/discovery only" else "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · no peer")
                 InfoLine("ACK policy", if (tasks.any { it.result?.contains("MISSION_ACK_RECEIVED", ignoreCase = true) == true || it.result?.contains("FIELD_REPORT_ACK", ignoreCase = true) == true || it.result?.contains("CHECKIN_OK", ignoreCase = true) == true }) "ACK_CONFIRMED · mission ACK observed" else if (tasks.any { it.taskType.contains("FIELD_REPORT", ignoreCase = true) || it.taskType.contains("NODE_CHECKIN", ignoreCase = true) || it.taskType.contains("RESOURCE_STATUS", ignoreCase = true) || it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true }) "PENDING_ACK · wait, retry only on trusted route" else "NOT_TESTED · run Mission Demo / Send Field Report + confirm ACK")
                 InfoLine("ACK action", if (trustedPeerLabel.isNotBlank() && taskRouteReady) "Trusted retry path available if ACK times out" else if (peerCount > 0) "Do not retry mission over provisional route" else "No retry path · no peer")
                 InfoLine("Local location", localLocationReadinessLabel)
@@ -1254,7 +1287,7 @@ fun PollenConsoleScreen(
 
                 InfoLine("Build", buildLabel)
                 InfoLine("Protocol", protocolLabel)
-                InfoLine("Trust", trustedPeerLabel.ifBlank { "Untrusted" })
+                InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
                 InfoLine("Pairing", keyModeLabel)
                 InfoLine("Encryption", encryptionModeLabel)
                 InfoLine("Compatibility", compatibilityStatus)
@@ -1347,7 +1380,7 @@ fun PollenConsoleScreen(
                     InfoLine("Requester", pendingCoordinateRequestLabel)
                     InfoLine("Request task", pendingCoordinateRequestTaskId.ifBlank { "Unknown" })
                     InfoLine("Received", displayTimestamp(pendingCoordinateRequestAt))
-                    InfoLine("Trust", trustedPeerLabel.ifBlank { "Untrusted" })
+                    InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
                     InfoLine("Encryption", encryptionModeLabel)
                     InfoLine("Policy", "Sharing coordinates only after explicit approval")
 
@@ -1845,7 +1878,7 @@ fun PollenConsoleScreen(
                 InfoLine("Average latency", averageLatencyMs?.let { "${it}ms" } ?: "No latency yet")
                 InfoLine("AI health", "$aiHealthScore/100")
                 InfoLine("Compatibility", compatibilityStatus)
-                InfoLine("Trust", trustedPeerLabel.ifBlank { "Untrusted" })
+                InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
             }
 
             CollapsiblePanel(
