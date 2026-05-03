@@ -119,14 +119,16 @@ class AlphaTaskEngine(
                 val payload = packet.payload ?: "No note payload"
                 val resultPayload = when {
                     payload.startsWith("MISSION_ACK|") -> {
+                        val ackId = payload.substringAfter("id=", "").substringBefore("|").ifBlank { taskId }
                         val body = payload.substringAfter("body=", "ACK")
-                        "MISSION_ACK_RECEIVED: $body"
+                        "MISSION_ACK_RECEIVED: id=$ackId · $body"
                     }
 
                     payload.startsWith("MISSION_MESSAGE|") -> {
+                        val messageId = payload.substringAfter("id=", "").substringBefore("|").ifBlank { taskId }
                         val priority = payload.substringAfter("priority=", "NORMAL").substringBefore("|")
                         val body = payload.substringAfter("body=", payload)
-                        "MISSION_MESSAGE_RECEIVED: [$priority] $body"
+                        "MISSION_MESSAGE_RECEIVED: id=$messageId · [$priority] $body"
                     }
 
                     else -> {

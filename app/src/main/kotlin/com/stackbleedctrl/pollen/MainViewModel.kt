@@ -2235,18 +2235,20 @@ fun brainServiceStarted() {
             return
         }
 
-        val packet = createTaskPacket(AlphaTaskType.FIELD_NOTE).copy(
-            payload = "MISSION_MESSAGE|priority=$safePriority|body=$safeMessage"
+        val basePacket = createTaskPacket(AlphaTaskType.FIELD_NOTE)
+        val missionMessageId = basePacket.taskId
+        val packet = basePacket.copy(
+            payload = "MISSION_MESSAGE|id=$missionMessageId|priority=$safePriority|body=$safeMessage"
         )
 
         viewModelScope.launch {
-            appendDebug("mission message send attempt: priority=$safePriority body=$safeMessage")
-            logEvent("Mission message send attempt: $safeMessage")
+            appendDebug("mission message send attempt: task=$missionMessageId priority=$safePriority body=$safeMessage")
+            logEvent("MISSION_MESSAGE_SEND_ATTEMPT: task=$missionMessageId · priority=$safePriority · body=$safeMessage")
 
             val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
 
-            appendDebug("mission message sent=$sent body=$safeMessage")
-            logEvent("Mission message sent: $safeMessage · sent=$sent")
+            appendDebug("mission message sent=$sent task=$missionMessageId body=$safeMessage")
+            logEvent("MISSION_MESSAGE_SENT: task=$missionMessageId · body=$safeMessage · sent=$sent")
 
             if (sent) {
                 val ackPendingAt = System.currentTimeMillis()
@@ -2256,8 +2258,8 @@ fun brainServiceStarted() {
                     missionAckLastSendSessionKeyLabel = state.currentSessionKeyLabel,
                     missionAckRetryStatusLabel = "ACK pending · controlled retry available after timeout"
                 )
-                logEvent("MISSION_ACK_PENDING: body=$safeMessage · pendingAt=$ackPendingAt · deadline=$ackDeadlineAt · session=${state.currentSessionKeyLabel}")
-                appendDebug("mission ACK pending: body=$safeMessage pendingAt=$ackPendingAt deadline=$ackDeadlineAt")
+                logEvent("MISSION_ACK_PENDING: task=$missionMessageId · body=$safeMessage · pendingAt=$ackPendingAt · deadline=$ackDeadlineAt · session=${state.currentSessionKeyLabel}")
+                appendDebug("mission ACK pending: task=$missionMessageId body=$safeMessage pendingAt=$ackPendingAt deadline=$ackDeadlineAt")
 
                 runAi(
                     AiSignal(
@@ -3110,18 +3112,20 @@ fun brainServiceStarted() {
             return
         }
 
-        val packet = createTaskPacket(AlphaTaskType.FIELD_NOTE).copy(
-            payload = "MISSION_ACK|body=$safeMessage"
+        val basePacket = createTaskPacket(AlphaTaskType.FIELD_NOTE)
+        val ackId = basePacket.taskId
+        val packet = basePacket.copy(
+            payload = "MISSION_ACK|id=$ackId|body=$safeMessage"
         )
 
         viewModelScope.launch {
-            appendDebug("mission ACK send attempt: $safeMessage")
-            logEvent("Mission ACK send attempt: $safeMessage")
+            appendDebug("mission ACK send attempt: task=$ackId body=$safeMessage")
+            logEvent("MISSION_ACK_SEND_ATTEMPT: task=$ackId · body=$safeMessage")
 
             val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
 
-            appendDebug("mission ACK sent=$sent body=$safeMessage")
-            logEvent("Mission ACK sent: $safeMessage · sent=$sent")
+            appendDebug("mission ACK sent=$sent task=$ackId body=$safeMessage")
+            logEvent("MISSION_ACK_SENT: task=$ackId · body=$safeMessage · sent=$sent")
 
             if (sent) {
                 logEvent("MISSION_ACK_CONFIRMED: body=$safeMessage · at=${System.currentTimeMillis()}")
