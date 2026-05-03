@@ -2275,8 +2275,9 @@ fun brainServiceStarted() {
         val basePacket = createTaskPacket(AlphaTaskType.FIELD_NOTE)
         val missionMessageId = basePacket.taskId
         val packet = basePacket.copy(
-            payload = "MISSION_MESSAGE|id=$missionMessageId|priority=$safePriority|body=$safeMessage"
-        )
+            payload = "MISSION_MESSAGE|id=$missionMessageId|priority=$safePriority|body=$safeMessage",
+            encryptionMode = "none"
+        ).encryptPayload(outboundPeerKeyMaterial())
 
         viewModelScope.launch {
             appendDebug("mission message send attempt: task=$missionMessageId priority=$safePriority body=$safeMessage")
