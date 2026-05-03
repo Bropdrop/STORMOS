@@ -1049,7 +1049,7 @@ fun PollenConsoleScreen(
     peerFreshnessStatusLabel: String = "No peer freshness sample",
     longestDisconnectLabel: String = "Unknown",
     lastConnectionStabilitySampleAt: Long? = null,
-    buildLabel: String = "Alpha 2.11-reliability",
+    buildLabel: String = "Alpha 5.4d-quick-actions-polish",
     protocolLabel: String = "0.5",
     fullTestRunning: Boolean = false,
     rangeProbeRunning: Boolean = false,
