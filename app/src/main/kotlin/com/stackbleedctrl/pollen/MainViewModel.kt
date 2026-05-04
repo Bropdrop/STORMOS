@@ -4046,12 +4046,35 @@ fun brainServiceStarted() {
     }
 
 
+    private fun isConfirmedCoordinateProof(line: String): Boolean {
+        return line.contains("Lat=", ignoreCase = true) ||
+            line.contains("NAV:", ignoreCase = true) ||
+            line.contains("COORDINATE_RESULT_BOUND_TO_NAV", ignoreCase = true) ||
+            line.contains("REQUEST_COORDINATES_SATISFIED_BY_SHARE_COORDINATES", ignoreCase = true) ||
+            line.contains("COORDINATE_SHARE_SENT", ignoreCase = true)
+    }
+
     private fun coordinateFixCount(): Int {
-        return state.tasks.count { task ->
-            task.taskType == AlphaTaskType.REQUEST_COORDINATES.name &&
+        val taskCoordinateProofs = state.tasks.count { task ->
+            val result = task.result.orEmpty()
+            val isCoordinateTask = task.taskType == AlphaTaskType.REQUEST_COORDINATES.name ||
+                task.taskType == AlphaTaskType.SHARE_COORDINATES.name
+
+            isCoordinateTask &&
                 task.status == TaskStatus.COMPLETED &&
-                task.result?.contains("Lat=", ignoreCase = true) == true
+                isConfirmedCoordinateProof(result)
         }
+
+        val eventCoordinateProofs = state.eventLog.count { event ->
+            isConfirmedCoordinateProof(event) &&
+                !event.contains("COORDINATE_REQUEST_DENIED", ignoreCase = true) &&
+                !event.contains("Coordinates unavailable", ignoreCase = true) &&
+                !event.contains("Location unavailable", ignoreCase = true)
+        }
+
+        val navSummaryProof = if (state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")) 1 else 0
+
+        return taskCoordinateProofs + eventCoordinateProofs + navSummaryProof
     }
 
     companion object {
