@@ -157,7 +157,7 @@ data class PollenUiState(
     val trustedRerouteLastBandLabel: String = "No relay score",
     val trustedRerouteLastDecisionLabel: String = "Not evaluated",
 
-    val buildLabel: String = "Alpha 6.4a-coordinate-tester-wording",
+    val buildLabel: String = "Alpha 6.4b-coordinate-proof-audit",
     val lastNfcTagSummary: String = "No NFC mission tag scanned",
     val lastNfcTagType: String = "None",
     val lastNfcTagId: String = "None",

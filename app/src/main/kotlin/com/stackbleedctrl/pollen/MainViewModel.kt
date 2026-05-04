@@ -4164,6 +4164,114 @@ fun brainServiceStarted() {
         } ?: "None"
     }
 
+    private fun proofLineOrStatus(
+        fallbackStatus: String,
+        vararg markers: String
+    ): String {
+        val proof = latestProofLine(*markers)
+        return if (proof == "None") fallbackStatus else proof
+    }
+
+    private fun coordinateRequestProofLine(): String {
+        return proofLineOrStatus(
+            "NOT TESTED — no coordinate request observed",
+            "COORDINATE_REQUEST_RECEIVED",
+            "REQUEST_COORDINATES",
+            "ALPHA TASK BUTTON HIT: REQUEST_COORDINATES"
+        )
+    }
+
+    private fun coordinateConsentProofLine(): String {
+        return proofLineOrStatus(
+            "NOT TESTED — no coordinate consent decision observed",
+            "COORDINATE_CONSENT_PENDING",
+            "Coordinate request pending approval",
+            "Coordinate request approved",
+            "Coordinate request denied"
+        )
+    }
+
+    private fun coordinateShareSentProofLine(): String {
+        return proofLineOrStatus(
+            "NOT TESTED — no coordinate share send proof observed",
+            "COORDINATE_SHARE_SENT",
+            "coordinate share result sent",
+            "ALPHA TASK BUTTON HIT: SHARE_COORDINATES"
+        )
+    }
+
+    private fun coordinateDecryptProofLine(): String {
+        val failed = latestProofLine("COORDINATE_DECRYPT_FAILED")
+        if (failed != "None") {
+            return "FAILED — $failed"
+        }
+
+        val passed = latestProofLine("COORDINATE_DECRYPT_PASS")
+        if (passed != "None") {
+            return "PASS — $passed"
+        }
+
+        val legacyFailed = latestProofLine("Packet rejected: decrypt failed SHARE_COORDINATES")
+        if (legacyFailed != "None") {
+            return "FAILED — $legacyFailed"
+        }
+
+        return "NOT TESTED — no coordinate decrypt attempt observed"
+    }
+
+    private fun coordinateNavigationProofLine(): String {
+        return when {
+            coordinateFixCount() > 0 ->
+                "PASS — NAV proof confirmed: ${state.lastPeerCoordinateNavigationSummary}"
+            state.lastPeerCoordinateNavigationSummary.contains("NAV:", ignoreCase = true) ->
+                "PASS — distance + bearing available: ${state.lastPeerCoordinateNavigationSummary}"
+            else ->
+                "WAIT — no confirmed NAV distance + bearing yet"
+        }
+    }
+
+    private fun peerRoleAuditBlock(): String {
+        val coordinateRequester = proofLineOrStatus(
+            "Unknown",
+            "COORDINATE_REQUEST_RECEIVED",
+            "COORDINATE_CONSENT_PENDING"
+        )
+        val coordinateResponder = proofLineOrStatus(
+            "Unknown",
+            "COORDINATE_SHARE_SENT",
+            "COORDINATE_DECRYPT_PASS",
+            "COORDINATE_DECRYPT_FAILED"
+        )
+        val lastMissionPeer = proofLineOrStatus(
+            "Unknown",
+            "MISSION_MESSAGE_RECEIVED:",
+            "MISSION_MESSAGE_SENT:",
+            "MISSION_MESSAGE_SEND_ATTEMPT:"
+        )
+        val lastAckPeer = proofLineOrStatus(
+            if (missionAckCount() > 0 || missionAckPolicyStatusLine().contains("ACK_CONFIRMED", ignoreCase = true)) {
+                "ACK_CONFIRMED — mission ACK observed"
+            } else {
+                "Unknown"
+            },
+            "MISSION_ACK_RECEIVED:",
+            "MISSION_ACK_SENT:",
+            "MISSION_ACK_CONFIRMED:"
+        )
+
+        return """
+PEER ROLE AUDIT
+---------------
+Trusted route peer: ${state.trustedPeerLabel.ifBlank { "Untrusted" }}
+Selected peer: ${state.selectedPeerLabel.ifBlank { "None" }}
+NAV target: ${state.lastPeerCoordinateLabel.ifBlank { "None" }}
+Last coordinate requester: $coordinateRequester
+Last coordinate responder/provider: $coordinateResponder
+Last mission message peer: $lastMissionPeer
+Last ACK peer: $lastAckPeer
+""".trim()
+    }
+
     private fun directMessageAckProofVerdict(): String {
         val messageSent = state.eventLog.any {
             it.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) &&
@@ -4196,8 +4304,20 @@ fun brainServiceStarted() {
     private fun directMessageAckProofBlock(): String {
         val messageSent = latestProofLine("MISSION_MESSAGE_SENT:", "MISSION_MESSAGE_SEND_ATTEMPT:")
         val messageReceived = latestProofLine("MISSION_MESSAGE_RECEIVED:")
-        val ackSent = latestProofLine("MISSION_ACK_SENT:", "MISSION_ACK_SEND_ATTEMPT:")
-        val ackReceived = latestProofLine("MISSION_ACK_RECEIVED:", "MISSION_ACK_CONFIRMED:")
+        val rawAckSent = latestProofLine("MISSION_ACK_SENT:", "MISSION_ACK_SEND_ATTEMPT:")
+        val rawAckReceived = latestProofLine("MISSION_ACK_RECEIVED:", "MISSION_ACK_CONFIRMED:")
+        val ackConfirmed = missionAckCount() > 0 ||
+            missionAckPolicyStatusLine().contains("ACK_CONFIRMED", ignoreCase = true)
+        val ackSent = if (rawAckSent == "None" && ackConfirmed) {
+            "ACK_CONFIRMED — mission ACK observed; explicit sent event unavailable"
+        } else {
+            rawAckSent
+        }
+        val ackReceived = if (rawAckReceived == "None" && ackConfirmed) {
+            "ACK_CONFIRMED — mission ACK observed"
+        } else {
+            rawAckReceived
+        }
 
         return """
 DIRECT MESSAGE / ACK PROOF
@@ -4342,16 +4462,19 @@ ACK policy: ${missionAckPolicyStatusLine()}
     }
 
     private fun relayTestVerdict(): String {
-        val forwarded = relayForwardedCountFromEvents()
-        val candidates = relayCandidateCount()
-        val skipped = relaySkippedCount()
+        val forwards = state.relayForwardCount
+        val peers = state.peerCount
+        val downstreamEvidence = relayEventCount() > 0 ||
+            relayCandidateCount() > 0 ||
+            state.lastRelayLabel.contains("forwarded to", ignoreCase = true) && peers >= 2
 
         return when {
-            forwarded > 0 -> "PASS · relay forwarded packet(s)"
-            candidates > 0 && skipped > 0 -> "PARTIAL · relay candidate seen but skipped"
-            candidates > 0 -> "OBSERVED · relay candidate seen"
-            state.relayForwardCount > 0 -> "PASS · relay counter increased"
-            else -> "NOT TESTED · use 3 phones"
+            forwards <= 0 ->
+                "NOT TESTED · use 3 phones"
+            downstreamEvidence ->
+                "PASS — relay path confirmed"
+            else ->
+                "PARTIAL — relay forwarding observed; 3-phone proof required"
         }
     }
 
@@ -4637,6 +4760,8 @@ Pairing: ${state.keyModeLabel}
 Encryption: ${state.encryptionModeLabel}
 Pending coordinate request: $pendingCoordinateRequest
 
+${peerRoleAuditBlock()}
+
 NFC MISSION TAG
 ---------------
 Status: ${state.lastNfcTagSummary}
@@ -4680,7 +4805,12 @@ Mission ACKs: ${missionAckCount()}
 Mission ACK policy: ${missionAckPolicyStatusLine()}
 Mission ACK next action: ${missionAckNextActionLine()}
 Mission ACK timeouts: ${missionAckTimeoutCount()}
-Coordinate proof: ${if (coordinateFixCount() > 0) "PASS — NAV proof confirmed" else "WAIT — no confirmed NAV proof yet"}
+Coordinate proof: ${coordinateNavigationProofLine()}
+Coordinate request proof: ${coordinateRequestProofLine()}
+Coordinate consent proof: ${coordinateConsentProofLine()}
+Coordinate share sent proof: ${coordinateShareSentProofLine()}
+Coordinate decrypt proof: ${coordinateDecryptProofLine()}
+Coordinate navigation proof: ${coordinateNavigationProofLine()}
 Coordinate fixes: ${coordinateFixCount()}
 Coordinate denied: ${coordinateDeniedCount()}
 Coordinate unavailable: ${coordinateUnavailableCount()}

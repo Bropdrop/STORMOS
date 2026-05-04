@@ -596,10 +596,41 @@ class NearbyMeshCoordinator @Inject constructor(
                     val decryptedPacket = packet.decryptPayload(inboundPeerKeyMaterial)
 
                     if (decryptedPacket == null) {
+                        val failedType = packet.taskType ?: packet.type.name
+                        val failedSender = packet.senderLabel
+                            ?: packet.fromNodeId.ifBlank { "Unknown peer" }
+                        val failedTask = packet.taskId
+                            ?: packet.packetId
+                            ?: "unknown"
+                        val failedEncryption = if (packet.usesPeerKey()) "aes-gcm-peer-v0" else "legacy/default"
+                        if (
+                            failedType == AlphaTaskType.REQUEST_COORDINATES.name ||
+                            failedType == AlphaTaskType.SHARE_COORDINATES.name
+                        ) {
+                            emitMeshStatus(
+                                "COORDINATE_DECRYPT_FAILED: type=$failedType · sender=$failedSender · task=$failedTask · encryption=$failedEncryption"
+                            )
+                        }
                         emitMeshStatus(
-                            "Packet rejected: decrypt failed ${packet.taskType ?: packet.type.name}"
+                            "Packet rejected: decrypt failed $failedType"
                         )
                         return
+                    }
+
+                    val coordinateDecryptType = decryptedPacket.taskType ?: decryptedPacket.type.name
+                    if (
+                        coordinateDecryptType == AlphaTaskType.REQUEST_COORDINATES.name ||
+                        coordinateDecryptType == AlphaTaskType.SHARE_COORDINATES.name
+                    ) {
+                        val decryptSender = decryptedPacket.senderLabel
+                            ?: decryptedPacket.fromNodeId.ifBlank { "Unknown peer" }
+                        val decryptTask = decryptedPacket.taskId
+                            ?: decryptedPacket.packetId
+                            ?: "unknown"
+                        val decryptEncryption = if (packet.usesPeerKey()) "aes-gcm-peer-v0" else "legacy/default"
+                        emitMeshStatus(
+                            "COORDINATE_DECRYPT_PASS: type=$coordinateDecryptType · sender=$decryptSender · task=$decryptTask · encryption=$decryptEncryption"
+                        )
                     }
 
                     val packetAgeMs = decryptedPacket.ageMs()
