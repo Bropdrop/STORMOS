@@ -60,7 +60,7 @@ class PollenSdk @Inject constructor(
 }
     suspend fun meshPing() {
         swarm.meshPing()
-        bus.emit(BrainEvent.MeshStatus("AUTO_ROUTE_PROBE_PING_SENT: safe mesh health probe"))
+        bus.emit(BrainEvent.MeshStatus("Peer out of range — POLLEN is still running. Move devices closer to reconnect."))
     }
 
     suspend fun sendMeshPacket(packetJson: String) {
