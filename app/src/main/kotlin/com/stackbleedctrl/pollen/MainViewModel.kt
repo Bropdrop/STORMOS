@@ -4003,14 +4003,29 @@ fun brainServiceStarted() {
         }
     }
 
-    private fun missionAckCount(): Int {
-        return state.tasks.count { task ->
-            val result = task.result.orEmpty()
+    private fun isConfirmedMissionAckProof(line: String): Boolean {
+        return line.contains("MISSION_ACK_RECEIVED", ignoreCase = true) ||
+            line.contains("MISSION_ACK_CONFIRMED", ignoreCase = true) ||
+            line.contains("DIRECT_MESSAGE_ACK_CONFIRMED", ignoreCase = true) ||
+            line.contains("ACK_CONFIRMED", ignoreCase = true) ||
+            line.contains("FIELD_REPORT_ACK", ignoreCase = true) ||
+            line.contains("CHECKIN_OK", ignoreCase = true)
+    }
 
-            result.contains("MISSION_ACK_RECEIVED", ignoreCase = true) ||
-                result.contains("FIELD_REPORT_ACK", ignoreCase = true) ||
-                result.contains("CHECKIN_OK", ignoreCase = true)
+    private fun missionAckCount(): Int {
+        val taskAckProofs = state.tasks.count { task ->
+            isConfirmedMissionAckProof(task.result.orEmpty())
         }
+
+        val eventAckProofs = state.eventLog.count { event ->
+            isConfirmedMissionAckProof(event) &&
+                !event.contains("MISSION_ACK_SEND_ATTEMPT", ignoreCase = true) &&
+                !event.contains("MISSION_ACK_SENT", ignoreCase = true) &&
+                !event.contains("ACK_TIMEOUT", ignoreCase = true) &&
+                !event.contains("PENDING_ACK", ignoreCase = true)
+        }
+
+        return taskAckProofs + eventAckProofs
     }
 
     private fun coordinateDeniedCount(): Int {
