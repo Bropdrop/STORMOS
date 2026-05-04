@@ -177,3 +177,15 @@ Phone B executes/responds
 Phone A receives ACK/result
 Phone A records latency, status, and result
 AI layer evaluates mesh health
+
+## Alpha 6.5+ Roadmap: Alpha 8 and Spatial Mesh Readiness
+
+Alpha 6.4b remains the tested proof-audit base for POLLEN-OS field testing. It added coordinate proof audit, ACK proof binding, peer role audit, and honest relay wording.
+
+Alpha 6.5 through Alpha 8 are staged to add proof dashboard polish, Mission Assistant summaries, Android capability readiness, and an investor/demo operating layer.
+
+POLLEN-OS Spatial Mesh is planned as a future additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It is not active in this build. The future goal is to allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
+
+Future camera, depth, ARCore, and sensor features will be capability-checked before activation. Depth support will depend on the specific Android device and supported APIs.
+
+Safety: POLLEN-OS alpha builds are not for emergency, medical, life-safety, or production operations.

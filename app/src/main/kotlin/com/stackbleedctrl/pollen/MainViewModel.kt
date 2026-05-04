@@ -4708,6 +4708,33 @@ ${testerActionLine()}
 
 ${directMessageAckProofBlock()}
 
+ALPHA ROADMAP
+-------------
+Current base: Alpha 6.4b coordinate proof audit
+Next checkpoint: Alpha 6.5 proof dashboard polish
+Alpha 7.0: Mission Assistant foundation
+Alpha 7.5: Android capability readiness
+Alpha 8.0: Investor/demo operating layer
+Alpha 8.5: Spatial Mesh report model
+Alpha 9.0: Camera / ARCore / sensor readiness checks
+Alpha 10.0: Local spatial scan prototype
+
+SPATIAL MESH
+------------
+Status: Planned / readiness stub only
+Camera access: Not enabled
+Depth support: Not checked
+ARCore depth: Planned
+Motion sensors: Planned
+Local scan mode: Planned
+Shared mesh map: Planned
+Privacy mode: Local-only
+Mission use: Future — indoor search, peer positioning, obstacle/hazard notes
+Transport: Future reports will ride on existing trusted mesh / mission layer
+Safety: Not active in this build
+
+POLLEN-OS Spatial Mesh is planned as an additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It will eventually allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
+
 ALPHA 3 RELIABILITY POLICY
 --------------------------
 ACK policy: ${missionAckPolicyStatusLine()}
