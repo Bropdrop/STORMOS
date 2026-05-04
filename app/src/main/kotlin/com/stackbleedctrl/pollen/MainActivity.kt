@@ -181,6 +181,7 @@ class MainActivity : ComponentActivity() {
                 onRefreshTrustedRoute = vm::refreshTrustedRoute,
                 onAlphaTask = vm::sendAlphaTask,
                 onSendMissionMessage = vm::sendMissionMessagePreset,
+                onSendMissionAck = { vm.sendMissionAckPreset("ACK received") },
                 onEvaluateMissionAckRetryPath = vm::evaluateMissionAckRetryPath,
                 onRunControlledMissionAckRetry = vm::runControlledMissionAckRetry,
                 onEvaluatePathAttestationPlan = vm::evaluatePathAttestationPlan,

@@ -232,6 +232,7 @@ fun TesterQuickStartCard(
     onStartBrain: () -> Unit,
     onTrustSelectedPeer: () -> Unit,
     onSendMissionMessage: (String, String) -> Unit,
+    onSendMissionAck: () -> Unit,
     onDeviceStatus: () -> Unit,
     onRequestCoordinates: () -> Unit,
     onExportLogs: () -> Unit
@@ -530,6 +531,137 @@ private fun trustVisualLabel(
 
         else ->
             "⚫ UNTRUSTED"
+    }
+}
+
+
+
+@Composable
+fun FieldProofCard(
+    buildLabel: String,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    trustVisualLabel: String,
+    encryptionModeLabel: String,
+    taskRouteReady: Boolean,
+    lastPeerCoordinateNavigationSummary: String,
+    lastNfcTagSummary: String,
+    messageProofReady: Boolean,
+    ackProofReady: Boolean,
+    onStartBrain: () -> Unit,
+    onTrustSelectedPeer: () -> Unit,
+    onSendMissionMessage: () -> Unit,
+    onSendMissionAck: () -> Unit,
+    onRequestCoordinates: () -> Unit,
+    onSimulateNfcMissionTag: () -> Unit,
+    onExportLogs: () -> Unit
+) {
+    val hasPeer = peerCount > 0
+    val hasTrust = trustedPeerLabel.isNotBlank()
+    val hasMessage = messageProofReady
+    val hasAck = ackProofReady
+    val navReady = lastPeerCoordinateNavigationSummary.startsWith("NAV:")
+    val nfcReady = !lastNfcTagSummary.equals("No NFC mission tag scanned", ignoreCase = true)
+
+    val step: String
+    val why: String
+    val status: String
+    val actionLabel: String
+    val action: () -> Unit
+
+    when {
+        !hasPeer -> {
+            step = "Step 1 of 8 · Start Mesh"
+            why = "Find nearby POLLEN devices without cloud infrastructure."
+            status = "Waiting for peer"
+            actionLabel = "Start / Refresh Mesh"
+            action = onStartBrain
+        }
+        !hasTrust -> {
+            step = "Step 2 of 8 · Trust Peer"
+            why = "Only trusted peers can receive sensitive mission actions."
+            status = "Peer visible · trust needed"
+            actionLabel = "Trust Peer"
+            action = onTrustSelectedPeer
+        }
+        !hasMessage -> {
+            step = "Step 3 of 8 · Send Message"
+            why = "Proves task delivery between phones."
+            status = "Trust ready · message not proven"
+            actionLabel = "Send Message"
+            action = onSendMissionMessage
+        }
+        !hasAck -> {
+            step = "Step 4 of 8 · Send ACK"
+            why = "Proves the other phone received and confirmed the message."
+            status = "Message seen · ACK pending"
+            actionLabel = "Send Mission ACK"
+            action = onSendMissionAck
+        }
+        !navReady -> {
+            step = "Step 5 of 8 · Request Coordinates"
+            why = "Tests consent-gated location sharing and navigation."
+            status = "ACK path ready · NAV needed"
+            actionLabel = "Request Coordinates"
+            action = onRequestCoordinates
+        }
+        !nfcReady -> {
+            step = "Step 6 of 8 · NFC Tag"
+            why = "Tests offline mission checkpoint activation."
+            status = "NAV ready · NFC proof needed"
+            actionLabel = "Simulate NFC Tag"
+            action = onSimulateNfcMissionTag
+        }
+        else -> {
+            step = "Step 8 of 8 · Export Proof"
+            why = "Creates a field log testers and investors can verify."
+            status = "Proof ready"
+            actionLabel = "Export Proof Log"
+            action = onExportLogs
+        }
+    }
+
+    PremiumPanel {
+        SectionTitle("FIELD PROOF")
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "Complete a two-phone off-grid proof in minutes.",
+            color = Color.LightGray,
+            fontSize = 13.sp
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Build", buildLabel)
+        InfoLine("Progress", step)
+        InfoLine("Why it matters", why)
+        InfoLine("Status", status)
+        InfoLine("Mesh", if (hasPeer) "Mesh Ready · $peerCount peer(s)" else "Searching")
+        InfoLine("Trust", if (hasTrust) "$trustVisualLabel · $trustedPeerLabel" else "⚫ UNTRUSTED · No trusted peer")
+        InfoLine("Encryption", encryptionModeLabel)
+        InfoLine("Route", if (taskRouteReady) "Route Ready" else "Route not ready")
+        InfoLine("Message", if (hasMessage) "Message Seen" else "Not proven")
+        InfoLine("ACK", if (hasAck) "ACK Confirmed" else "ACK Pending")
+        InfoLine("NAV", if (navReady) lastPeerCoordinateNavigationSummary else "NAV needed")
+        InfoLine("NFC", if (nfcReady) "NFC Ready · $lastNfcTagSummary" else "NFC not tested")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        GoldButton(
+            text = actionLabel,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = action
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "Advanced tools are available in Engineering Console.",
+            color = Color.Gray,
+            fontSize = 12.sp
+        )
     }
 }
 
@@ -1142,6 +1274,7 @@ fun PollenConsoleScreen(
     onRefreshTrustedRoute: () -> Unit = {},
     onAlphaTask: (AlphaTaskType) -> Unit = {},
     onSendMissionMessage: (String, String) -> Unit = { _, _ -> },
+    onSendMissionAck: () -> Unit = {},
     onMissionMessage: (String, String) -> Unit = { _, _ -> },
     onMissionAck: (String) -> Unit = {},
     onEvaluateMissionAckRetryPath: () -> Unit = {},
@@ -1217,6 +1350,39 @@ fun PollenConsoleScreen(
                 encryptionModeLabel = encryptionModeLabel
             )
 
+            FieldProofCard(
+                buildLabel = buildLabel,
+                peerCount = peerCount,
+                trustedPeerLabel = trustedPeerLabel,
+                trustVisualLabel = trustVisualLabel(
+                    trustedPeerLabel = trustedPeerLabel,
+                    peerCount = peerCount,
+                    taskRouteReady = taskRouteReady,
+                    peerFreshnessLabel = peerFreshnessLabel,
+                    lastNfcTagScannedAt = lastNfcTagScannedAt
+                ),
+                encryptionModeLabel = encryptionModeLabel,
+                taskRouteReady = taskRouteReady,
+                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
+                lastNfcTagSummary = lastNfcTagSummary,
+                messageProofReady = tasks.any {
+                    it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true ||
+                        it.result?.contains("FIELD_NOTE_RECEIVED", ignoreCase = true) == true
+                },
+                ackProofReady = tasks.any {
+                    it.result?.contains("MISSION_ACK_RECEIVED", ignoreCase = true) == true ||
+                        it.result?.contains("FIELD_REPORT_ACK", ignoreCase = true) == true ||
+                        it.result?.contains("CHECKIN_OK", ignoreCase = true) == true
+                },
+                onStartBrain = onStartBrain,
+                onTrustSelectedPeer = onTrustSelectedPeer,
+                onSendMissionMessage = { onSendMissionMessage("Two-phone direct message test", "NORMAL") },
+                onSendMissionAck = onSendMissionAck,
+                onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
+                onSimulateNfcMissionTag = onSimulateNfcMissionTag,
+                onExportLogs = onExportLogs
+            )
+
             TesterQuickStartCard(
                 connected = connected,
                 peerCount = peerCount,
@@ -1226,6 +1392,7 @@ fun PollenConsoleScreen(
                 onStartBrain = onStartBrain,
                 onTrustSelectedPeer = onTrustSelectedPeer,
                 onSendMissionMessage = onSendMissionMessage,
+                onSendMissionAck = onSendMissionAck,
                 onDeviceStatus = { onAlphaTask(AlphaTaskType.DEVICE_STATUS) },
                 onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
                 onExportLogs = onExportLogs
@@ -1432,6 +1599,13 @@ fun PollenConsoleScreen(
             }
 
 
+            CollapsiblePanel(
+                title = "ENGINEERING CONSOLE",
+                initiallyExpanded = false
+            ) {
+                InfoLine("Mode", "Advanced controls and logs")
+                InfoLine("Status", "Collapsed by default for clean field proof flow")
+
             PremiumPanel {
                 SectionTitle("ADVANCED FIELD ACTIONS")
 
@@ -1484,6 +1658,8 @@ fun PollenConsoleScreen(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStopBleSeekScan
                 )
+            }
+
             }
 
             PremiumPanel {
