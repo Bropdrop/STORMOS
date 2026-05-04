@@ -1067,7 +1067,7 @@ private fun readableTaskMeaning(taskType: String, result: String?): String {
                 value.contains("Lat=", ignoreCase = true) ->
                     "Peer shared an approved navigation fix"
 
-                value.contains("Approval required", ignoreCase = true) ||
+                value.contains("Peer is waiting for your approval", ignoreCase = true) ||
                     value.contains("WAITING_FOR_PEER_APPROVAL", ignoreCase = true) ->
                     "Peer received coordinate request and needs local approval"
 
@@ -1540,7 +1540,7 @@ fun PollenConsoleScreen(
 
             if (pendingCoordinateRequestLabel.isNotBlank() && pendingCoordinateRequestTaskId.isNotBlank() && !pendingCoordinateRequestTaskId.equals("unknown", ignoreCase = true)) {
                 PremiumPanel {
-                    SectionTitle("COORDINATE REQUEST — APPROVAL REQUIRED")
+                    SectionTitle("PEER IS ASKING FOR YOUR LOCATION")
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -1549,12 +1549,12 @@ fun PollenConsoleScreen(
                     InfoLine("Received", displayTimestamp(pendingCoordinateRequestAt))
                     InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
                     InfoLine("Encryption", encryptionModeLabel)
-                    InfoLine("Policy", "Sharing coordinates only after explicit approval")
+                    InfoLine("Policy", "Only share if you trust this peer and it is safe.")
 
                     Spacer(modifier = Modifier.height(10.dp))
 
                     GoldButton(
-                        text = "APPROVE · SHARE MY COORDINATES",
+                        text = "SHARE COORDINATES",
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         onSharePendingCoordinates()
@@ -1563,7 +1563,7 @@ fun PollenConsoleScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     GoldButton(
-                        text = "DENY COORDINATE REQUEST",
+                        text = "DENY",
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         onDenyCoordinateRequest()
@@ -1910,24 +1910,24 @@ fun PollenConsoleScreen(
             }
 
             PremiumPanel {
-                SectionTitle("COORDINATE CONSENT · APPROVAL REQUIRED")
+                SectionTitle("COORDINATE CONSENT · SHARE OR DENY")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (pendingCoordinateRequestLabel.isBlank()) {
-                    InfoLine("Status", "No pending coordinate request")
+                    InfoLine("Status", "No peer is asking for your location right now")
                     InfoLine("Policy", "Coordinates require explicit local share")
                 } else {
-                    InfoLine("Status", "Approval required")
+                    InfoLine("Status", "Peer is waiting for your approval")
                     InfoLine("Requester", pendingCoordinateRequestLabel)
                     InfoLine("Request task", pendingCoordinateRequestTaskId.ifBlank { "Unknown" })
                     InfoLine("Received", displayTimestamp(pendingCoordinateRequestAt))
-                    InfoLine("Policy", "Use explicit share only if safe")
+                    InfoLine("Policy", "Only share if you trust this peer and it is safe.")
 
                     Spacer(modifier = Modifier.height(8.dp))
 
                     GoldButton(
-                        text = "Approve · Share My Coordinates",
+                        text = "Share Coordinates",
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         onSharePendingCoordinates()
@@ -1936,7 +1936,7 @@ fun PollenConsoleScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     GoldButton(
-                        text = "Deny Coordinate Request",
+                        text = "Deny",
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         onDenyCoordinateRequest()

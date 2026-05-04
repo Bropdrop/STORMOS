@@ -182,13 +182,13 @@ class MainViewModel @Inject constructor(
                             pendingCoordinateRequestLabel = requester,
                             pendingCoordinateRequestTaskId = requestTaskId,
                         pendingCoordinateRequestAt = System.currentTimeMillis(),
-                        missionSummary = "Coordinate request pending approval"
+                        missionSummary = "Peer is asking for your location"
                     )
                     refreshMissionState()
                     hapticCoordinateRequest()
 
                     appendDebug("coordinate request pending from: $requester")
-                    logEvent("Coordinate request pending approval: $requester")
+                    logEvent("Peer is asking for your location: $requester")
                     }
                 }
             } else {
@@ -639,7 +639,7 @@ fun brainServiceStarted() {
         }
 
         val summary = when {
-            hasPendingCoordinateConsent -> "Coordinate request pending approval"
+            hasPendingCoordinateConsent -> "Peer is asking for your location"
             state.missionGroupActive && state.missionGroupId.isNotBlank() -> "Mission group active: ${state.missionGroupId}"
             hasNavigationFix -> state.lastPeerCoordinateNavigationSummary
             missionMode == "MISSION_ACTIVE" -> "Trusted encrypted mesh active"
@@ -665,7 +665,7 @@ fun brainServiceStarted() {
         val hasAnyNavigationFix = state.lastPeerCoordinateLabel != "None"
 
         val recommendedAction = when {
-            hasPendingCoordinateConsent -> "Approve or deny coordinate request"
+            hasPendingCoordinateConsent -> "Choose Share Coordinates or Deny on this phone"
             !hasPeer -> "Start brain and scan for peers"
             hasStaleTrustedRoute -> "Refresh trusted route"
             !hasFreshRoute -> "Move closer or wait for fresh route"
@@ -950,9 +950,9 @@ fun brainServiceStarted() {
                     pendingCoordinateRequestLabel = requester,
                     pendingCoordinateRequestTaskId = requestTaskId,
                     pendingCoordinateRequestAt = System.currentTimeMillis(),
-                    missionAlertLabel = "Coordinate request pending approval",
+                    missionAlertLabel = "Peer is asking for your location",
                     missionSummary = "Coordinate request pending from $requester",
-                missionRecommendedAction = "Approve or deny coordinate request"
+                missionRecommendedAction = "Choose Share Coordinates or Deny on this phone"
             )
 
             logEvent("COORDINATE_REQUEST_RECEIVED: requester=$requester · task=$requestTaskId")
@@ -4439,7 +4439,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
         return if (state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")) {
             "PASS — ${state.lastPeerCoordinateNavigationSummary}"
         } else {
-            "WAIT — request/approve coordinates, then confirm distance + bearing appears."
+            "WAIT — request coordinates, approve on the peer phone, then confirm NAV distance + bearing appears."
         }
     }
 
@@ -4496,7 +4496,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
             !state.taskRouteReady ->
                 "Send PING or DEVICE_STATUS to confirm the trusted task route."
             !state.lastPeerCoordinateNavigationSummary.startsWith("NAV:") ->
-                "Run consent-gated coordinate sharing and confirm NAV distance + bearing."
+                "Request coordinates, approve on the receiving phone, then confirm NAV distance + bearing appears."
             missionMessageCount() <= 0 && missionAckCount() <= 0 && missionMessageSentCount() <= 0 ->
                 "Tap Send Message to Trusted Peer or Run Mission Demo, then export this tester log again."
             missionMessageSentCount() > 0 && missionAckCount() <= 0 ->
@@ -4680,6 +4680,7 @@ Mission ACKs: ${missionAckCount()}
 Mission ACK policy: ${missionAckPolicyStatusLine()}
 Mission ACK next action: ${missionAckNextActionLine()}
 Mission ACK timeouts: ${missionAckTimeoutCount()}
+Coordinate proof: ${if (coordinateFixCount() > 0) "PASS — NAV proof confirmed" else "WAIT — no confirmed NAV proof yet"}
 Coordinate fixes: ${coordinateFixCount()}
 Coordinate denied: ${coordinateDeniedCount()}
 Coordinate unavailable: ${coordinateUnavailableCount()}
