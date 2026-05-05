@@ -4388,6 +4388,56 @@ Mode: Advisory only — human remains in control
 """.trim()
     }
 
+    private fun androidBackgroundServiceLine(): String {
+        return when {
+            state.missionModeLabel.contains("active", ignoreCase = true) -> "Active"
+            state.taskRouteReady || state.peerCount > 0 -> "Active"
+            state.eventLog.any { it.contains("Start Brain", ignoreCase = true) || it.contains("brain", ignoreCase = true) } -> "Active / recently started"
+            else -> "Waiting"
+        }
+    }
+
+    private fun androidNearbyMeshLine(): String {
+        return when {
+            state.peerCount > 0 || state.taskRouteReady -> "Active"
+            else -> "Waiting"
+        }
+    }
+
+    private fun androidLocationConsentLine(): String {
+        return when {
+            state.localLocationReadinessLabel.contains("ready", ignoreCase = true) ||
+                state.localLocationReadinessLabel.contains("usable", ignoreCase = true) -> "Ready"
+            else -> "Needed / waiting for usable fix"
+        }
+    }
+
+    private fun androidNfcMissionTagLine(): String {
+        return if (state.lastNfcTagSummary.contains("No NFC", ignoreCase = true)) {
+            "Ready / no tag scanned"
+        } else {
+            "Ready — ${state.lastNfcTagSummary}"
+        }
+    }
+
+    private fun androidCapabilityReadinessBlock(): String {
+        return """
+ANDROID CAPABILITY READINESS
+----------------------------
+Background service: ${androidBackgroundServiceLine()}
+Nearby mesh: ${androidNearbyMeshLine()}
+Location consent: ${androidLocationConsentLine()}
+Notification access: Not enabled
+Call screening: Not enabled
+Local model: Planned
+Private memory: Planned
+NFC mission tags: ${androidNfcMissionTagLine()}
+Spatial Mesh: Planned / inactive
+Drone / Robotics Bridge: Planned / inactive
+Mode: Readiness only — no new permissions requested in this build
+""".trim()
+    }
+
     private fun refreshMissionAssistantUiState() {
         val summary = missionAssistantWhatHappenedLines()
             .take(3)
@@ -4848,12 +4898,14 @@ ${directMessageAckProofBlock()}
 
 ${missionAssistantBlock()}
 
+${androidCapabilityReadinessBlock()}
+
 ALPHA ROADMAP
 -------------
 Current base: Alpha 6.4b coordinate proof audit
 Next checkpoint: Alpha 6.5 proof dashboard polish
 Alpha 7.0: Mission Assistant foundation
-Alpha 7.5: Android capability readiness
+Alpha 7.1: Android capability readiness
 Alpha 8.0: Investor/demo operating layer
 Alpha 8.5: Spatial Mesh report model
 Alpha 9.0: Camera / ARCore / sensor readiness checks

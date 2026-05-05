@@ -189,3 +189,9 @@ POLLEN-OS Spatial Mesh is planned as a future additive layer above trusted route
 Future camera, depth, ARCore, and sensor features will be capability-checked before activation. Depth support will depend on the specific Android device and supported APIs.
 
 Safety: POLLEN-OS alpha builds are not for emergency, medical, life-safety, or production operations.
+
+### Alpha 7.1 — Android Capability Readiness
+
+Alpha 7.1 adds Android Capability Readiness reporting for background service state, Nearby mesh, location consent, notification access, call screening, local model, private memory, NFC mission tags, Spatial Mesh, and Drone / Robotics Bridge.
+
+This is readiness/reporting only. It does not enable new permissions, services, local model runtime, call screening, notification listener access, camera, ARCore, drone control, robotics control, or autonomous command execution.
