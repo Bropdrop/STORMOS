@@ -4272,6 +4272,142 @@ Last ACK peer: $lastAckPeer
 """.trim()
     }
 
+    private fun missionAssistantWhatHappenedLines(): List<String> {
+        val lines = mutableListOf<String>()
+
+        lines += if (state.taskRouteReady && state.trustedPeerLabel.isNotBlank()) {
+            "Trusted peer route is active: ${state.trustedPeerLabel}"
+        } else {
+            "Trusted peer route is not fully ready yet"
+        }
+
+        lines += "Encryption mode: ${state.encryptionModeLabel}"
+
+        val decryptProof = coordinateDecryptProofLine()
+        lines += when {
+            decryptProof.startsWith("FAILED", ignoreCase = true) ->
+                "Coordinate decrypt failed; coordinate packet reached the receiver but could not be accepted"
+            decryptProof.startsWith("PASS", ignoreCase = true) ->
+                "Coordinate decrypt proof passed"
+            else ->
+                "Coordinate decrypt proof is not tested yet"
+        }
+
+        val navProof = coordinateNavigationProofLine()
+        lines += when {
+            navProof.startsWith("PASS", ignoreCase = true) ->
+                "Navigation distance/bearing proof is available"
+            else ->
+                "Navigation proof still needs a coordinate request/approval cycle"
+        }
+
+        lines += when {
+            missionMessageCount() > 0 && missionAckCount() > 0 ->
+                "Mission message and ACK have both been observed"
+            missionMessageCount() > 0 ->
+                "Mission message observed; ACK still needs confirmation"
+            else ->
+                "Mission message proof has not been run yet"
+        }
+
+        lines += "Relay status: ${relayTestVerdict()}"
+        lines += "Spatial Mesh: planned / inactive"
+        lines += "Drone / Robotics Bridge: planned / inactive"
+
+        return lines
+    }
+
+    private fun missionAssistantRecommendedActionLines(): List<String> {
+        val actions = mutableListOf<String>()
+        val decryptProof = coordinateDecryptProofLine()
+        val navProof = coordinateNavigationProofLine()
+        val ackConfirmed = missionAckCount() > 0 ||
+            missionAckPolicyStatusLine().contains("ACK_CONFIRMED", ignoreCase = true)
+
+        if (!state.taskRouteReady || state.trustedPeerLabel.isBlank()) {
+            actions += "Start Brain on both phones and wait for trusted route readiness"
+        }
+
+        if (decryptProof.startsWith("FAILED", ignoreCase = true)) {
+            actions += "Restart Brain on both phones, refresh trusted route, then retry coordinate request"
+        } else if (!navProof.startsWith("PASS", ignoreCase = true)) {
+            actions += "Request peer coordinates, approve on receiving phone, then confirm distance + bearing"
+        }
+
+        if (missionMessageCount() <= 0) {
+            actions += "Send one direct mission message"
+        }
+
+        if (!ackConfirmed) {
+            actions += "Send or confirm ACK from the receiving phone"
+        }
+
+        if (relayTestVerdict().contains("3-phone", ignoreCase = true) ||
+            relayTestVerdict().contains("NOT TESTED", ignoreCase = true)
+        ) {
+            actions += "Use three phones for relay proof"
+        }
+
+        if (actions.isEmpty()) {
+            actions += "Run a longer distance field session and export logs from both phones"
+        }
+
+        return actions.distinct()
+    }
+
+    private fun missionAssistantConfidenceLabel(): String {
+        val failures = failedTaskCount()
+        val timeouts = state.tasks.count { it.result?.contains("Timed out", ignoreCase = true) == true }
+        val hasRoute = state.taskRouteReady && state.trustedPeerLabel.isNotBlank()
+        val hasNav = coordinateNavigationProofLine().startsWith("PASS", ignoreCase = true)
+        val hasAck = missionAckCount() > 0 ||
+            missionAckPolicyStatusLine().contains("ACK_CONFIRMED", ignoreCase = true)
+
+        return when {
+            hasRoute && hasNav && hasAck && failures <= 2 && timeouts <= 2 -> "High"
+            hasRoute && (hasNav || hasAck) -> "Medium"
+            else -> "Low"
+        }
+    }
+
+    private fun missionAssistantBlock(): String {
+        val happened = missionAssistantWhatHappenedLines().joinToString("\n") { "- $it" }
+        val actions = missionAssistantRecommendedActionLines().joinToString("\n") { "- $it" }
+
+        return """
+MISSION ASSISTANT
+-----------------
+What happened:
+$happened
+
+Recommended next action:
+$actions
+
+Confidence: ${missionAssistantConfidenceLabel()}
+Mode: Advisory only — human remains in control
+""".trim()
+    }
+
+    private fun refreshMissionAssistantUiState() {
+        val summary = missionAssistantWhatHappenedLines()
+            .take(3)
+            .joinToString(" · ")
+            .ifBlank { "Waiting for field data" }
+        val action = missionAssistantRecommendedActionLines()
+            .take(3)
+            .joinToString(" · ")
+            .ifBlank { "Start Brain and connect a trusted peer" }
+
+        state = state.copy(
+            missionAssistantStatusLabel = "Advisory only — human remains in control",
+            missionAssistantConfidenceLabel = missionAssistantConfidenceLabel(),
+            missionAssistantSummaryLabel = summary,
+            missionAssistantActionLabel = action,
+            droneRoboticsBridgeLabel = "Planned / inactive"
+        )
+    }
+
+
     private fun directMessageAckProofVerdict(): String {
         val messageSent = state.eventLog.any {
             it.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) &&
@@ -4640,6 +4776,8 @@ ACK policy: ${missionAckPolicyStatusLine()}
     }
 
     fun buildTesterLog(): String {
+        refreshMissionAssistantUiState()
+
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
 
         val recentTasks = state.tasks.take(12).joinToString("\n") { task ->
@@ -4708,6 +4846,8 @@ ${testerActionLine()}
 
 ${directMessageAckProofBlock()}
 
+${missionAssistantBlock()}
+
 ALPHA ROADMAP
 -------------
 Current base: Alpha 6.4b coordinate proof audit
@@ -4734,6 +4874,19 @@ Transport: Future reports will ride on existing trusted mesh / mission layer
 Safety: Not active in this build
 
 POLLEN-OS Spatial Mesh is planned as an additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It will eventually allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
+
+DRONE / ROBOTICS BRIDGE
+-----------------------
+Status: Planned / structured roadmap layer
+Mission adapter: Planned
+Robot/drone peer identity: Planned
+Command safety: Human-approved only
+Telemetry bridge: Planned
+Spatial Mesh integration: Planned
+Transport: Future adapters will ride on existing trusted mesh / mission layer
+Safety: Not active in this build
+
+Drone / Robotics Bridge is planned as an additive layer above trusted routes, mission groups, ACK proof, relay proof, and Spatial Mesh. It is intended for future human-approved mission adapters, telemetry reports, and robot/drone participation in the same private field network. It is not active in this build.
 
 ALPHA 3 RELIABILITY POLICY
 --------------------------

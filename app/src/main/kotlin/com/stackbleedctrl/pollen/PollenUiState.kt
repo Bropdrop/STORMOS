@@ -157,7 +157,12 @@ data class PollenUiState(
     val trustedRerouteLastBandLabel: String = "No relay score",
     val trustedRerouteLastDecisionLabel: String = "Not evaluated",
 
-    val buildLabel: String = "Alpha 6.4b-coordinate-proof-audit",
+    val buildLabel: String = "Alpha 7.0-mission-assistant-ui-foundation",
+    val missionAssistantStatusLabel: String = "Advisory only — human remains in control",
+    val missionAssistantConfidenceLabel: String = "Low",
+    val missionAssistantSummaryLabel: String = "Waiting for field data",
+    val missionAssistantActionLabel: String = "Start Brain and connect a trusted peer",
+    val droneRoboticsBridgeLabel: String = "Planned / inactive",
     val lastNfcTagSummary: String = "No NFC mission tag scanned",
     val lastNfcTagType: String = "None",
     val lastNfcTagId: String = "None",
