@@ -4475,6 +4475,27 @@ Investor demo readiness: Building toward Alpha 8
 """.trim()
     }
 
+    private fun investorDemoModeBlock(): String {
+        return """
+INVESTOR DEMO MODE
+------------------
+Demo status: Building toward Alpha 8
+Core proof: Trusted Android mesh + mission proof audit
+Operating layer: Mission Assistant + Android readiness + Local AI/Memory readiness
+Future layers: Spatial Mesh + Drone/Robotics Bridge
+Demo safety: Alpha software — advisory only, not emergency/life-safety
+Best demo flow:
+1. Start Brain on two phones
+2. Confirm trusted peer route
+3. Request/approve coordinates
+4. Confirm NAV distance + bearing
+5. Send mission message
+6. Confirm ACK
+7. Export tester logs
+8. Show Operating Layer Dashboard
+""".trim()
+    }
+
     private fun refreshMissionAssistantUiState() {
         val summary = missionAssistantWhatHappenedLines()
             .take(3)
@@ -4940,6 +4961,8 @@ ${androidCapabilityReadinessBlock()}
 ${localAiPrivateMemoryReadinessBlock()}
 
 ${operatingLayerDashboardBlock()}
+
+${investorDemoModeBlock()}
 
 ALPHA ROADMAP
 -------------

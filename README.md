@@ -207,3 +207,9 @@ This is readiness/reporting only. It does not add a model runtime, model files, 
 Alpha 7.3 adds an Operating Layer Dashboard that unifies the POLLEN-OS layers into one top-level readiness view: core mesh, proof dashboard, Mission Assistant, Android Capability Readiness, Local AI / Private Memory readiness, Spatial Mesh, Drone / Robotics Bridge, and Alpha 8 investor/demo readiness.
 
 This is dashboard/readiness only. It does not add new permissions, runtime dependencies, autonomous control, Spatial Mesh activation, or robot/drone control.
+
+### Alpha 7.4 — Investor Demo Mode Readiness
+
+Alpha 7.4 adds Investor Demo Mode readiness. It describes the safest demo flow and frames POLLEN-OS as a private AI operating layer for Android.
+
+This is readiness/reporting only. It does not add new runtime capabilities, permissions, autonomous control, Spatial Mesh activation, or robot/drone control.
