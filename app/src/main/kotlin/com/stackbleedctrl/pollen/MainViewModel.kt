@@ -4453,6 +4453,28 @@ Safety: Readiness only — no personal data captured
 """.trim()
     }
 
+    private fun operatingLayerDashboardBlock(): String {
+        val coreMesh = when {
+            state.taskRouteReady && state.trustedPeerLabel.isNotBlank() -> "Active — trusted route ready"
+            state.peerCount > 0 -> "Active — peer visible"
+            state.trustedPeerLabel.isNotBlank() -> "Waiting — trusted peer remembered, live route needed"
+            else -> "Waiting — no active peer contact"
+        }
+
+        return """
+OPERATING LAYER DASHBOARD
+-------------------------
+Core mesh: $coreMesh
+Proof dashboard: Active
+Mission Assistant: Advisory only
+Android capabilities: Readiness only
+Local AI / Private Memory: Planned / inactive
+Spatial Mesh: Planned / inactive
+Drone / Robotics Bridge: Planned / inactive
+Investor demo readiness: Building toward Alpha 8
+""".trim()
+    }
+
     private fun refreshMissionAssistantUiState() {
         val summary = missionAssistantWhatHappenedLines()
             .take(3)
@@ -4916,6 +4938,8 @@ ${missionAssistantBlock()}
 ${androidCapabilityReadinessBlock()}
 
 ${localAiPrivateMemoryReadinessBlock()}
+
+${operatingLayerDashboardBlock()}
 
 ALPHA ROADMAP
 -------------

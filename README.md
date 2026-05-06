@@ -201,3 +201,9 @@ This is readiness/reporting only. It does not enable new permissions, services, 
 Alpha 7.2 adds readiness reporting for local AI and private memory as future POLLEN-OS operating-layer capabilities.
 
 This is readiness/reporting only. It does not add a model runtime, model files, vector database, cloud services, new permissions, or personal data capture. Future memory features require explicit user consent before any memory capture.
+
+### Alpha 7.3 — Operating Layer Dashboard
+
+Alpha 7.3 adds an Operating Layer Dashboard that unifies the POLLEN-OS layers into one top-level readiness view: core mesh, proof dashboard, Mission Assistant, Android Capability Readiness, Local AI / Private Memory readiness, Spatial Mesh, Drone / Robotics Bridge, and Alpha 8 investor/demo readiness.
+
+This is dashboard/readiness only. It does not add new permissions, runtime dependencies, autonomous control, Spatial Mesh activation, or robot/drone control.
