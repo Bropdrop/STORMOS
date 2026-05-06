@@ -219,3 +219,13 @@ This is readiness/reporting only. It does not add new runtime capabilities, perm
 Alpha 7.5 adds the Alpha 8 Launch Checklist and recommended demo script. It defines the pre-Alpha-8 proof gates: trusted route, coordinate request/approval, coordinate decrypt proof, NAV distance + bearing, mission message, ACK, honest relay wording, Mission Assistant, Operating Layer Dashboard, Android Capability Readiness, Local AI / Private Memory readiness, Spatial Mesh readiness, Drone / Robotics Bridge readiness, and Investor Demo Mode.
 
 This is readiness/reporting only. It does not add runtime dependencies, new permissions, autonomous control, Spatial Mesh activation, or robot/drone control.
+
+### Alpha 8.0 — Investor Demo Operating Layer
+
+Alpha 8.0 packages POLLEN-OS as an investor/demo operating-layer build.
+
+This build frames POLLEN-OS as a private AI operating layer for Android, with the current proof base focused on trusted Android mesh coordination, peer-to-peer encryption, consent-gated coordinates, NAV proof, mission messages, ACK proof, relay audit wording, Mission Assistant advisory summaries, Android Capability Readiness, Local AI / Private Memory readiness, Spatial Mesh readiness, and Drone / Robotics Bridge readiness.
+
+Alpha 8.0 is packaging and demo-readiness work. It does not add new permissions, runtime dependencies, local model runtime, camera/ARCore activation, Spatial Mesh capture, autonomous command execution, or robot/drone control.
+
+Safety: POLLEN-OS remains alpha software. It is advisory only, human-controlled, and not for emergency, medical, life-safety, or production operations.

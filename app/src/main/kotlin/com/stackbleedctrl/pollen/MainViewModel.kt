@@ -4535,6 +4535,26 @@ Alpha 8 gate:
 """.trim()
     }
 
+    private fun alpha8InvestorDemoOperatingLayerBlock(): String {
+        return """
+ALPHA 8 INVESTOR DEMO OPERATING LAYER
+-------------------------------------
+Demo identity: Private AI operating layer for Android
+Current proof base: Trusted Android mesh + mission proof audit
+Core substrate: Peer-to-peer encryption, trusted route, consent-gated coordinates, NAV proof, mission message, ACK proof, relay audit
+Assistant layer: Mission Assistant advisory summaries
+Android layer: Capability readiness without new permissions
+AI layer: Local AI / Private Memory readiness, no data capture active
+Spatial layer: Spatial Mesh planned / inactive
+Robotics layer: Drone / Robotics Bridge planned / inactive
+Demo status: Ready to package for Alpha 8 field/demo review
+Safety: Alpha software — advisory only, human remains in control
+
+Investor framing:
+POLLEN-OS turns ordinary Android devices into a private, trusted, off-grid operating layer. The current demo proves the core coordination substrate and shows the roadmap toward Android-native AI, private memory, Spatial Mesh, and human-approved drone/robotics participation.
+""".trim()
+    }
+
     private fun refreshMissionAssistantUiState() {
         val summary = missionAssistantWhatHappenedLines()
             .take(3)
@@ -5004,6 +5024,8 @@ ${operatingLayerDashboardBlock()}
 ${investorDemoModeBlock()}
 
 ${alpha8LaunchChecklistBlock()}
+
+${alpha8InvestorDemoOperatingLayerBlock()}
 
 ALPHA ROADMAP
 -------------
