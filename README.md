@@ -195,3 +195,9 @@ Safety: POLLEN-OS alpha builds are not for emergency, medical, life-safety, or p
 Alpha 7.1 adds Android Capability Readiness reporting for background service state, Nearby mesh, location consent, notification access, call screening, local model, private memory, NFC mission tags, Spatial Mesh, and Drone / Robotics Bridge.
 
 This is readiness/reporting only. It does not enable new permissions, services, local model runtime, call screening, notification listener access, camera, ARCore, drone control, robotics control, or autonomous command execution.
+
+### Alpha 7.2 — Local AI / Private Memory Readiness
+
+Alpha 7.2 adds readiness reporting for local AI and private memory as future POLLEN-OS operating-layer capabilities.
+
+This is readiness/reporting only. It does not add a model runtime, model files, vector database, cloud services, new permissions, or personal data capture. Future memory features require explicit user consent before any memory capture.

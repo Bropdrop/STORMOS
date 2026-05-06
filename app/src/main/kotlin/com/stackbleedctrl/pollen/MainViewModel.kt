@@ -4438,6 +4438,21 @@ Mode: Readiness only — no new permissions requested in this build
 """.trim()
     }
 
+    private fun localAiPrivateMemoryReadinessBlock(): String {
+        return """
+LOCAL AI / PRIVATE MEMORY READINESS
+-----------------------------------
+Local model runtime: Planned
+On-device inference: Planned
+Private memory store: Planned
+Memory sync: Local/trusted mesh only — planned
+Cloud dependency: None required for planned mode
+User consent: Required before memory capture
+Data capture: Not active in this build
+Safety: Readiness only — no personal data captured
+""".trim()
+    }
+
     private fun refreshMissionAssistantUiState() {
         val summary = missionAssistantWhatHappenedLines()
             .take(3)
@@ -4899,6 +4914,8 @@ ${directMessageAckProofBlock()}
 ${missionAssistantBlock()}
 
 ${androidCapabilityReadinessBlock()}
+
+${localAiPrivateMemoryReadinessBlock()}
 
 ALPHA ROADMAP
 -------------
