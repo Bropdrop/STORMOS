@@ -213,3 +213,9 @@ This is dashboard/readiness only. It does not add new permissions, runtime depen
 Alpha 7.4 adds Investor Demo Mode readiness. It describes the safest demo flow and frames POLLEN-OS as a private AI operating layer for Android.
 
 This is readiness/reporting only. It does not add new runtime capabilities, permissions, autonomous control, Spatial Mesh activation, or robot/drone control.
+
+### Alpha 7.5 — Alpha 8 Launch Checklist
+
+Alpha 7.5 adds the Alpha 8 Launch Checklist and recommended demo script. It defines the pre-Alpha-8 proof gates: trusted route, coordinate request/approval, coordinate decrypt proof, NAV distance + bearing, mission message, ACK, honest relay wording, Mission Assistant, Operating Layer Dashboard, Android Capability Readiness, Local AI / Private Memory readiness, Spatial Mesh readiness, Drone / Robotics Bridge readiness, and Investor Demo Mode.
+
+This is readiness/reporting only. It does not add runtime dependencies, new permissions, autonomous control, Spatial Mesh activation, or robot/drone control.

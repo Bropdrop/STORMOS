@@ -4496,6 +4496,45 @@ Best demo flow:
 """.trim()
     }
 
+    private fun alpha8LaunchChecklistBlock(): String {
+        return """
+ALPHA 8 LAUNCH CHECKLIST
+------------------------
+Required before Alpha 8:
+- Two-phone trusted route confirmed
+- Coordinate request/approval proven
+- Coordinate decrypt proof visible
+- NAV distance + bearing visible
+- Mission message sent/received
+- ACK confirmed
+- Relay wording honest
+- Operating Layer Dashboard visible
+- Mission Assistant advisory visible
+- Spatial Mesh marked planned/inactive
+- Drone / Robotics Bridge marked planned/inactive
+- Android Capability Readiness visible
+- Local AI / Private Memory readiness visible
+- Investor Demo Mode flow visible
+
+Recommended Alpha 8 demo script:
+1. Install same APK on two Android phones
+2. Start Brain on both phones
+3. Confirm trusted peer route and peer-to-peer encryption
+4. Request coordinates from Phone A
+5. Approve coordinate share on Phone B
+6. Confirm Coordinate decrypt proof and NAV distance + bearing
+7. Send direct mission message
+8. Confirm ACK
+9. Export tester logs from both phones
+10. Show Proof Dashboard, Mission Assistant, Operating Layer Dashboard, and Investor Demo Mode
+
+Alpha 8 gate:
+- PASS when trust, coordinate proof, NAV, message, ACK, and dashboards are visible
+- PARTIAL when core route works but proof gaps remain
+- WAIT when trusted route is not established
+""".trim()
+    }
+
     private fun refreshMissionAssistantUiState() {
         val summary = missionAssistantWhatHappenedLines()
             .take(3)
@@ -4963,6 +5002,8 @@ ${localAiPrivateMemoryReadinessBlock()}
 ${operatingLayerDashboardBlock()}
 
 ${investorDemoModeBlock()}
+
+${alpha8LaunchChecklistBlock()}
 
 ALPHA ROADMAP
 -------------
