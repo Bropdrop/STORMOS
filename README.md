@@ -229,3 +229,14 @@ This build frames POLLEN-OS as a private AI operating layer for Android, with th
 Alpha 8.0 is packaging and demo-readiness work. It does not add new permissions, runtime dependencies, local model runtime, camera/ARCore activation, Spatial Mesh capture, autonomous command execution, or robot/drone control.
 
 Safety: POLLEN-OS remains alpha software. It is advisory only, human-controlled, and not for emergency, medical, life-safety, or production operations.
+
+### Alpha 8.1 — Stale Route Recovery Guidance
+
+Alpha 8.1 adds live route recovery guidance to tester exports.
+
+This clarifies the difference between a remembered trusted peer and an active trusted route. A device may remember a trusted peer and key, but task sending still requires an active Nearby send channel.
+
+The export now gives recovery steps when peer count is zero, route ready is false, or the trusted peer send channel is stale:
+start Brain on both phones, keep devices nearby, confirm Bluetooth/Location/permissions, wait for peer count and fresh route readiness, then retry coordinate/message tests.
+
+This is diagnostic/export guidance only. It does not change mesh transport, crypto, packet formats, Nearby behavior, coordinate consent, ACK logic, relay logic, permissions, Spatial Mesh activation, or robot/drone control.

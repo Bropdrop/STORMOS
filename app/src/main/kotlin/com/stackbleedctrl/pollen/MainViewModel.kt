@@ -4555,6 +4555,49 @@ POLLEN-OS turns ordinary Android devices into a private, trusted, off-grid opera
 """.trim()
     }
 
+    private fun staleRouteRecoveryGuidanceBlock(): String {
+        val trustedPeer = state.trustedPeerLabel.ifBlank { "None" }
+        val selectedPeer = state.selectedPeerLabel.ifBlank { "None" }
+        val liveRoute = if (state.taskRouteReady) "Active" else "Unavailable"
+        val peerDiscovery = if (state.peerCount > 0) "Active — ${state.peerCount} peer(s) visible" else "No active peer contact"
+        val sendChannel = when {
+            state.taskRouteReady -> "Available"
+            state.peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) -> "Unavailable — trusted peer remembered but live channel is stale"
+            state.eventLog.any { it.contains("SEND_CHANNEL_STALE_TRUSTED_PEER", ignoreCase = true) } -> "Unavailable — stale trusted peer send channel observed"
+            else -> "Unknown / waiting"
+        }
+        val routeState = when {
+            state.taskRouteReady -> "PASS — live trusted route available"
+            trustedPeer != "None" && state.peerCount == 0 -> "WAIT — trusted peer remembered, live route not active"
+            trustedPeer != "None" -> "PARTIAL — trusted peer known, route still forming"
+            else -> "WAIT — no trusted peer route yet"
+        }
+
+        return """
+LIVE ROUTE RECOVERY
+-------------------
+Route state: $routeState
+Trusted peer remembered: $trustedPeer
+Selected peer: $selectedPeer
+Peer discovery: $peerDiscovery
+Live route: $liveRoute
+Send channel: $sendChannel
+Peer freshness: ${state.peerFreshnessLabel}
+Route ready: ${state.taskRouteReady}
+
+Recommended recovery:
+1. Start Brain on both phones
+2. Keep devices within 1–3 meters for 30–60 seconds
+3. Confirm Bluetooth, Location, and nearby permissions are enabled
+4. Wait for peer count > 0 and route ready = true before sending tasks
+5. If route stays stale, stop/start Brain on both phones
+6. Retry coordinate request only after peer freshness becomes Fresh
+
+Tester note:
+A remembered trusted peer is not the same as a live route. POLLEN-OS may remember the peer and key, but tasks still need an active Nearby send channel.
+""".trim()
+    }
+
     private fun refreshMissionAssistantUiState() {
         val summary = missionAssistantWhatHappenedLines()
             .take(3)
@@ -5026,6 +5069,8 @@ ${investorDemoModeBlock()}
 ${alpha8LaunchChecklistBlock()}
 
 ${alpha8InvestorDemoOperatingLayerBlock()}
+
+${staleRouteRecoveryGuidanceBlock()}
 
 ALPHA ROADMAP
 -------------
