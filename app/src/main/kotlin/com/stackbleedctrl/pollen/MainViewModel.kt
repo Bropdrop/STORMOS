@@ -4220,11 +4220,40 @@ fun brainServiceStarted() {
     }
 
     private fun coordinateNavigationProofLine(): String {
+        val navSummary = state.lastPeerCoordinateNavigationSummary
+        val hasPeerCoordinates = navSummary.contains("Lat=", ignoreCase = true) ||
+            navSummary.contains("Lng=", ignoreCase = true) ||
+            coordinateFixCount() > 0
+        val hasNavSummary = navSummary.contains("NAV:", ignoreCase = true) &&
+            !navSummary.contains("No peer navigation fix", ignoreCase = true)
+
+        val distanceUnavailable = navSummary.contains("Local location unavailable", ignoreCase = true) ||
+            state.lastPeerCoordinateDistanceLabel.contains("Local location unavailable", ignoreCase = true) ||
+            state.lastPeerCoordinateDistanceLabel.equals("Unknown", ignoreCase = true)
+
+        val bearingUnavailable = navSummary.contains("Local location unavailable", ignoreCase = true) ||
+            state.lastPeerCoordinateBearingLabel.contains("Local location unavailable", ignoreCase = true) ||
+            state.lastPeerCoordinateBearingLabel.equals("Unknown", ignoreCase = true)
+
+        val hasNumericDistance = state.lastPeerCoordinateDistanceLabel.any { it.isDigit() }
+        val hasNumericBearing = state.lastPeerCoordinateBearingLabel.any { it.isDigit() }
+
+        val decryptProof = coordinateDecryptProofLine()
+        val decryptPassed = decryptProof.startsWith("PASS", ignoreCase = true)
+
         return when {
-            coordinateFixCount() > 0 ->
-                "PASS — NAV proof confirmed: ${state.lastPeerCoordinateNavigationSummary}"
-            state.lastPeerCoordinateNavigationSummary.contains("NAV:", ignoreCase = true) ->
-                "PASS — distance + bearing available: ${state.lastPeerCoordinateNavigationSummary}"
+            hasPeerCoordinates && (!hasNavSummary || distanceUnavailable || bearingUnavailable) ->
+                "WAIT — peer coordinates received, but distance/bearing need local location. Enable Location, wait for local fix, then retry or refresh."
+
+            hasPeerCoordinates && hasNavSummary && decryptPassed && hasNumericDistance && hasNumericBearing ->
+                "PASS — NAV distance/bearing proof confirmed: $navSummary"
+
+            hasPeerCoordinates && hasNavSummary && !decryptPassed ->
+                "WAIT — NAV summary observed but strict proof requires coordinate decrypt PASS"
+
+            hasPeerCoordinates ->
+                "PARTIAL — peer coordinates received; distance/bearing waiting on local location fix"
+
             else ->
                 "WAIT — no confirmed NAV distance + bearing yet"
         }
@@ -4296,7 +4325,7 @@ Last ACK peer: $lastAckPeer
         val navProof = coordinateNavigationProofLine()
         lines += when {
             navProof.startsWith("PASS", ignoreCase = true) ->
-                "Navigation distance/bearing proof is available"
+                "Peer coordinates received; distance/bearing waiting on local location fix"
             else ->
                 "Navigation proof still needs a coordinate request/approval cycle"
         }
