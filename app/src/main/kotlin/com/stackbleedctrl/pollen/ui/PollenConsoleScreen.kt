@@ -2128,40 +2128,42 @@ fun PollenConsoleScreen(
                 initiallyExpanded = false
             ) {
 
-                InfoLine("Recommended flow", "Start Brain → Check Compatibility → Run Demo Sequence")
+                InfoLine("Recommended flow", "Start Brain → Refresh Location → Request Coordinates → Send Message → ACK → Export")
                 InfoLine("Safe task", recommendedSafeTask)
                 InfoLine("Compatibility", compatibilityStatus)
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                GoldButton(
+                    text = if (fullTestRunning) "Full Mesh Test Running" else "Run Full Mesh Test",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRunFullMeshTest
+                )
+
+                GoldButton(
+                    text = if (demoSequenceRunning) "Demo Sequence $demoSequenceStep/$demoSequenceTotal" else "Run Demo Sequence",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRunDemoSequence
+                )
+
+                GoldButton(
+                    text = if (missionDemoRunning) "Mission Demo $missionDemoStep/$missionDemoTotal" else "Run Mission Demo",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRunMissionDemoSequence
+                )
+
+                GoldButton(
+                    text = if (alphaVerifyRunning) "Alpha Verification $alphaVerifyStep/$alphaVerifyTotal" else "Run Alpha Verification",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRunAlphaVerification
+                )
+
+                GoldButton(
+                    text = if (rangeProbeRunning) "Range Probe $rangeProbeSent/$rangeProbeTotal" else "Run Range Probe",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onRunRangeProbe
+                )
             }
-
-            GoldButton(
-                text = if (fullTestRunning) "Full Mesh Test Running" else "Run Full Mesh Test",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onRunFullMeshTest
-            )
-
-            GoldButton(
-                text = if (demoSequenceRunning) "Demo Sequence $demoSequenceStep/$demoSequenceTotal" else "Run Demo Sequence",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onRunDemoSequence
-            )
-
-            GoldButton(
-                text = if (missionDemoRunning) "Mission Demo $missionDemoStep/$missionDemoTotal" else "Run Mission Demo",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onRunMissionDemoSequence
-            )
-
-            GoldButton(
-                text = if (alphaVerifyRunning) "Alpha Verification $alphaVerifyStep/$alphaVerifyTotal" else "Run Alpha Verification",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onRunAlphaVerification
-            )
-
-            GoldButton(
-                text = if (rangeProbeRunning) "Range Probe $rangeProbeSent/$rangeProbeTotal" else "Run Range Probe",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onRunRangeProbe
-            )
 
             GoldButton(
                 text = "Export Tester Log",
