@@ -1600,7 +1600,7 @@ fun PollenConsoleScreen(
 
 
             CollapsiblePanel(
-                title = "ENGINEERING CONSOLE",
+                title = "ENGINEERING CONSOLE — INTERNAL",
                 initiallyExpanded = false
             ) {
                 InfoLine("Mode", "Advanced controls and logs")
@@ -2184,7 +2184,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "MANUAL TASKS",
+                title = "DEVELOPER DIAGNOSTICS — INTERNAL",
                 initiallyExpanded = false
             ) {
 
