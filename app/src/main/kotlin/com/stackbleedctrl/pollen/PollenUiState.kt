@@ -157,7 +157,7 @@ data class PollenUiState(
     val trustedRerouteLastBandLabel: String = "No relay score",
     val trustedRerouteLastDecisionLabel: String = "Not evaluated",
 
-    val buildLabel: String = "Alpha 10.2-spatial-scan-proof-card",
+    val buildLabel: String = "Alpha 10.4-reliable-mission-ack-proof",
     val missionAssistantStatusLabel: String = "Advisory only — human remains in control",
     val missionAssistantConfidenceLabel: String = "Low",
     val missionAssistantSummaryLabel: String = "Waiting for field data",

@@ -3189,23 +3189,26 @@ fun brainServiceStarted() {
         }
 
         val basePacket = createTaskPacket(AlphaTaskType.FIELD_NOTE)
-        val ackId = basePacket.taskId
+        val ackTargetId = latestReceivedMissionMessageId()
+            .ifBlank { latestPendingMissionMessageId() }
+            .ifBlank { basePacket.taskId }
         val packet = basePacket.copy(
-            payload = "MISSION_ACK|id=$ackId|body=$safeMessage"
-        )
+            payload = "MISSION_ACK|id=$ackTargetId|body=$safeMessage",
+            encryptionMode = "none"
+        ).encryptPayload(outboundPeerKeyMaterial())
 
         viewModelScope.launch {
-            appendDebug("mission ACK send attempt: task=$ackId body=$safeMessage")
-            logEvent("MISSION_ACK_SEND_ATTEMPT: task=$ackId · body=$safeMessage")
+            appendDebug("mission ACK send attempt: id=$ackTargetId packet=${basePacket.taskId} body=$safeMessage")
+            logEvent("MISSION_ACK_SEND_ATTEMPT: id=$ackTargetId · packet=${basePacket.taskId} · body=$safeMessage")
 
             val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
 
-            appendDebug("mission ACK sent=$sent task=$ackId body=$safeMessage")
-            logEvent("MISSION_ACK_SENT: task=$ackId · body=$safeMessage · sent=$sent")
+            appendDebug("mission ACK sent=$sent id=$ackTargetId packet=${basePacket.taskId} body=$safeMessage")
+            logEvent("MISSION_ACK_SENT: id=$ackTargetId · packet=${basePacket.taskId} · body=$safeMessage · sent=$sent")
 
             if (sent) {
-                logEvent("MISSION_ACK_CONFIRMED: body=$safeMessage · at=${System.currentTimeMillis()}")
-                appendDebug("mission ACK confirmed locally: body=$safeMessage")
+                logEvent("MISSION_ACK_SEND_CONFIRMED: id=$ackTargetId · packet=${basePacket.taskId} · body=$safeMessage · at=${System.currentTimeMillis()}")
+                appendDebug("mission ACK send confirmed locally: id=$ackTargetId body=$safeMessage")
 
                 runAi(
                     AiSignal(
@@ -3978,6 +3981,67 @@ fun brainServiceStarted() {
     }
 
 
+
+    private fun extractMissionId(line: String, marker: String): String {
+        if (!line.contains(marker, ignoreCase = true)) return ""
+        return line.substringAfter("id=", "")
+            .substringAfter("task=", "")
+            .substringBefore(" ·")
+            .substringBefore("|")
+            .substringBefore(" ")
+            .trim()
+    }
+
+    private fun latestSentMissionMessageId(): String {
+        return state.eventLog.asReversed()
+            .firstOrNull {
+                it.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) ||
+                    it.contains("MISSION_MESSAGE_SEND_ATTEMPT:", ignoreCase = true)
+            }
+            ?.substringAfter("task=", "")
+            ?.substringBefore(" ·")
+            ?.substringBefore(" ")
+            ?.trim()
+            .orEmpty()
+    }
+
+    private fun latestReceivedMissionMessageId(): String {
+        val fromTasks = state.tasks.asReversed()
+            .mapNotNull { task ->
+                task.result?.takeIf { it.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) }
+            }
+            .firstOrNull()
+            ?.let { extractMissionId(it, "MISSION_MESSAGE_RECEIVED:") }
+            .orEmpty()
+
+        if (fromTasks.isNotBlank()) return fromTasks
+
+        return state.eventLog.asReversed()
+            .firstOrNull { it.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) }
+            ?.let { extractMissionId(it, "MISSION_MESSAGE_RECEIVED:") }
+            .orEmpty()
+    }
+
+    private fun latestPendingMissionMessageId(): String {
+        return state.eventLog.asReversed()
+            .firstOrNull { it.contains("MISSION_ACK_PENDING:", ignoreCase = true) }
+            ?.substringAfter("task=", "")
+            ?.substringBefore(" ·")
+            ?.substringBefore(" ")
+            ?.trim()
+            .orEmpty()
+    }
+
+    private fun hasMissionAckReceivedFor(messageId: String): Boolean {
+        if (messageId.isBlank()) return false
+
+        return state.tasks.any { task ->
+            task.result?.contains("MISSION_ACK_RECEIVED: id=$messageId", ignoreCase = true) == true
+        } || state.eventLog.any { event ->
+            event.contains("MISSION_ACK_RECEIVED: id=$messageId", ignoreCase = true)
+        }
+    }
+
     private fun missionMessageCount(): Int {
         return state.tasks.count { task ->
             val result = task.result.orEmpty()
@@ -4005,9 +4069,7 @@ fun brainServiceStarted() {
 
     private fun isConfirmedMissionAckProof(line: String): Boolean {
         return line.contains("MISSION_ACK_RECEIVED", ignoreCase = true) ||
-            line.contains("MISSION_ACK_CONFIRMED", ignoreCase = true) ||
             line.contains("DIRECT_MESSAGE_ACK_CONFIRMED", ignoreCase = true) ||
-            line.contains("ACK_CONFIRMED", ignoreCase = true) ||
             line.contains("FIELD_REPORT_ACK", ignoreCase = true) ||
             line.contains("CHECKIN_OK", ignoreCase = true)
     }
@@ -4103,16 +4165,14 @@ fun brainServiceStarted() {
 
     private fun missionAckTimeoutCount(): Int {
         val deadline = latestMissionAckPendingDeadline() ?: return 0
-        val hasAck = missionAckCount() > 0 ||
-            state.eventLog.any { it.contains("MISSION_ACK_CONFIRMED:", ignoreCase = true) }
+        val hasAck = missionAckCount() > 0
 
         return if (!hasAck && System.currentTimeMillis() > deadline) 1 else 0
     }
 
     private fun missionAckNextActionLine(): String {
         val deadline = latestMissionAckPendingDeadline()
-        val hasAck = missionAckCount() > 0 ||
-            state.eventLog.any { it.contains("MISSION_ACK_CONFIRMED:", ignoreCase = true) }
+        val hasAck = missionAckCount() > 0
 
         return when {
             hasAck ->
@@ -4138,8 +4198,7 @@ fun brainServiceStarted() {
 
     private fun missionAckPolicyStatusLine(): String {
         val deadline = latestMissionAckPendingDeadline()
-        val hasAck = missionAckCount() > 0 ||
-            state.eventLog.any { it.contains("MISSION_ACK_CONFIRMED:", ignoreCase = true) }
+        val hasAck = missionAckCount() > 0
 
         return when {
             hasAck -> "ACK_CONFIRMED - mission ACK observed"
@@ -4350,8 +4409,7 @@ Last ACK peer: $lastAckPeer
         val actions = mutableListOf<String>()
         val decryptProof = coordinateDecryptProofLine()
         val navProof = coordinateNavigationProofLine()
-        val ackConfirmed = missionAckCount() > 0 ||
-            missionAckPolicyStatusLine().contains("ACK_CONFIRMED", ignoreCase = true)
+        val ackConfirmed = missionAckCount() > 0
 
         if (!state.taskRouteReady || state.trustedPeerLabel.isBlank()) {
             actions += "Start Brain on both phones and wait for trusted route readiness"
@@ -4723,29 +4781,37 @@ A remembered trusted peer is not the same as a live route. POLLEN-OS may remembe
     }
 
     private fun directMessageAckProofVerdict(): String {
+        val sentMessageId = latestSentMissionMessageId()
+        val receivedMessageId = latestReceivedMissionMessageId()
+        val proofMessageId = sentMessageId.ifBlank { receivedMessageId }
+
         val messageSent = state.eventLog.any {
             it.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) &&
                 it.contains("sent=true", ignoreCase = true)
         }
         val messageReceived = state.tasks.any {
             it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true
+        } || state.eventLog.any {
+            it.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true)
         }
         val ackSent = state.eventLog.any {
             it.contains("MISSION_ACK_SENT:", ignoreCase = true) &&
                 it.contains("sent=true", ignoreCase = true)
         }
-        val ackReceived = missionAckCount() > 0 ||
-            state.eventLog.any { it.contains("MISSION_ACK_CONFIRMED:", ignoreCase = true) }
+        val matchingAckReceived = hasMissionAckReceivedFor(proofMessageId)
+        val ackReceived = matchingAckReceived || missionAckCount() > 0
 
         return when {
+            proofMessageId.isNotBlank() && matchingAckReceived ->
+                "PASS — DIRECT MESSAGE + MATCHING ACK CONFIRMED"
             messageReceived && ackReceived ->
                 "PASS — DIRECT MESSAGE + ACK CONFIRMED"
             messageSent && ackSent && ackReceived ->
                 "PASS — SENT MESSAGE + ACK CONFIRMED"
             messageSent && ackSent ->
                 "PARTIAL — MESSAGE + ACK SENT; VERIFY RECEIVING PHONE EXPORT"
-            messageSent ->
-                "PARTIAL — MESSAGE SENT; WAITING FOR ACK PROOF"
+            messageSent || messageReceived ->
+                "PARTIAL — MESSAGE OBSERVED; WAITING FOR ACK PROOF"
             else ->
                 "NOT TESTED — send direct mission message and ACK"
         }
@@ -4756,8 +4822,7 @@ A remembered trusted peer is not the same as a live route. POLLEN-OS may remembe
         val messageReceived = latestProofLine("MISSION_MESSAGE_RECEIVED:")
         val rawAckSent = latestProofLine("MISSION_ACK_SENT:", "MISSION_ACK_SEND_ATTEMPT:")
         val rawAckReceived = latestProofLine("MISSION_ACK_RECEIVED:", "MISSION_ACK_CONFIRMED:")
-        val ackConfirmed = missionAckCount() > 0 ||
-            missionAckPolicyStatusLine().contains("ACK_CONFIRMED", ignoreCase = true)
+        val ackConfirmed = missionAckCount() > 0
         val ackSent = if (rawAckSent == "None" && ackConfirmed) {
             "ACK_CONFIRMED — mission ACK observed; explicit sent event unavailable"
         } else {
@@ -4969,34 +5034,54 @@ ACK policy: ${missionAckPolicyStatusLine()}
         val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true) ||
                 state.encryptionModeLabel.contains("Active", ignoreCase = true)
         val navReady = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")
-        val messageReady = missionMessageCount() > 0 || missionAckCount() > 0
+        val messageReady = missionMessageCount() > 0 || missionMessageSentCount() > 0
+        val ackReady = missionAckCount() > 0
 
         return when {
-            peerReady && trustReady && routeReady && keyReady && navReady && messageReady -> "PASS — FIELD READY"
-            peerReady && trustReady && routeReady && keyReady -> "PARTIAL — MESH READY, NAV/MESSAGE TEST NEEDED"
-            peerReady && trustReady -> "PARTIAL — TRUST READY, ROUTE TEST NEEDED"
-            peerReady -> "PARTIAL — PEER SEEN, TRUST TEST NEEDED"
-            else -> "FAIL — NO PEER CONTACT YET"
+            peerReady && trustReady && routeReady && keyReady && navReady && messageReady && ackReady ->
+                "PASS — FULL TWO-PHONE FIELD PROOF"
+            peerReady && trustReady && routeReady && keyReady && navReady && messageReady ->
+                "PASS — CORE FIELD READY"
+            peerReady && trustReady && routeReady && keyReady ->
+                "PARTIAL — MESH READY, NAV/MESSAGE TEST NEEDED"
+            peerReady && trustReady ->
+                "PARTIAL — TRUST READY, ROUTE TEST NEEDED"
+            peerReady ->
+                "PARTIAL — PEER SEEN, TRUST TEST NEEDED"
+            else ->
+                "FAIL — NO PEER CONTACT YET"
         }
     }
 
     private fun testerReadinessReason(): String {
         val missing = mutableListOf<String>()
 
-        if (state.peerCount <= 0) missing += "peer discovery"
-        if (state.trustedPeerLabel.isBlank()) missing += "trusted peer"
-        if (!state.taskRouteReady) missing += "task route"
-        if (
-            !state.keyModeLabel.contains("Active", ignoreCase = true) &&
-            !state.encryptionModeLabel.contains("Active", ignoreCase = true)
-        ) missing += "active encryption"
-        if (!state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")) missing += "coordinate navigation"
-        if (missionMessageCount() <= 0 && missionAckCount() <= 0) missing += "mission message or ACK"
+        val peerReady = state.peerCount > 0
+        val trustReady = state.trustedPeerLabel.isNotBlank()
+        val routeReady = state.taskRouteReady
+        val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true) ||
+                state.encryptionModeLabel.contains("Active", ignoreCase = true)
+        val navReady = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")
+        val messageReady = missionMessageCount() > 0 || missionMessageSentCount() > 0
+        val ackReady = missionAckCount() > 0
 
-        return if (missing.isEmpty()) {
-            "All core tester checks passed. This device is ready for public field testing."
-        } else {
-            "Missing or unverified: ${missing.joinToString(", ")}."
+        if (!peerReady) missing += "peer discovery"
+        if (!trustReady) missing += "trusted peer"
+        if (!routeReady) missing += "task route"
+        if (!keyReady) missing += "active encryption"
+        if (!navReady) missing += "coordinate navigation"
+        if (!messageReady) missing += "mission message"
+        if (!ackReady) missing += "mission ACK"
+
+        return when {
+            peerReady && trustReady && routeReady && keyReady && navReady && messageReady && ackReady ->
+                "Full two-phone proof passed: trust, route, encryption, NAV, mission message, and ACK are confirmed."
+            peerReady && trustReady && routeReady && keyReady && navReady && messageReady ->
+                "Core field proof passed: trust, route, encryption, NAV, and mission message are confirmed. ACK proof still needed for full two-phone field proof."
+            missing.isEmpty() ->
+                "Core checks passed, but relay proof still requires a three-phone test."
+            else ->
+                "Missing or unverified: ${missing.joinToString(", ")}."
         }
     }
 
