@@ -314,6 +314,50 @@ fun TesterQuickStartCard(
 
 
 
+
+@Composable
+fun LocalSpatialScanReadinessCard(
+    lastPeerCoordinateNavigationSummary: String,
+    lastPeerCoordinateDistanceLabel: String,
+    lastPeerCoordinateBearingLabel: String,
+    seekBleContactCount: Int
+) {
+    val navReady = lastPeerCoordinateNavigationSummary.startsWith("NAV:") &&
+        lastPeerCoordinateDistanceLabel.any { it.isDigit() } &&
+        lastPeerCoordinateBearingLabel.any { it.isDigit() }
+
+    val scanStatus = when {
+        navReady && seekBleContactCount > 0 -> "READINESS SIGNALS PRESENT"
+        navReady -> "NAV PROOF READY"
+        seekBleContactCount > 0 -> "BLE / SEEK SIGNAL READY"
+        else -> "PLANNED / PERMISSION-GATED"
+    }
+
+    val scanReason = when {
+        navReady && seekBleContactCount > 0 -> "NAV proof and BLE/SEEK contact data are available for future spatial scan planning"
+        navReady -> "Distance and bearing proof are available for future spatial scan alignment"
+        seekBleContactCount > 0 -> "BLE/SEEK contact signal is available for future spatial context"
+        else -> "Local scan layer is planned but not active in this build"
+    }
+
+    PremiumPanel {
+        SectionTitle("LOCAL SPATIAL SCAN")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Status", scanStatus)
+        InfoLine("Reason", scanReason)
+        InfoLine("Camera", "Not enabled")
+        InfoLine("Depth", "Device-dependent · not checked")
+        InfoLine("ARCore", "Planned · not active")
+        InfoLine("Motion sensors", "Planned · readiness only")
+        InfoLine("Local scan mode", "Preview only")
+        InfoLine("Shared mesh map", "Planned · not active")
+        InfoLine("Policy", "No camera, AR, lidar, or sensor activation in this build")
+    }
+}
+
+
 @Composable
 fun ExportVerificationSnapshotCard(
     lastPeerCoordinateNavigationSummary: String,
@@ -1828,6 +1872,13 @@ fun PollenConsoleScreen(
                 seekBleScannerLabel = seekBleScannerLabel,
                 seekBleContactCount = seekBleContactCount,
                 droneRoboticsBridgeLabel = "Planned / inactive"
+            )
+
+            LocalSpatialScanReadinessCard(
+                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
+                lastPeerCoordinateDistanceLabel = lastPeerCoordinateDistanceLabel,
+                lastPeerCoordinateBearingLabel = lastPeerCoordinateBearingLabel,
+                seekBleContactCount = seekBleContactCount
             )
 
             PeerRadarPreviewCard(
