@@ -313,6 +313,46 @@ fun TesterQuickStartCard(
 
 
 
+
+@Composable
+fun ExportVerificationSnapshotCard(
+    lastPeerCoordinateNavigationSummary: String,
+    lastPeerCoordinateDistanceLabel: String,
+    lastPeerCoordinateBearingLabel: String,
+    seekBleScannerLabel: String,
+    seekBleContactCount: Int
+) {
+    val navExportStatus = if (
+        lastPeerCoordinateNavigationSummary.startsWith("NAV:") &&
+        lastPeerCoordinateDistanceLabel.any { it.isDigit() } &&
+        lastPeerCoordinateBearingLabel.any { it.isDigit() }
+    ) {
+        "READY · distance + bearing captured"
+    } else {
+        "WAIT · request location proof"
+    }
+
+    val seekExportStatus = when {
+        seekBleContactCount > 0 -> "READY · $seekBleContactCount contact(s) captured"
+        seekBleScannerLabel.contains("active", ignoreCase = true) ||
+            seekBleScannerLabel.contains("scanning", ignoreCase = true) -> "READY · scanner state captured"
+        else -> "READY · inactive state captured"
+    }
+
+    PremiumPanel {
+        SectionTitle("EXPORT PROOF SNAPSHOT")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Tricorder/Radar", "Included in tester log")
+        InfoLine("NAV proof", navExportStatus)
+        InfoLine("BLE / SEEK", seekExportStatus)
+        InfoLine("Safety policy", "Preview-only policy captured")
+        InfoLine("Tester action", "Export log after each field run")
+    }
+}
+
+
 @Composable
 fun PeerRadarPreviewCard(
     peerCount: Int,
@@ -1800,6 +1840,14 @@ fun PollenConsoleScreen(
                 lastPeerCoordinateFreshnessLabel = lastPeerCoordinateFreshnessLabel,
                 seekBleContactCount = seekBleContactCount,
                 relayForwardCount = relayForwardCount
+            )
+
+            ExportVerificationSnapshotCard(
+                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
+                lastPeerCoordinateDistanceLabel = lastPeerCoordinateDistanceLabel,
+                lastPeerCoordinateBearingLabel = lastPeerCoordinateBearingLabel,
+                seekBleScannerLabel = seekBleScannerLabel,
+                seekBleContactCount = seekBleContactCount
             )
 
             CollapsiblePanel(
