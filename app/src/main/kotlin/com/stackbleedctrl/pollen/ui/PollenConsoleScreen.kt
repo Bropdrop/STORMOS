@@ -319,6 +319,9 @@ fun PeerRadarPreviewCard(
     trustedPeerLabel: String,
     taskRouteReady: Boolean,
     lastPeerCoordinateNavigationSummary: String,
+    lastPeerCoordinateDistanceLabel: String,
+    lastPeerCoordinateBearingLabel: String,
+    lastPeerCoordinateFreshnessLabel: String,
     seekBleContactCount: Int,
     relayForwardCount: Int
 ) {
@@ -326,6 +329,14 @@ fun PeerRadarPreviewCard(
         "NAV FIX AVAILABLE"
     } else {
         "NO NAV FIX"
+    }
+
+    val radarLock = when {
+        lastPeerCoordinateNavigationSummary.startsWith("NAV:") &&
+            lastPeerCoordinateDistanceLabel.any { it.isDigit() } &&
+            lastPeerCoordinateBearingLabel.any { it.isDigit() } -> "LOCKED"
+        peerCount > 0 || seekBleContactCount > 0 -> "SEEKING"
+        else -> "NO CONTACT"
     }
 
     val radarStatus = when {
@@ -364,7 +375,11 @@ fun PeerRadarPreviewCard(
         InfoLine("Visible peers", peerCount.toString())
         InfoLine("Trusted peer", trustedPeerLabel.ifBlank { "None" })
         InfoLine("Route", if (taskRouteReady) "Ready" else "Waiting")
+        InfoLine("Radar lock", radarLock)
         InfoLine("Navigation", navStatus)
+        InfoLine("Distance", lastPeerCoordinateDistanceLabel)
+        InfoLine("Bearing", lastPeerCoordinateBearingLabel)
+        InfoLine("Freshness", lastPeerCoordinateFreshnessLabel)
         InfoLine("BLE / SEEK contacts", seekBleContactCount.toString())
         InfoLine("Relay forwards", relayForwardCount.toString())
         InfoLine("Policy", "Preview only · no map, camera, lidar, or sensor activation")
@@ -1780,6 +1795,9 @@ fun PollenConsoleScreen(
                 trustedPeerLabel = trustedPeerLabel,
                 taskRouteReady = taskRouteReady,
                 lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
+                lastPeerCoordinateDistanceLabel = lastPeerCoordinateDistanceLabel,
+                lastPeerCoordinateBearingLabel = lastPeerCoordinateBearingLabel,
+                lastPeerCoordinateFreshnessLabel = lastPeerCoordinateFreshnessLabel,
                 seekBleContactCount = seekBleContactCount,
                 relayForwardCount = relayForwardCount
             )
