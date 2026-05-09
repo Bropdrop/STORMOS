@@ -310,6 +310,21 @@ fun TesterQuickStartCard(
 }
 
 
+
+@Composable
+fun AlphaSafetyNoticeCard() {
+    PremiumPanel {
+        SectionTitle("ALPHA SAFETY NOTICE")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Use", "Testing and field validation only")
+        InfoLine("Limits", "Not for emergency, medical, rescue, or life-safety operations")
+        InfoLine("Control", "Human approval required for all field actions")
+    }
+}
+
+
 @Composable
 fun PrimaryActionsCard(
     connected: Boolean,
@@ -1153,7 +1168,7 @@ fun Phase3MissionLayerCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         GoldButton(
-            text = "Advanced · Clear Mission Group",
+            text = "Clear Mission Group",
             modifier = Modifier.fillMaxWidth(),
             onClick = onClearEphemeralMissionGroup
         )
@@ -1641,6 +1656,8 @@ fun PollenConsoleScreen(
                 onExportLogs = onExportLogs
             )
 
+            AlphaSafetyNoticeCard()
+
             CollapsiblePanel(
                 title = "FIELD PROOF DETAILS",
                 initiallyExpanded = false
@@ -2017,7 +2034,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GoldButton(
-                    text = "Advanced · Clear Mission Group",
+                    text = "Clear Mission Group",
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     onClearEphemeralMissionGroup()
