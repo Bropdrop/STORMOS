@@ -1766,17 +1766,17 @@ fun PollenConsoleScreen(
                 InfoLine("AI action", aiRecommendedAction)
             }
 
-            PremiumPanel {
-                SectionTitle("MISSION COMMAND")
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                InfoLine("Mission mode", missionModeLabel)
+            CollapsiblePanel(
+                title = "MISSION ADVISOR",
+                initiallyExpanded = false
+            ) {
+                InfoLine("Mode", missionModeLabel)
                 InfoLine("Readiness", "$missionReadinessScore/100 · $missionReadinessLabel")
-                InfoLine("Recommended", missionRecommendedAction)
+                InfoLine("Suggested next step", missionRecommendedAction)
                 InfoLine("Alert", missionAlertLabel)
                 InfoLine("Peer", selectedPeerLabel.ifBlank { "No selected peer" })
                 InfoLine("Encryption", encryptionModeLabel)
+                InfoLine("Control policy", "Human-approved actions only")
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -1789,7 +1789,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GoldButton(
-                    text = "Advanced · Run Recommended Action",
+                    text = "Run Suggested Action",
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     when {
@@ -2026,7 +2026,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GoldButton(
-                    text = "Advanced · Run Recommended Action",
+                    text = "Run Suggested Action",
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     when {
