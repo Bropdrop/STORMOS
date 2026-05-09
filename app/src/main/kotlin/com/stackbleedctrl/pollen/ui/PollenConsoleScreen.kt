@@ -320,9 +320,26 @@ fun TricorderReadinessPreviewCard(
     droneRoboticsBridgeLabel: String
 ) {
     val bleStatus = when {
-        seekBleScannerLabel.contains("active", ignoreCase = true) -> "FOUNDATION ACTIVE"
+        seekBleScannerLabel.contains("active", ignoreCase = true) ||
+            seekBleScannerLabel.contains("scanning", ignoreCase = true) -> "FOUNDATION ACTIVE"
         seekBleContactCount > 0 -> "CONTACT OBSERVED"
         else -> "READY / INACTIVE"
+    }
+
+    val tricorderStatus = when {
+        seekBleScannerLabel.contains("active", ignoreCase = true) ||
+            seekBleScannerLabel.contains("scanning", ignoreCase = true) ||
+            seekBleContactCount > 0 -> "FOUNDATION ACTIVE"
+        seekModeLabel.contains("active", ignoreCase = true) -> "PREVIEW READY"
+        else -> "PREVIEW READY"
+    }
+
+    val tricorderReason = when {
+        seekBleContactCount > 0 -> "BLE/SEEK contact observed · mesh proof layer available"
+        seekBleScannerLabel.contains("active", ignoreCase = true) ||
+            seekBleScannerLabel.contains("scanning", ignoreCase = true) -> "BLE/SEEK scanner active · sensor layers planned"
+        seekModeLabel.contains("active", ignoreCase = true) -> "SEEK mode active · peer radar preview available"
+        else -> "Mesh proof active · BLE/SEEK foundation available · sensors planned"
     }
 
     PremiumPanel {
@@ -330,6 +347,8 @@ fun TricorderReadinessPreviewCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        InfoLine("Status", tricorderStatus)
+        InfoLine("Reason", tricorderReason)
         InfoLine("Camera / visual layer", "Planned · permission-gated")
         InfoLine("Depth / AR layer", "Planned · device capability dependent")
         InfoLine("Motion sensors", "Planned · readiness only")
