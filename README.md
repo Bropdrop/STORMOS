@@ -240,3 +240,32 @@ The export now gives recovery steps when peer count is zero, route ready is fals
 start Brain on both phones, keep devices nearby, confirm Bluetooth/Location/permissions, wait for peer count and fresh route readiness, then retry coordinate/message tests.
 
 This is diagnostic/export guidance only. It does not change mesh transport, crypto, packet formats, Nearby behavior, coordinate consent, ACK logic, relay logic, permissions, Spatial Mesh activation, or robot/drone control.
+
+## Alpha 10.2: Local Spatial Scan Readiness
+
+Alpha 10.2 begins the Local Spatial Scan readiness layer for POLLEN-OS.
+
+This is readiness/reporting only. It does not activate camera capture, ARCore, lidar, maps, live sensor fusion, autonomous command execution, drone control, robotics control, or new runtime permissions.
+
+Visible HUD additions:
+
+- LOCAL SPATIAL SCAN card
+- Local scan status and reason
+- Camera shown as not enabled
+- Depth shown as device-dependent / not checked
+- ARCore shown as planned / not active
+- Motion sensors shown as planned / readiness only
+- Local scan mode shown as preview only
+- Shared mesh map shown as planned / not active
+- Compact proof card updated to Tricorder / Scan
+
+Tester export additions:
+
+- LOCAL SPATIAL SCAN section
+- Spatial scan status and reason
+- Camera / depth / ARCore / motion sensor readiness wording
+- Local scan mode preview-only wording
+- Shared mesh map planned / inactive wording
+- Safety policy confirming no camera, AR, lidar, or sensor activation
+
+Safety: Alpha 10.2 is for testing, readiness reporting, and product demonstration only. It is not for emergency, medical, rescue, life-safety, autonomous operations, or production deployment.

@@ -96,3 +96,43 @@ POLLEN-OS Spatial Mesh is planned as a future additive layer above trusted route
 Future camera, depth, ARCore, and sensor features will be capability-checked before activation. Depth support will depend on the specific Android device and supported APIs.
 
 Safety: POLLEN-OS alpha builds are not for emergency, medical, life-safety, or production operations.
+
+## Alpha 10.2 Local Spatial Scan Readiness Test
+
+Alpha 10.2 adds Local Spatial Scan readiness to the main HUD and tester export. This is preview/readiness only. It does not activate camera capture, ARCore, lidar, maps, live sensor fusion, autonomous actions, drone control, robotics control, or new runtime permissions.
+
+Recommended test flow:
+
+1. Install the latest Alpha 10.2 APK on two Android phones.
+2. Tap Start Brain on both phones.
+3. Confirm Compact Proof Cards show Tricorder / Scan.
+4. Trust the phone you recognize.
+5. Request peer location only when safe and approved.
+6. Confirm NAV proof appears with distance and bearing when available.
+7. Review LOCAL SPATIAL SCAN:
+   - Status
+   - Reason
+   - Camera
+   - Depth
+   - ARCore
+   - Motion sensors
+   - Local scan mode
+   - Shared mesh map
+   - Safety policy
+8. Review Peer Radar Preview and Tricorder Readiness.
+9. Tap Export Tester Log.
+10. Confirm exported log includes LOCAL SPATIAL SCAN.
+
+Expected export proof:
+
+- TESTER LOG includes LOCAL SPATIAL SCAN.
+- Export includes Local Spatial Scan status and reason.
+- Export confirms camera is not enabled.
+- Export confirms depth is device-dependent / not checked.
+- Export confirms ARCore is planned / not active.
+- Export confirms motion sensors are planned / readiness only.
+- Export confirms local scan mode is preview only.
+- Export confirms shared mesh map is planned / not active.
+- Export includes the safety policy: no camera, AR, lidar, or sensor activation in this build.
+
+Safety: Do not use Alpha 10.2 for emergency response, rescue, medical response, life safety, autonomous command execution, drone/robotics operations, or production deployment.
