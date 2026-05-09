@@ -311,6 +311,37 @@ fun TesterQuickStartCard(
 
 
 
+
+@Composable
+fun TricorderReadinessPreviewCard(
+    seekModeLabel: String,
+    seekBleScannerLabel: String,
+    seekBleContactCount: Int,
+    droneRoboticsBridgeLabel: String
+) {
+    val bleStatus = when {
+        seekBleScannerLabel.contains("active", ignoreCase = true) -> "FOUNDATION ACTIVE"
+        seekBleContactCount > 0 -> "CONTACT OBSERVED"
+        else -> "READY / INACTIVE"
+    }
+
+    PremiumPanel {
+        SectionTitle("TRICORDER READINESS")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Camera / visual layer", "Planned · permission-gated")
+        InfoLine("Depth / AR layer", "Planned · device capability dependent")
+        InfoLine("Motion sensors", "Planned · readiness only")
+        InfoLine("BLE / SEEK layer", "$bleStatus · $seekBleScannerLabel")
+        InfoLine("Peer radar", "Preview · mesh-derived peer state")
+        InfoLine("Spatial Mesh", "Planned · additive layer above trusted routes")
+        InfoLine("Drone / Robotics Bridge", droneRoboticsBridgeLabel)
+        InfoLine("Policy", "Preview only · no camera, AR, drone, or robotics activation")
+    }
+}
+
+
 @Composable
 fun AlphaSafetyNoticeCard() {
     PremiumPanel {
@@ -1657,6 +1688,13 @@ fun PollenConsoleScreen(
             )
 
             AlphaSafetyNoticeCard()
+
+            TricorderReadinessPreviewCard(
+                seekModeLabel = seekModeLabel,
+                seekBleScannerLabel = seekBleScannerLabel,
+                seekBleContactCount = seekBleContactCount,
+                droneRoboticsBridgeLabel = "Planned / inactive"
+            )
 
             CollapsiblePanel(
                 title = "FIELD PROOF DETAILS",
