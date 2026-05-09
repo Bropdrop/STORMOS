@@ -959,9 +959,9 @@ fun CompactProofCardsSection(
             )
 
             CompactProofCard(
-                title = "Tricorder Preview",
+                title = "Tricorder / Scan",
                 status = "PREVIEW",
-                detail = "Sensor readiness layer planned",
+                detail = "Radar + spatial readiness",
                 modifier = Modifier.weight(1f)
             )
         }
