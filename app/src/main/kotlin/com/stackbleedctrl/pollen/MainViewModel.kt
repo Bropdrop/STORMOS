@@ -4647,6 +4647,50 @@ A remembered trusted peer is not the same as a live route. POLLEN-OS may remembe
     }
 
 
+
+    private fun tricorderExportStatus(state: PollenUiState): String {
+        return when {
+            state.seekBleScannerLabel.contains("active", ignoreCase = true) ||
+                state.seekBleScannerLabel.contains("scanning", ignoreCase = true) ||
+                state.seekBleContactCount > 0 -> "FOUNDATION ACTIVE"
+            state.seekModeLabel.contains("active", ignoreCase = true) -> "PREVIEW READY"
+            else -> "PREVIEW READY"
+        }
+    }
+
+    private fun tricorderExportReason(state: PollenUiState): String {
+        return when {
+            state.seekBleContactCount > 0 -> "BLE/SEEK contact observed · mesh proof layer available"
+            state.seekBleScannerLabel.contains("active", ignoreCase = true) ||
+                state.seekBleScannerLabel.contains("scanning", ignoreCase = true) -> "BLE/SEEK scanner active · sensor layers planned"
+            state.seekModeLabel.contains("active", ignoreCase = true) -> "SEEK mode active · peer radar preview available"
+            else -> "Mesh proof active · BLE/SEEK foundation available · sensors planned"
+        }
+    }
+
+    private fun peerRadarExportStatus(state: PollenUiState): String {
+        val hasNav = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")
+        return when {
+            state.trustedPeerLabel.isNotBlank() && state.taskRouteReady && hasNav -> "RADAR PREVIEW ACTIVE"
+            state.trustedPeerLabel.isNotBlank() && state.taskRouteReady -> "TRUSTED ROUTE READY"
+            state.peerCount > 0 -> "PEER FIELD DETECTED"
+            state.seekBleContactCount > 0 -> "BLE CONTACT OBSERVED"
+            else -> "WAITING FOR PEERS"
+        }
+    }
+
+    private fun peerRadarExportLock(state: PollenUiState): String {
+        val hasNav = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")
+        val hasDistance = state.lastPeerCoordinateDistanceLabel.any { it.isDigit() }
+        val hasBearing = state.lastPeerCoordinateBearingLabel.any { it.isDigit() }
+
+        return when {
+            hasNav && hasDistance && hasBearing -> "LOCKED"
+            state.peerCount > 0 || state.seekBleContactCount > 0 -> "SEEKING"
+            else -> "NO CONTACT"
+        }
+    }
+
     private fun directMessageAckProofVerdict(): String {
         val messageSent = state.eventLog.any {
             it.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) &&
@@ -5140,6 +5184,26 @@ Transport: Future adapters will ride on existing trusted mesh / mission layer
 Safety: Not active in this build
 
 Drone / Robotics Bridge is planned as an additive layer above trusted routes, mission groups, ACK proof, relay proof, and Spatial Mesh. It is intended for future human-approved mission adapters, telemetry reports, and robot/drone participation in the same private field network. It is not active in this build.
+
+TRICORDER / RADAR PREVIEW
+-------------------------
+Tricorder status: ${tricorderExportStatus(state)}
+Tricorder reason: ${tricorderExportReason(state)}
+BLE scanner: ${state.seekBleScannerLabel}
+BLE contacts: ${state.seekBleContactCount}
+SEEK mode: ${state.seekModeLabel}
+SEEK summary: ${state.seekSummary}
+Peer radar: ${peerRadarExportStatus(state)}
+Radar lock: ${peerRadarExportLock(state)}
+Visible peers: ${state.peerCount}
+Trusted peer: ${state.trustedPeerLabel.ifBlank { "None" }}
+Route ready: ${state.taskRouteReady}
+Navigation: ${state.lastPeerCoordinateNavigationSummary}
+Distance: ${state.lastPeerCoordinateDistanceLabel}
+Bearing: ${state.lastPeerCoordinateBearingLabel}
+Freshness: ${state.lastPeerCoordinateFreshnessLabel}
+Relay forwards: ${state.relayForwardCount}
+Policy: Preview only · no map/camera/lidar/sensor activation
 
 ALPHA 3 RELIABILITY POLICY
 --------------------------
