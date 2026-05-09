@@ -781,9 +781,9 @@ fun CompactProofCardsSection(
             )
 
             CompactProofCard(
-                title = "Tester Export",
-                status = "READY",
-                detail = "Export structured tester log",
+                title = "Tricorder Preview",
+                status = "PREVIEW",
+                detail = "Sensor readiness layer planned",
                 modifier = Modifier.weight(1f)
             )
         }
