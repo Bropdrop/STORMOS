@@ -261,7 +261,7 @@ fun TesterQuickStartCard(
         Spacer(modifier = Modifier.height(10.dp))
 
         GoldButton(
-            text = "Start Brain / Refresh Mesh",
+            text = "Start Brain",
             modifier = Modifier.fillMaxWidth(),
             onClick = onStartBrain
         )
@@ -536,6 +536,193 @@ private fun trustVisualLabel(
 
 
 
+
+@Composable
+fun CompactProofCardsSection(
+    connected: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    taskRouteReady: Boolean,
+    lastPeerCoordinateNavigationSummary: String,
+    relayForwardCount: Int,
+    tasks: List<AlphaTaskState>
+) {
+    val messageProofReady = tasks.any {
+        it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true ||
+            it.result?.contains("FIELD_NOTE_RECEIVED", ignoreCase = true) == true ||
+            it.result?.contains("MISSION_MESSAGE_SENT", ignoreCase = true) == true
+    }
+
+    val ackProofReady = tasks.any {
+        it.result?.contains("MISSION_ACK_RECEIVED", ignoreCase = true) == true ||
+            it.result?.contains("MISSION_ACK_CONFIRMED", ignoreCase = true) == true ||
+            it.result?.contains("FIELD_REPORT_ACK", ignoreCase = true) == true ||
+            it.result?.contains("CHECKIN_OK", ignoreCase = true) == true
+    }
+
+    val coordinateProofReady = lastPeerCoordinateNavigationSummary.startsWith("NAV:")
+    val peerDiscoveryStatus = when {
+        peerCount > 0 -> "PASS"
+        connected -> "WAIT"
+        else -> "IDLE"
+    }
+
+    val trustedMeshStatus = when {
+        trustedPeerLabel.isNotBlank() && taskRouteReady -> "PASS"
+        trustedPeerLabel.isNotBlank() || peerCount > 0 -> "PARTIAL"
+        else -> "WAIT"
+    }
+
+    val consentLocationStatus = when {
+        coordinateProofReady -> "PASS"
+        trustedPeerLabel.isNotBlank() -> "WAIT"
+        else -> "NOT TESTED"
+    }
+
+    val missionAckStatus = when {
+        messageProofReady && ackProofReady -> "PASS"
+        messageProofReady -> "PARTIAL"
+        else -> "NOT TESTED"
+    }
+
+    val relayRouteStatus = when {
+        relayForwardCount > 0 -> "PASS"
+        peerCount >= 2 -> "WAIT"
+        else -> "NOT TESTED"
+    }
+
+    PremiumPanel {
+        SectionTitle("COMPACT PROOF CARDS")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CompactProofCard(
+                title = "Peer Discovery",
+                status = peerDiscoveryStatus,
+                detail = if (peerCount > 0) "$peerCount peer(s) visible" else "Start Brain on nearby phones",
+                modifier = Modifier.weight(1f)
+            )
+
+            CompactProofCard(
+                title = "Trusted Mesh",
+                status = trustedMeshStatus,
+                detail = trustedPeerLabel.ifBlank { "Trust route not confirmed" },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CompactProofCard(
+                title = "Consent Location",
+                status = consentLocationStatus,
+                detail = if (coordinateProofReady) lastPeerCoordinateNavigationSummary else "Explicit approval required",
+                modifier = Modifier.weight(1f)
+            )
+
+            CompactProofCard(
+                title = "Mission / ACK",
+                status = missionAckStatus,
+                detail = when {
+                    messageProofReady && ackProofReady -> "Message and ACK observed"
+                    messageProofReady -> "Message observed · ACK pending"
+                    else -> "Send mission message, then ACK"
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CompactProofCard(
+                title = "Relay Route",
+                status = relayRouteStatus,
+                detail = if (relayForwardCount > 0) "$relayForwardCount relay forward(s)" else "Use 3 phones for route proof",
+                modifier = Modifier.weight(1f)
+            )
+
+            CompactProofCard(
+                title = "Tester Export",
+                status = "READY",
+                detail = "Export structured tester log",
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+fun CompactProofCard(
+    title: String,
+    status: String,
+    detail: String,
+    modifier: Modifier = Modifier
+) {
+    val indicatorColor = when {
+        status.equals("PASS", ignoreCase = true) ||
+            status.equals("READY", ignoreCase = true) -> Color(0xFF35D07F)
+        status.equals("PARTIAL", ignoreCase = true) ||
+            status.equals("WAIT", ignoreCase = true) -> GoldBright
+        else -> TextMuted
+    }
+
+    Column(
+        modifier = modifier
+            .background(DeepPanel2, RoundedCornerShape(16.dp))
+            .border(1.dp, GoldSoft.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+            .padding(12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(indicatorColor, CircleShape)
+            )
+
+            Text(
+                text = status,
+                color = indicatorColor,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = title,
+            color = TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(modifier = Modifier.height(5.dp))
+
+        Text(
+            text = detail,
+            color = TextMuted,
+            fontSize = 12.sp,
+            lineHeight = 16.sp
+        )
+    }
+}
+
+
 @Composable
 fun FieldProofCard(
     buildLabel: String,
@@ -574,7 +761,7 @@ fun FieldProofCard(
             step = "Step 1 of 8 · Start Mesh"
             why = "Find nearby POLLEN devices without cloud infrastructure."
             status = "Waiting for peer"
-            actionLabel = "Start / Refresh Mesh"
+            actionLabel = "Start Brain"
             action = onStartBrain
         }
         !hasTrust -> {
@@ -1383,6 +1570,17 @@ fun PollenConsoleScreen(
                 onExportLogs = onExportLogs
             )
 
+
+            CompactProofCardsSection(
+                connected = connected,
+                peerCount = peerCount,
+                trustedPeerLabel = trustedPeerLabel,
+                taskRouteReady = taskRouteReady,
+                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
+                relayForwardCount = relayForwardCount,
+                tasks = tasks
+            )
+
             TesterQuickStartCard(
                 connected = connected,
                 peerCount = peerCount,
@@ -1477,7 +1675,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 GoldButton(
-                    text = "Start Brain / Refresh Mesh",
+                    text = "Start Brain",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStartBrain
                 )
