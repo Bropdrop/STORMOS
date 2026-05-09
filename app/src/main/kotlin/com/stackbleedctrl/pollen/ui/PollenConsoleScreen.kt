@@ -309,6 +309,87 @@ fun TesterQuickStartCard(
     }
 }
 
+
+@Composable
+fun PrimaryActionsCard(
+    connected: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String,
+    taskRouteReady: Boolean,
+    lastPeerCoordinateNavigationSummary: String,
+    onStartBrain: () -> Unit,
+    onTrustSelectedPeer: () -> Unit,
+    onRequestCoordinates: () -> Unit,
+    onSendMissionMessage: () -> Unit,
+    onExportLogs: () -> Unit
+) {
+    val primaryStatus = when {
+        peerCount <= 0 -> "Start Brain on nearby phones"
+        trustedPeerLabel.isBlank() -> "Trust the phone you recognize"
+        !taskRouteReady -> "Refresh trust route if needed"
+        !lastPeerCoordinateNavigationSummary.startsWith("NAV:") -> "Request location proof"
+        else -> "Mission proof path ready"
+    }
+
+    PremiumPanel {
+        SectionTitle("PRIMARY ACTIONS")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Next", primaryStatus)
+        InfoLine("Peer", if (peerCount > 0) "$peerCount visible" else "No peer visible")
+        InfoLine("Trust", trustedPeerLabel.ifBlank { "Not confirmed" })
+        InfoLine("Route", if (taskRouteReady) "Ready" else "Waiting")
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        GoldButton(
+            text = "Start Brain",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onStartBrain
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            GoldButton(
+                text = "Trust Peer",
+                modifier = Modifier.weight(1f),
+                onClick = onTrustSelectedPeer
+            )
+
+            GoldButton(
+                text = "Request Location",
+                modifier = Modifier.weight(1f),
+                onClick = onRequestCoordinates
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            GoldButton(
+                text = "Mission Message",
+                modifier = Modifier.weight(1f),
+                onClick = onSendMissionMessage
+            )
+
+            GoldButton(
+                text = "Export Log",
+                modifier = Modifier.weight(1f),
+                onClick = onExportLogs
+            )
+        }
+    }
+}
+
+
 @Composable
 fun PublicDemoProofCard(
     connected: Boolean,
@@ -1537,40 +1618,6 @@ fun PollenConsoleScreen(
                 encryptionModeLabel = encryptionModeLabel
             )
 
-            FieldProofCard(
-                buildLabel = buildLabel,
-                peerCount = peerCount,
-                trustedPeerLabel = trustedPeerLabel,
-                trustVisualLabel = trustVisualLabel(
-                    trustedPeerLabel = trustedPeerLabel,
-                    peerCount = peerCount,
-                    taskRouteReady = taskRouteReady,
-                    peerFreshnessLabel = peerFreshnessLabel,
-                    lastNfcTagScannedAt = lastNfcTagScannedAt
-                ),
-                encryptionModeLabel = encryptionModeLabel,
-                taskRouteReady = taskRouteReady,
-                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
-                lastNfcTagSummary = lastNfcTagSummary,
-                messageProofReady = tasks.any {
-                    it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true ||
-                        it.result?.contains("FIELD_NOTE_RECEIVED", ignoreCase = true) == true
-                },
-                ackProofReady = tasks.any {
-                    it.result?.contains("MISSION_ACK_RECEIVED", ignoreCase = true) == true ||
-                        it.result?.contains("FIELD_REPORT_ACK", ignoreCase = true) == true ||
-                        it.result?.contains("CHECKIN_OK", ignoreCase = true) == true
-                },
-                onStartBrain = onStartBrain,
-                onTrustSelectedPeer = onTrustSelectedPeer,
-                onSendMissionMessage = { onSendMissionMessage("Two-phone direct message test", "NORMAL") },
-                onSendMissionAck = onSendMissionAck,
-                onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
-                onSimulateNfcMissionTag = onSimulateNfcMissionTag,
-                onExportLogs = onExportLogs
-            )
-
-
             CompactProofCardsSection(
                 connected = connected,
                 peerCount = peerCount,
@@ -1581,33 +1628,94 @@ fun PollenConsoleScreen(
                 tasks = tasks
             )
 
-            TesterQuickStartCard(
+            PrimaryActionsCard(
                 connected = connected,
                 peerCount = peerCount,
                 trustedPeerLabel = trustedPeerLabel,
-                completedCount = completedCount,
-                failedCount = failedCount,
+                taskRouteReady = taskRouteReady,
+                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
                 onStartBrain = onStartBrain,
                 onTrustSelectedPeer = onTrustSelectedPeer,
-                onSendMissionMessage = onSendMissionMessage,
-                onSendMissionAck = onSendMissionAck,
-                onDeviceStatus = { onAlphaTask(AlphaTaskType.DEVICE_STATUS) },
                 onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
+                onSendMissionMessage = { onSendMissionMessage("Two-phone direct message test", "NORMAL") },
                 onExportLogs = onExportLogs
             )
 
-            NfcMissionTagCard(
-                lastNfcTagSummary = lastNfcTagSummary,
-                lastNfcTagType = lastNfcTagType,
-                lastNfcTagId = lastNfcTagId,
-                lastNfcTagLabel = lastNfcTagLabel,
-                lastNfcTagMission = lastNfcTagMission,
-                lastNfcTagRaw = lastNfcTagRaw,
-                lastNfcTagScannedAt = lastNfcTagScannedAt,
-                onSimulateNfcMissionTag = onSimulateNfcMissionTag
-            )
+            CollapsiblePanel(
+                title = "FIELD PROOF DETAILS",
+                initiallyExpanded = false
+            ) {
+                FieldProofCard(
+                    buildLabel = buildLabel,
+                    peerCount = peerCount,
+                    trustedPeerLabel = trustedPeerLabel,
+                    trustVisualLabel = trustVisualLabel(
+                        trustedPeerLabel = trustedPeerLabel,
+                        peerCount = peerCount,
+                        taskRouteReady = taskRouteReady,
+                        peerFreshnessLabel = peerFreshnessLabel,
+                        lastNfcTagScannedAt = lastNfcTagScannedAt
+                    ),
+                    encryptionModeLabel = encryptionModeLabel,
+                    taskRouteReady = taskRouteReady,
+                    lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
+                    lastNfcTagSummary = lastNfcTagSummary,
+                    messageProofReady = tasks.any {
+                        it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true ||
+                            it.result?.contains("FIELD_NOTE_RECEIVED", ignoreCase = true) == true
+                    },
+                    ackProofReady = tasks.any {
+                        it.result?.contains("MISSION_ACK_RECEIVED", ignoreCase = true) == true ||
+                            it.result?.contains("FIELD_REPORT_ACK", ignoreCase = true) == true ||
+                            it.result?.contains("CHECKIN_OK", ignoreCase = true) == true
+                    },
+                    onStartBrain = onStartBrain,
+                    onTrustSelectedPeer = onTrustSelectedPeer,
+                    onSendMissionMessage = { onSendMissionMessage("Two-phone direct message test", "NORMAL") },
+                    onSendMissionAck = onSendMissionAck,
+                    onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
+                    onSimulateNfcMissionTag = onSimulateNfcMissionTag,
+                    onExportLogs = onExportLogs
+                )
+            }
 
-            PremiumPanel {
+            CollapsiblePanel(
+                title = "TESTER WALKTHROUGH",
+                initiallyExpanded = false
+            ) {
+                TesterQuickStartCard(
+                    connected = connected,
+                    peerCount = peerCount,
+                    trustedPeerLabel = trustedPeerLabel,
+                    completedCount = completedCount,
+                    failedCount = failedCount,
+                    onStartBrain = onStartBrain,
+                    onTrustSelectedPeer = onTrustSelectedPeer,
+                    onSendMissionMessage = onSendMissionMessage,
+                    onSendMissionAck = onSendMissionAck,
+                    onDeviceStatus = { onAlphaTask(AlphaTaskType.DEVICE_STATUS) },
+                    onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
+                    onExportLogs = onExportLogs
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                NfcMissionTagCard(
+                    lastNfcTagSummary = lastNfcTagSummary,
+                    lastNfcTagType = lastNfcTagType,
+                    lastNfcTagId = lastNfcTagId,
+                    lastNfcTagLabel = lastNfcTagLabel,
+                    lastNfcTagMission = lastNfcTagMission,
+                    lastNfcTagRaw = lastNfcTagRaw,
+                    lastNfcTagScannedAt = lastNfcTagScannedAt,
+                    onSimulateNfcMissionTag = onSimulateNfcMissionTag
+                )
+            }
+
+            CollapsiblePanel(
+                title = "TESTER READINESS + GUIDE",
+                initiallyExpanded = false
+            ) {
                 SectionTitle("TESTER READINESS CHECKLIST")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1625,9 +1733,9 @@ fun PollenConsoleScreen(
                 InfoLine("SEEK", seekModeLabel)
                 InfoLine("Field test", if (fieldTestRunning) "RUNNING · $fieldTestDistanceLabel" else "READY")
                 InfoLine("Recommended", missionRecommendedAction)
-            }
 
-            PremiumPanel {
+                Spacer(modifier = Modifier.height(14.dp))
+
                 SectionTitle("FIELD TEST GUIDE")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1644,12 +1752,10 @@ fun PollenConsoleScreen(
                 InfoLine("10", "Export tester log")
             }
 
-
-            PremiumPanel {
-                SectionTitle("SYSTEM BADGES")
-
-                Spacer(modifier = Modifier.height(12.dp))
-
+            CollapsiblePanel(
+                title = "SYSTEM BADGES",
+                initiallyExpanded = false
+            ) {
                 InfoLine("Build", buildLabel)
                 InfoLine("Protocol", protocolLabel)
                 InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
