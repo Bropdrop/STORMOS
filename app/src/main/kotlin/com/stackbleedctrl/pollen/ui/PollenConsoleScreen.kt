@@ -312,6 +312,66 @@ fun TesterQuickStartCard(
 
 
 
+
+@Composable
+fun PeerRadarPreviewCard(
+    peerCount: Int,
+    trustedPeerLabel: String,
+    taskRouteReady: Boolean,
+    lastPeerCoordinateNavigationSummary: String,
+    seekBleContactCount: Int,
+    relayForwardCount: Int
+) {
+    val navStatus = if (lastPeerCoordinateNavigationSummary.startsWith("NAV:")) {
+        "NAV FIX AVAILABLE"
+    } else {
+        "NO NAV FIX"
+    }
+
+    val radarStatus = when {
+        trustedPeerLabel.isNotBlank() && taskRouteReady && lastPeerCoordinateNavigationSummary.startsWith("NAV:") ->
+            "RADAR PREVIEW ACTIVE"
+        trustedPeerLabel.isNotBlank() && taskRouteReady ->
+            "TRUSTED ROUTE READY"
+        peerCount > 0 ->
+            "PEER FIELD DETECTED"
+        seekBleContactCount > 0 ->
+            "BLE CONTACT OBSERVED"
+        else ->
+            "WAITING FOR PEERS"
+    }
+
+    val radarReason = when {
+        trustedPeerLabel.isNotBlank() && taskRouteReady && lastPeerCoordinateNavigationSummary.startsWith("NAV:") ->
+            "Trusted route and NAV proof available"
+        trustedPeerLabel.isNotBlank() && taskRouteReady ->
+            "Trusted mesh route available · request location for NAV proof"
+        peerCount > 0 ->
+            "$peerCount peer(s) visible · trust route pending"
+        seekBleContactCount > 0 ->
+            "$seekBleContactCount BLE/SEEK contact(s) observed"
+        else ->
+            "Start Brain on nearby Android devices"
+    }
+
+    PremiumPanel {
+        SectionTitle("PEER RADAR PREVIEW")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Status", radarStatus)
+        InfoLine("Reason", radarReason)
+        InfoLine("Visible peers", peerCount.toString())
+        InfoLine("Trusted peer", trustedPeerLabel.ifBlank { "None" })
+        InfoLine("Route", if (taskRouteReady) "Ready" else "Waiting")
+        InfoLine("Navigation", navStatus)
+        InfoLine("BLE / SEEK contacts", seekBleContactCount.toString())
+        InfoLine("Relay forwards", relayForwardCount.toString())
+        InfoLine("Policy", "Preview only · no map, camera, lidar, or sensor activation")
+    }
+}
+
+
 @Composable
 fun TricorderReadinessPreviewCard(
     seekModeLabel: String,
@@ -1713,6 +1773,15 @@ fun PollenConsoleScreen(
                 seekBleScannerLabel = seekBleScannerLabel,
                 seekBleContactCount = seekBleContactCount,
                 droneRoboticsBridgeLabel = "Planned / inactive"
+            )
+
+            PeerRadarPreviewCard(
+                peerCount = peerCount,
+                trustedPeerLabel = trustedPeerLabel,
+                taskRouteReady = taskRouteReady,
+                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
+                seekBleContactCount = seekBleContactCount,
+                relayForwardCount = relayForwardCount
             )
 
             CollapsiblePanel(
