@@ -4648,6 +4648,37 @@ A remembered trusted peer is not the same as a live route. POLLEN-OS may remembe
 
 
 
+
+    private fun localSpatialScanExportStatus(state: PollenUiState): String {
+        val navReady = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:") &&
+            state.lastPeerCoordinateDistanceLabel.any { it.isDigit() } &&
+            state.lastPeerCoordinateBearingLabel.any { it.isDigit() }
+
+        return when {
+            navReady && state.seekBleContactCount > 0 -> "READINESS SIGNALS PRESENT"
+            navReady -> "NAV PROOF READY"
+            state.seekBleContactCount > 0 -> "BLE / SEEK SIGNAL READY"
+            else -> "PLANNED / PERMISSION-GATED"
+        }
+    }
+
+    private fun localSpatialScanExportReason(state: PollenUiState): String {
+        val navReady = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:") &&
+            state.lastPeerCoordinateDistanceLabel.any { it.isDigit() } &&
+            state.lastPeerCoordinateBearingLabel.any { it.isDigit() }
+
+        return when {
+            navReady && state.seekBleContactCount > 0 ->
+                "NAV proof and BLE/SEEK contact data are available for future spatial scan planning"
+            navReady ->
+                "Distance and bearing proof are available for future spatial scan alignment"
+            state.seekBleContactCount > 0 ->
+                "BLE/SEEK contact signal is available for future spatial context"
+            else ->
+                "Local scan layer is planned but not active in this build"
+        }
+    }
+
     private fun tricorderExportStatus(state: PollenUiState): String {
         return when {
             state.seekBleScannerLabel.contains("active", ignoreCase = true) ||
@@ -5204,6 +5235,18 @@ Bearing: ${state.lastPeerCoordinateBearingLabel}
 Freshness: ${state.lastPeerCoordinateFreshnessLabel}
 Relay forwards: ${state.relayForwardCount}
 Policy: Preview only · no map/camera/lidar/sensor activation
+
+LOCAL SPATIAL SCAN
+------------------
+Status: ${localSpatialScanExportStatus(state)}
+Reason: ${localSpatialScanExportReason(state)}
+Camera: Not enabled
+Depth: Device-dependent / not checked
+ARCore: Planned / not active
+Motion sensors: Planned / readiness only
+Local scan mode: Preview only
+Shared mesh map: Planned / not active
+Policy: No camera, AR, lidar, or sensor activation in this build
 
 ALPHA 3 RELIABILITY POLICY
 --------------------------
