@@ -4817,6 +4817,121 @@ A remembered trusted peer is not the same as a live route. POLLEN-OS may remembe
         }
     }
 
+
+    private fun latestSearchRescueMessageLine(): String {
+        return state.eventLog.asReversed().firstOrNull { event ->
+            event.contains("SEARCH/RESCUE", ignoreCase = true) &&
+                (
+                    event.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) ||
+                        event.contains("MISSION_MESSAGE_SEND_ATTEMPT:", ignoreCase = true)
+                )
+        } ?: state.tasks.asReversed().firstOrNull { task ->
+            task.result?.contains("SEARCH/RESCUE", ignoreCase = true) == true
+        }?.let { task ->
+            "${task.taskType} · ${task.status} · ${task.result ?: "pending"}"
+        } ?: "None"
+    }
+
+    private fun latestSearchRescuePresetBody(): String {
+        val line = latestSearchRescueMessageLine()
+        return when {
+            line == "None" -> "None"
+            line.contains("body=", ignoreCase = true) ->
+                line.substringAfter("body=", "")
+                    .substringBefore(" ·")
+                    .trim()
+                    .ifBlank { "Unknown" }
+            line.contains("SEARCH/RESCUE", ignoreCase = true) ->
+                "SEARCH/RESCUE" + line.substringAfter("SEARCH/RESCUE", "")
+                    .substringBefore(" ·")
+                    .trim()
+            else -> "Unknown"
+        }
+    }
+
+    private fun latestSearchRescuePriority(): String {
+        val line = latestSearchRescueMessageLine()
+        return line.substringAfter("priority=", "")
+            .substringBefore(" ·")
+            .trim()
+            .ifBlank { "Unknown" }
+    }
+
+    private fun searchRescueMessageSentProofLine(): String {
+        return state.eventLog.asReversed().firstOrNull { event ->
+            event.contains("SEARCH/RESCUE", ignoreCase = true) &&
+                event.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) &&
+                event.contains("sent=true", ignoreCase = true)
+        } ?: "None"
+    }
+
+    private fun searchRescueMessageReceivedProofLine(): String {
+        return state.tasks.asReversed().firstOrNull { task ->
+            task.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true &&
+                task.result?.contains("SEARCH/RESCUE", ignoreCase = true) == true
+        }?.let { task ->
+            "${task.taskType} · ${task.status} · ${task.result ?: "pending"}"
+        } ?: state.eventLog.asReversed().firstOrNull { event ->
+            event.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) &&
+                event.contains("SEARCH/RESCUE", ignoreCase = true)
+        } ?: "None"
+    }
+
+    private fun searchRescueAckProofLine(): String {
+        val lastSearchRescueId = state.eventLog.asReversed().firstOrNull { event ->
+            event.contains("SEARCH/RESCUE", ignoreCase = true) &&
+                (
+                    event.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) ||
+                        event.contains("MISSION_MESSAGE_SEND_ATTEMPT:", ignoreCase = true)
+                )
+        }?.substringAfter("task=", "")
+            ?.substringBefore(" ·")
+            ?.substringBefore(" ")
+            ?.trim()
+            .orEmpty()
+
+        if (lastSearchRescueId.isNotBlank()) {
+            val matchingAck = state.tasks.asReversed().firstOrNull { task ->
+                task.result?.contains("MISSION_ACK_RECEIVED: id=$lastSearchRescueId", ignoreCase = true) == true
+            }?.let { task ->
+                "${task.taskType} · ${task.status} · ${task.result ?: "pending"}"
+            } ?: state.eventLog.asReversed().firstOrNull { event ->
+                event.contains("MISSION_ACK_RECEIVED: id=$lastSearchRescueId", ignoreCase = true)
+            }
+
+            if (!matchingAck.isNullOrBlank()) return matchingAck
+        }
+
+        return "None"
+    }
+
+    private fun searchRescueMessageProofBlock(): String {
+        val lastPreset = latestSearchRescuePresetBody()
+        val priority = latestSearchRescuePriority()
+        val sentProof = searchRescueMessageSentProofLine()
+        val receivedProof = searchRescueMessageReceivedProofLine()
+        val ackProof = searchRescueAckProofLine()
+
+        val sentStatus = if (sentProof != "None") "yes" else "no"
+        val receivedStatus = if (receivedProof != "None") "yes" else "no"
+        val ackStatus = if (ackProof != "None") "yes" else "no"
+
+        return """
+SEARCH / RESCUE MESSAGE PROOF
+-----------------------------
+Last preset: $lastPreset
+Priority: $priority
+Message sent: $sentStatus
+Message received: $receivedStatus
+ACK received: $ackStatus
+Sent proof: $sentProof
+Received proof: $receivedProof
+ACK proof: $ackProof
+Policy: Human-approved field coordination only
+Safety: Not emergency dispatch · not medical advice · not life-safety certified
+""".trim()
+    }
+
     private fun directMessageAckProofBlock(): String {
         val messageSent = latestProofLine("MISSION_MESSAGE_SENT:", "MISSION_MESSAGE_SEND_ATTEMPT:")
         val messageReceived = latestProofLine("MISSION_MESSAGE_RECEIVED:")
@@ -5244,6 +5359,8 @@ Tester action:
 ${testerActionLine()}
 
 ${directMessageAckProofBlock()}
+
+${searchRescueMessageProofBlock()}
 
 ${missionAssistantBlock()}
 
