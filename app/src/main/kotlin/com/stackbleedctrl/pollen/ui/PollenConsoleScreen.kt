@@ -534,6 +534,83 @@ fun AlphaSafetyNoticeCard() {
 }
 
 
+
+@Composable
+fun SearchRescuePresetsCard(
+    onSendMissionMessage: (String, String) -> Unit,
+    onActivateDistressBeacon: () -> Unit,
+    onActivateRescueFlag: () -> Unit
+) {
+    PremiumPanel {
+        SectionTitle("SEARCH / RESCUE PRESETS")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Mode", "Human-approved field coordination only")
+        InfoLine("Safety", "Not emergency dispatch · not medical advice · not life-safety certified")
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GoldButton(text = "I AM OK", modifier = Modifier.weight(1f)) {
+                onSendMissionMessage("SEARCH/RESCUE GREEN: I AM OK", "NORMAL")
+            }
+            GoldButton(text = "NEED HELP", modifier = Modifier.weight(1f)) {
+                onSendMissionMessage("SEARCH/RESCUE YELLOW: NEED HELP", "HIGH")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GoldButton(text = "INJURED", modifier = Modifier.weight(1f)) {
+                onSendMissionMessage("SEARCH/RESCUE RED: INJURED", "URGENT")
+            }
+            GoldButton(text = "NEED MEDIC", modifier = Modifier.weight(1f)) {
+                onSendMissionMessage("SEARCH/RESCUE RED: NEED MEDIC", "URGENT")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GoldButton(text = "CANNOT WALK", modifier = Modifier.weight(1f)) {
+                onSendMissionMessage("SEARCH/RESCUE RED: CANNOT WALK", "URGENT")
+            }
+            GoldButton(text = "LOW BATTERY", modifier = Modifier.weight(1f)) {
+                onSendMissionMessage("SEARCH/RESCUE YELLOW: LOW BATTERY", "HIGH")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GoldButton(text = "LOST", modifier = Modifier.weight(1f)) {
+                onSendMissionMessage("SEARCH/RESCUE YELLOW: LOST / DISORIENTED", "HIGH")
+            }
+            GoldButton(text = "NEED WATER", modifier = Modifier.weight(1f)) {
+                onSendMissionMessage("SEARCH/RESCUE YELLOW: NEED WATER", "HIGH")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GoldButton(
+                text = "DISTRESS",
+                modifier = Modifier.weight(1f),
+                onClick = onActivateDistressBeacon
+            )
+            GoldButton(
+                text = "RESCUE FLAG",
+                modifier = Modifier.weight(1f),
+                onClick = onActivateRescueFlag
+            )
+        }
+    }
+}
+
+
 @Composable
 fun PrimaryActionsCard(
     connected: Boolean,
@@ -1866,6 +1943,12 @@ fun PollenConsoleScreen(
             )
 
             AlphaSafetyNoticeCard()
+
+            SearchRescuePresetsCard(
+                onSendMissionMessage = onSendMissionMessage,
+                onActivateDistressBeacon = onActivateDistressBeacon,
+                onActivateRescueFlag = onActivateRescueFlag
+            )
 
             TricorderReadinessPreviewCard(
                 seekModeLabel = seekModeLabel,
