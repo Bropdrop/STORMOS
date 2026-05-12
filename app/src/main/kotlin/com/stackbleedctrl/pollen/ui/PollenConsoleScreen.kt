@@ -231,6 +231,7 @@ fun TesterQuickStartCard(
     failedCount: Int,
     onStartBrain: () -> Unit,
     onTrustSelectedPeer: () -> Unit,
+    onRefreshLocalLocationReadiness: () -> Unit,
     onSendMissionMessage: (String, String) -> Unit,
     onSendMissionAck: () -> Unit,
     onDeviceStatus: () -> Unit,
@@ -272,6 +273,14 @@ fun TesterQuickStartCard(
             text = "Trust Selected Peer",
             modifier = Modifier.fillMaxWidth(),
             onClick = onTrustSelectedPeer
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GoldButton(
+            text = "Refresh Location",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onRefreshLocalLocationReadiness
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -2045,6 +2054,7 @@ fun PollenConsoleScreen(
                     failedCount = failedCount,
                     onStartBrain = onStartBrain,
                     onTrustSelectedPeer = onTrustSelectedPeer,
+                    onRefreshLocalLocationReadiness = onRefreshLocalLocationReadiness,
                     onSendMissionMessage = onSendMissionMessage,
                     onSendMissionAck = onSendMissionAck,
                     onDeviceStatus = { onAlphaTask(AlphaTaskType.DEVICE_STATUS) },
