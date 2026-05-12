@@ -538,6 +538,7 @@ fun AlphaSafetyNoticeCard() {
 @Composable
 fun SearchRescuePresetsCard(
     onSendMissionMessage: (String, String) -> Unit,
+    onSendMissionAck: () -> Unit,
     onActivateDistressBeacon: () -> Unit,
     onActivateRescueFlag: () -> Unit
 ) {
@@ -547,7 +548,16 @@ fun SearchRescuePresetsCard(
         Spacer(modifier = Modifier.height(12.dp))
 
         InfoLine("Mode", "Human-approved field coordination only")
+        InfoLine("ACK rule", "Tap ACK LAST MESSAGE on the receiving phone after a preset arrives")
         InfoLine("Safety", "Not emergency dispatch · not medical advice · not life-safety certified")
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        GoldButton(
+            text = "ACK LAST MESSAGE",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onSendMissionAck
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -1946,6 +1956,7 @@ fun PollenConsoleScreen(
 
             SearchRescuePresetsCard(
                 onSendMissionMessage = onSendMissionMessage,
+                onSendMissionAck = onSendMissionAck,
                 onActivateDistressBeacon = onActivateDistressBeacon,
                 onActivateRescueFlag = onActivateRescueFlag
             )
