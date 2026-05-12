@@ -3188,10 +3188,25 @@ fun brainServiceStarted() {
             return
         }
 
-        val basePacket = createTaskPacket(AlphaTaskType.FIELD_NOTE)
         val ackTargetId = latestReceivedMissionMessageId()
-            .ifBlank { latestPendingMissionMessageId() }
-            .ifBlank { basePacket.taskId }
+
+        if (ackTargetId.isBlank()) {
+            appendDebug("mission ACK blocked: no received mission message")
+            logEvent("MISSION_ACK_BLOCKED_NO_RECEIVED_MESSAGE: tap ACK LAST MESSAGE only after a mission message arrives")
+            runAi(
+                AiSignal(
+                    type = AiSignalType.ERROR,
+                    message = "No received mission message to ACK",
+                    peerCount = state.peerCount,
+                    meshStatus = state.meshStatus,
+                    trustedPeerLabel = state.trustedPeerLabel,
+                    taskType = AlphaTaskType.FIELD_NOTE.name
+                )
+            )
+            return
+        }
+
+        val basePacket = createTaskPacket(AlphaTaskType.FIELD_NOTE)
         val packet = basePacket.copy(
             payload = "MISSION_ACK|id=$ackTargetId|body=$safeMessage",
             encryptionMode = "none"
