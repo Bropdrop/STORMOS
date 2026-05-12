@@ -136,3 +136,46 @@ Expected export proof:
 - Export includes the safety policy: no camera, AR, lidar, or sensor activation in this build.
 
 Safety: Do not use Alpha 10.2 for emergency response, rescue, medical response, life safety, autonomous command execution, drone/robotics operations, or production deployment.
+
+## Alpha 10.6 Search / Rescue Preset Test
+
+Alpha 10.6 adds Search / Rescue message presets and tester export proof.
+
+This is human-approved field coordination only. It is not emergency dispatch, medical advice, life-safety certified, or production rescue infrastructure.
+
+Recommended test flow:
+
+1. Install the latest Alpha 10.6 APK on two Android phones.
+2. Tap Start Brain on both phones.
+3. Confirm trusted peer route is active.
+4. Confirm peer-to-peer encryption is active.
+5. Open SEARCH / RESCUE PRESETS.
+6. Send one preset, such as:
+   - I AM OK
+   - NEED HELP
+   - INJURED
+   - NEED MEDIC
+   - CANNOT WALK
+   - LOW BATTERY
+   - LOST / DISORIENTED
+   - NEED WATER
+7. On the receiving phone, confirm the message appears as a mission message.
+8. Send ACK from the receiving phone.
+9. Export tester logs from both phones.
+10. Confirm exported log includes SEARCH / RESCUE MESSAGE PROOF.
+
+Expected export proof:
+
+- Last preset is captured.
+- Priority is captured.
+- Message sent proof is captured.
+- Message received proof is captured when the receiving phone saw the preset.
+- ACK received proof is captured when the sender receives matching ACK.
+- Safety policy is included.
+
+Credible result rules:
+
+- No ACK means the preset is not full two-phone proof yet.
+- Message sent + received but no ACK is partial proof.
+- Message sent + received + matching ACK is full two-phone preset proof.
+- Relay proof still requires a three-phone test.

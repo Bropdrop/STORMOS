@@ -269,3 +269,36 @@ Tester export additions:
 - Safety policy confirming no camera, AR, lidar, or sensor activation
 
 Safety: Alpha 10.2 is for testing, readiness reporting, and product demonstration only. It is not for emergency, medical, rescue, life-safety, autonomous operations, or production deployment.
+
+## Alpha 10.6: Search / Rescue Message Presets
+
+Alpha 10.6 adds Search / Rescue message presets to the POLLEN-OS mission layer.
+
+These presets use the existing trusted mission-message path and ACK proof chain. They are lightweight field coordination packets, not a separate chat system and not an emergency dispatch system.
+
+Preset examples:
+
+- I AM OK
+- NEED HELP
+- INJURED
+- NEED MEDIC
+- CANNOT WALK
+- LOW BATTERY
+- LOST / DISORIENTED
+- NEED WATER
+- DISTRESS
+- RESCUE FLAG
+
+Tester export additions:
+
+- SEARCH / RESCUE MESSAGE PROOF section
+- Last preset body
+- Priority
+- Message sent yes/no
+- Message received yes/no
+- ACK received yes/no
+- Sent / received / ACK proof lines
+- Human-approved field coordination policy
+- Safety wording: not emergency dispatch, not medical advice, not life-safety certified
+
+Safety: Alpha 10.6 is for testing, readiness reporting, and product demonstration only. Search / Rescue presets are human-approved field coordination messages. They are not emergency dispatch, medical advice, rescue certification, life-safety certification, or production emergency infrastructure.
