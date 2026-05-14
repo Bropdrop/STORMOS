@@ -546,6 +546,7 @@ fun AlphaSafetyNoticeCard() {
 
 @Composable
 fun SearchRescuePresetsCard(
+    tasks: List<AlphaTaskState>,
     onSendMissionMessage: (String, String) -> Unit,
     onSendMissionAck: () -> Unit,
     onActivateDistressBeacon: () -> Unit,
@@ -556,14 +557,43 @@ fun SearchRescuePresetsCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val lastReceivedMission = tasks.asReversed()
+            .mapNotNull { it.result }
+            .firstOrNull { it.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) }
+            .orEmpty()
+
+        val ackConfirmed = tasks.any {
+            it.result?.contains("MISSION_ACK_RECEIVED", ignoreCase = true) == true
+        }
+
+        val ackReady = lastReceivedMission.isNotBlank() && !ackConfirmed
+
         InfoLine("Mode", "Human-approved field coordination only")
-        InfoLine("ACK rule", "Tap ACK LAST MESSAGE on the receiving phone after a preset arrives")
+        InfoLine(
+            "ACK status",
+            when {
+                ackConfirmed -> "PASS · ACK proof confirmed"
+                ackReady -> "READY · this receiver can ACK the last message"
+                else -> "WAIT · receive a mission message first"
+            }
+        )
+        InfoLine(
+            "Receiver action",
+            if (ackReady) "Tap ACK LAST MESSAGE on this phone now" else "ACK only appears in proof after receiver confirms"
+        )
+        InfoLine(
+            "Last received",
+            lastReceivedMission
+                .replace("MISSION_MESSAGE_RECEIVED:", "")
+                .ifBlank { "None yet" }
+                .take(120)
+        )
         InfoLine("Safety", "Not emergency dispatch · not medical advice · not life-safety certified")
 
         Spacer(modifier = Modifier.height(10.dp))
 
         GoldButton(
-            text = "ACK LAST MESSAGE",
+            text = if (ackReady) "ACK LAST MESSAGE NOW" else "ACK LAST MESSAGE",
             modifier = Modifier.fillMaxWidth(),
             onClick = onSendMissionAck
         )
@@ -1964,6 +1994,7 @@ fun PollenConsoleScreen(
             AlphaSafetyNoticeCard()
 
             SearchRescuePresetsCard(
+                tasks = tasks,
                 onSendMissionMessage = onSendMissionMessage,
                 onSendMissionAck = onSendMissionAck,
                 onActivateDistressBeacon = onActivateDistressBeacon,
