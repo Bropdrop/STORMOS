@@ -96,6 +96,13 @@ class MainViewModel @Inject constructor(
                 MeshPacket.fromJson(rawPacket)?.let { packet ->
                     onTaskResult(packet)
                 }
+            } else if (
+                status.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) ||
+                status.contains("MISSION_ACK_RECEIVED:", ignoreCase = true)
+            ) {
+                logEvent(status)
+                appendDebug("local mission proof: $status")
+                refreshMissionState()
             } else if (status.startsWith("POLLEN_PEER_LABEL|")) {
                 val label = status.removePrefix("POLLEN_PEER_LABEL|").trim()
                 if (label.isNotBlank()) {

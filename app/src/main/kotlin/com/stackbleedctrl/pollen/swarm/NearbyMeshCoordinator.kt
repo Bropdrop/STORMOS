@@ -766,11 +766,10 @@ class NearbyMeshCoordinator @Inject constructor(
                                 MeshCrypto.peerKeyMaterial(localName, senderLabel)
                             }
 
-                            val result = alphaTaskEngine.handleTask(decryptedPacket)
+                            val rawResult = alphaTaskEngine.handleTask(decryptedPacket)
                                 .copy(senderLabel = localName)
-                                .encryptPayload(responsePeerKeyMaterial)
 
-                            result.payload?.let { localResultPayload ->
+                            rawResult.payload?.let { localResultPayload ->
                                 if (
                                     localResultPayload.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) ||
                                     localResultPayload.contains("MISSION_ACK_RECEIVED:", ignoreCase = true)
@@ -778,6 +777,8 @@ class NearbyMeshCoordinator @Inject constructor(
                                     emitMeshStatus(localResultPayload)
                                 }
                             }
+
+                            val result = rawResult.encryptPayload(responsePeerKeyMaterial)
 
                             val response = MeshMessage(
                                 type = MeshMessageType.ROUTE,
