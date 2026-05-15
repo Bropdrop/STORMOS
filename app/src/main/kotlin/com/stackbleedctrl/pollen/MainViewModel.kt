@@ -1347,8 +1347,21 @@ fun brainServiceStarted() {
 
         val completedAt = System.currentTimeMillis()
 
+        val ackReferenceId =
+            packet.payload
+                ?.substringAfter("MISSION_ACK_RECEIVED: id=", "")
+                ?.substringBefore(" ·")
+                ?.trim()
+                .orEmpty()
+
         val updatedTasks = state.tasks.map { task ->
-            if (task.taskId == taskId) {
+            val matchesDirectTask = task.taskId == taskId
+
+            val matchesAckReference =
+                ackReferenceId.isNotBlank() &&
+                task.taskId == ackReferenceId
+
+            if (matchesDirectTask || matchesAckReference) {
                 task.copy(
                     status = if (packet.success == true) TaskStatus.COMPLETED else TaskStatus.FAILED,
                     result = packet.payload,
