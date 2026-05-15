@@ -770,6 +770,15 @@ class NearbyMeshCoordinator @Inject constructor(
                                 .copy(senderLabel = localName)
                                 .encryptPayload(responsePeerKeyMaterial)
 
+                            result.payload?.let { localResultPayload ->
+                                if (
+                                    localResultPayload.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) ||
+                                    localResultPayload.contains("MISSION_ACK_RECEIVED:", ignoreCase = true)
+                                ) {
+                                    emitMeshStatus(localResultPayload)
+                                }
+                            }
+
                             val response = MeshMessage(
                                 type = MeshMessageType.ROUTE,
                                 fromNodeId = result.fromNodeId,
