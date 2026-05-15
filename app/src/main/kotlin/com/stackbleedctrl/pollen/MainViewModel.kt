@@ -4049,12 +4049,23 @@ fun brainServiceStarted() {
             ?.let { extractMissionId(it, "MISSION_MESSAGE_RECEIVED:") }
             .orEmpty()
 
-        if (fromTasks.isNotBlank()) return fromTasks
+        if (fromTasks.isNotBlank()) {
+            appendDebug("ACK TARGET FROM TASK: $fromTasks")
+            return fromTasks
+        }
 
-        return state.eventLog.asReversed()
+        val fromEventLog = state.eventLog.asReversed()
             .firstOrNull { it.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) }
             ?.let { extractMissionId(it, "MISSION_MESSAGE_RECEIVED:") }
             .orEmpty()
+
+        if (fromEventLog.isNotBlank()) {
+            appendDebug("ACK TARGET FROM EVENT LOG: $fromEventLog")
+            return fromEventLog
+        }
+
+        appendDebug("ACK TARGET NOT FOUND")
+        return ""
     }
 
     private fun latestPendingMissionMessageId(): String {
