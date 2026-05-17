@@ -55,6 +55,14 @@ class MainViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
+    // Alpha 10.12 ACK hardening state
+    private var latestReceivedMissionMessageIdState: String? = null
+    private var latestReceivedMissionMessageBodyState: String? = null
+    private var latestReceivedMissionSenderState: String? = null
+    private val missionAckTimeoutMs: Long = 60_000L
+
+
+
     private val taskTimeoutMs = 8_000L
     private val peerFreshMs = 10_000L
     private val missionCoordinateFreshMs = 10 * 60 * 1000L
@@ -2348,7 +2356,7 @@ fun brainServiceStarted() {
 
             if (sent) {
                 val ackPendingAt = System.currentTimeMillis()
-                val ackDeadlineAt = ackPendingAt + MISSION_ACK_TIMEOUT_MS
+                val ackDeadlineAt = ackPendingAt + missionAckTimeoutMs
                 state = state.copy(
                     missionAckLastPendingAt = ackPendingAt,
                     missionAckLastSendSessionKeyLabel = state.currentSessionKeyLabel,
@@ -2660,7 +2668,7 @@ fun brainServiceStarted() {
 
     private fun missionAckHasTimedOut(now: Long): Boolean {
         val pendingAt = state.missionAckLastPendingAt ?: return false
-        return now - pendingAt >= MISSION_ACK_TIMEOUT_MS
+        return now - pendingAt >= missionAckTimeoutMs
     }
 
 
@@ -4041,27 +4049,10 @@ fun brainServiceStarted() {
     }
 
     private fun latestReceivedMissionMessageId(): String {
-        val fromTasks = state.tasks.asReversed()
-            .mapNotNull { task ->
-                task.result?.takeIf { it.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) }
-            }
-            .firstOrNull()
-            ?.let { extractMissionId(it, "MISSION_MESSAGE_RECEIVED:") }
-            .orEmpty()
-
-        if (fromTasks.isNotBlank()) {
-            appendDebug("ACK TARGET FROM TASK: $fromTasks")
-            return fromTasks
-        }
-
-        val fromEventLog = state.eventLog.asReversed()
-            .firstOrNull { it.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) }
-            ?.let { extractMissionId(it, "MISSION_MESSAGE_RECEIVED:") }
-            .orEmpty()
-
-        if (fromEventLog.isNotBlank()) {
-            appendDebug("ACK TARGET FROM EVENT LOG: $fromEventLog")
-            return fromEventLog
+        val fromState = latestReceivedMissionMessageIdState.orEmpty()
+        if (fromState.isNotBlank()) {
+            appendDebug("ACK TARGET FROM RECEIVE STATE: $fromState")
+            return fromState
         }
 
         appendDebug("ACK TARGET NOT FOUND")
@@ -4185,10 +4176,6 @@ fun brainServiceStarted() {
         return taskCoordinateProofs + eventCoordinateProofs + navSummaryProof
     }
 
-    companion object {
-        private const val MISSION_ACK_TIMEOUT_MS: Long = 60_000L
-    }
-
     private fun latestMissionAckPendingDeadline(): Long? {
         return state.eventLog.asReversed()
             .firstOrNull { it.contains("MISSION_ACK_PENDING:", ignoreCase = true) }
@@ -4250,7 +4237,7 @@ fun brainServiceStarted() {
             hasAck -> "ACK_CONFIRMED - mission ACK observed"
             deadline == null -> "NOT_TESTED - run Mission Demo or send Field Report and confirm ACK"
             System.currentTimeMillis() > deadline ->
-                "ACK_TIMEOUT - " + latestMissionAckPendingBody() + " exceeded " + (MISSION_ACK_TIMEOUT_MS / 1000) + "s ACK window"
+                "ACK_TIMEOUT - " + latestMissionAckPendingBody() + " exceeded " + (missionAckTimeoutMs / 1000) + "s ACK window"
             else -> {
                 val remaining = ((deadline - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
                 "PENDING_ACK - waiting up to ${remaining}s for ACK"
