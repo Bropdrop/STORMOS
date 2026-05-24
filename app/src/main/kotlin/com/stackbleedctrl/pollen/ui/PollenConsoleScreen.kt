@@ -530,6 +530,61 @@ fun TricorderReadinessPreviewCard(
 
 
 @Composable
+fun RouteHealthVisualizationCard(
+    meshStatus: String,
+    peerFreshnessLabel: String,
+    taskRouteReady: Boolean,
+    relayForwardCount: Int,
+    missionAckRetryStatusLabel: String,
+    trustedRerouteStatusLabel: String
+) {
+    val routeHealth = when {
+        taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
+            "STRONG"
+
+        taskRouteReady ->
+            "DEGRADED"
+
+        peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
+            "STALE"
+
+        else ->
+            "SEARCHING"
+    }
+
+    val movementGuidance = when {
+        taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
+            "Stable trusted route available"
+
+        taskRouteReady ->
+            "Maintain proximity for stronger route stability"
+
+        peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
+            "Move devices closer to recover trusted route"
+
+        else ->
+            "Searching for nearby trusted mesh peers"
+    }
+
+    PremiumPanel {
+        SectionTitle("ROUTE HEALTH / FIELD STABILITY")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Mesh", meshStatus)
+        InfoLine("Route health", routeHealth)
+        InfoLine("Peer freshness", peerFreshnessLabel)
+        InfoLine("Trusted route", if (taskRouteReady) "ACTIVE" else "NOT READY")
+        InfoLine("Relay activity", if (relayForwardCount > 0) "$relayForwardCount relay forward(s)" else "No relay forwards yet")
+        InfoLine("ACK retry", missionAckRetryStatusLabel)
+        InfoLine("Trusted re-route", trustedRerouteStatusLabel)
+        InfoLine("Field guidance", movementGuidance)
+    }
+}
+
+
+
+@Composable
 fun VehicleLayerFoundationCard() {
     PremiumPanel {
         SectionTitle("VEHICLE LAYER FOUNDATION")
