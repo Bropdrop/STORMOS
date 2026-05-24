@@ -212,7 +212,7 @@ fun FieldPeerCard(
         InfoLine("Trust", trustStatus)
         InfoLine("Last seen", peerFreshnessLabel)
         InfoLine("Route", if (taskRouteReady) "Ready for tasking" else "Waiting for route")
-        InfoLine("Compatibility", compatibilityStatus)
+        InfoLine("Compatibility audit", compatibilityStatus)
         InfoLine("Safe task", recommendedSafeTask)
         InfoLine("Task history", taskStatus)
         InfoLine("Navigation", lastPeerCoordinateNavigationSummary)
@@ -875,7 +875,7 @@ fun MissionHardeningCard(
         InfoLine("Trust gate", if (trustReady) "Enabled · trusted peer selected" else "Action needed · confirm trusted peer")
         InfoLine("Pairing", keyModeLabel)
         InfoLine("Encryption", if (encryptionIsAlpha) "ALPHA WARNING · $encryptionModeLabel" else "Enabled · $encryptionModeLabel")
-        InfoLine("Compatibility", compatibilityStatus)
+        InfoLine("Compatibility audit", compatibilityStatus)
         InfoLine("Protocol", peerProtocolVersion)
         InfoLine("Route", if (taskRouteReady) "Fresh trusted route ready" else "No fresh trusted route")
         InfoLine(
@@ -1561,7 +1561,7 @@ fun Phase3MissionLayerCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         GoldButton(
-            text = "Run Mission Demo",
+            text = "Run Guided Mission Demo",
             modifier = Modifier.fillMaxWidth(),
             onClick = onRunMissionDemoSequence
         )
@@ -2222,7 +2222,7 @@ fun PollenConsoleScreen(
                 InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
                 InfoLine("Pairing", keyModeLabel)
                 InfoLine("Encryption", encryptionModeLabel)
-                InfoLine("Compatibility", compatibilityStatus)
+                InfoLine("Compatibility audit", compatibilityStatus)
                 InfoLine("Location policy", "Explicit approval only")
                 InfoLine("AI action", aiRecommendedAction)
             }
@@ -2818,7 +2818,7 @@ fun PollenConsoleScreen(
                 InfoLine("Tasks", "Completed $completedCount · Failed $failedCount · Pending $pendingCount")
                 InfoLine("Average latency", averageLatencyMs?.let { "${it}ms" } ?: "No latency yet")
                 InfoLine("AI health", "$aiHealthScore/100")
-                InfoLine("Compatibility", compatibilityStatus)
+                InfoLine("Compatibility audit", compatibilityStatus)
                 InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
             }
 
@@ -2859,7 +2859,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ADVANCED PEER COMPATIBILITY",
+                title = "ENGINEERING · PEER COMPATIBILITY",
                 initiallyExpanded = false
             ) {
 
@@ -2879,7 +2879,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GoldButton(
-                    text = "Check Peer Compatibility",
+                    text = "Run Compatibility Audit",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunCompatibilityCheck
                 )
@@ -2889,30 +2889,30 @@ fun PollenConsoleScreen(
 
 
             CollapsiblePanel(
-                title = "ADVANCED TEST CONTROLS",
+                title = "ENGINEERING · INTERNAL TEST CONTROLS",
                 initiallyExpanded = false
             ) {
 
-                InfoLine("Recommended flow", "Start Brain → Refresh Location → Request Coordinates → Send Message → ACK → Export")
+                InfoLine("Recommended operational flow", "Mesh → Trust → Message → ACK → NAV → Export")
                 InfoLine("Safe task", recommendedSafeTask)
-                InfoLine("Compatibility", compatibilityStatus)
+                InfoLine("Compatibility audit", compatibilityStatus)
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 GoldButton(
-                    text = if (fullTestRunning) "Full Mesh Test Running" else "Run Full Mesh Test",
+                    text = if (fullTestRunning) "Full Mesh Test Running" else "Run Internal Mesh Test",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunFullMeshTest
                 )
 
                 GoldButton(
-                    text = if (demoSequenceRunning) "Demo Sequence $demoSequenceStep/$demoSequenceTotal" else "Run Demo Sequence",
+                    text = if (demoSequenceRunning) "Demo Sequence $demoSequenceStep/$demoSequenceTotal" else "Run Internal Demo Sequence",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunDemoSequence
                 )
 
                 GoldButton(
-                    text = if (missionDemoRunning) "Mission Demo $missionDemoStep/$missionDemoTotal" else "Run Mission Demo",
+                    text = if (missionDemoRunning) "Mission Demo $missionDemoStep/$missionDemoTotal" else "Run Guided Mission Demo",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunMissionDemoSequence
                 )
