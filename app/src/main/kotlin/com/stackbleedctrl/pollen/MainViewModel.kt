@@ -5451,6 +5451,21 @@ Safety: Not active in this build
 
 Drone / Robotics Bridge is planned as an additive layer above trusted routes, mission groups, ACK proof, relay proof, and Spatial Mesh. It is intended for future human-approved mission adapters, telemetry reports, and robot/drone participation in the same private field network. It is not active in this build.
 
+VEHICLE / CONVOY LAYER
+----------------------
+Status: Planned / readiness preview only
+Vehicle node: Future Android phone mounted in vehicle can act as a powered trusted mobile node
+Convoy mode: Planned — peer spacing, route health, ACK visibility, and relay awareness
+Car display: Planned — passive Android Auto / car display companion surface
+External power: Vehicle power can extend field runtime for trusted mesh devices
+Mobile relay: Planned — vehicle-carried phones may strengthen route coverage
+Drone handoff: Future bridge between convoy nodes and elevated relay coordination
+Driver safety: Read-only / advisory only
+Policy: No vehicle control, no driving automation, no unsafe commands
+Safety: Not active in this build
+
+Vehicle / Convoy Layer is planned as an additive layer above trusted routes, route health, NAV proof, ACK proof, and relay proof. It is intended to help field teams understand powered mobile-node readiness, convoy spacing signals, and passive car-display awareness without controlling vehicles or replacing human judgment.
+
 TRICORDER / RADAR PREVIEW
 -------------------------
 Tricorder status: ${tricorderExportStatus(state)}
