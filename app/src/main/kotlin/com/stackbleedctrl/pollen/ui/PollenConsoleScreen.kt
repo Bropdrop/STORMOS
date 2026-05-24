@@ -1262,6 +1262,62 @@ fun FieldProofCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
+        val missionTimeline = listOf(
+            "MESH" to hasPeer,
+            "TRUST" to hasTrust,
+            "MESSAGE" to hasMessage,
+            "ACK" to hasAck,
+            "NAV" to navReady,
+            "NFC" to nfcReady,
+            "EXPORT" to (hasAck && navReady)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            missionTimeline.forEach { (label, complete) ->
+                val color = if (complete) {
+                    Color(0xFF35D07F)
+                } else {
+                    GoldBright
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(
+                            DeepPanel2,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .border(
+                            1.dp,
+                            color.copy(alpha = 0.35f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .background(color, CircleShape)
+                    )
+
+                    Spacer(modifier = Modifier.height(5.dp))
+
+                    Text(
+                        text = label,
+                        color = color,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
         InfoLine("Build", buildLabel)
         InfoLine("Progress", step)
         InfoLine("Why it matters", why)
