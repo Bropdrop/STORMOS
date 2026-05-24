@@ -530,6 +530,26 @@ fun TricorderReadinessPreviewCard(
 
 
 @Composable
+fun VehicleLayerFoundationCard() {
+    PremiumPanel {
+        SectionTitle("VEHICLE LAYER FOUNDATION")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Status", "PLANNED / INACTIVE")
+        InfoLine("Vehicle node", "Future Android phone mounted in vehicle can act as trusted mobile node")
+        InfoLine("Convoy mode", "Planned · peer spacing, route health, and ACK visibility")
+        InfoLine("External power", "Ready concept · vehicle power can extend field runtime")
+        InfoLine("Display link", "Planned · Android Auto / car display companion surface")
+        InfoLine("Mobile relay", "Planned · vehicle-carried phone may strengthen trusted route coverage")
+        InfoLine("Drone handoff", "Future bridge · vehicle node can support elevated relay coordination")
+        InfoLine("Policy", "Readiness only · no vehicle control, driving automation, or unsafe commands")
+    }
+}
+
+
+
+@Composable
 fun AlphaSafetyNoticeCard() {
     PremiumPanel {
         SectionTitle("ALPHA SAFETY NOTICE")
