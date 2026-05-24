@@ -627,6 +627,37 @@ fun ConvoyModePreviewCard(
 
 
 @Composable
+fun CarDisplayReadinessCard(
+    taskRouteReady: Boolean,
+    peerCount: Int,
+    trustedPeerLabel: String
+) {
+    val displayStatus = when {
+        taskRouteReady && trustedPeerLabel.isNotBlank() -> "COMPANION READY"
+        peerCount > 0 -> "MESH VISIBLE"
+        else -> "PLANNED / INACTIVE"
+    }
+
+    PremiumPanel {
+        SectionTitle("CAR DISPLAY READINESS")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Status", displayStatus)
+        InfoLine("Android Auto", "Planned · passive companion display for field state")
+        InfoLine("Driver safety", "Read-only glance surface · no interaction while driving")
+        InfoLine("Parked field mode", "Recommended for setup, proof export, and coordination")
+        InfoLine("Mesh state", if (peerCount > 0) "$peerCount peer(s) visible" else "No visible peers")
+        InfoLine("Trusted peer", trustedPeerLabel.ifBlank { "None" })
+        InfoLine("Trusted route", if (taskRouteReady) "ACTIVE" else "WAITING")
+        InfoLine("Display role", "Show route health, ACK state, NAV proof, and convoy readiness")
+        InfoLine("Policy", "No vehicle control, no driving automation, no unsafe commands")
+    }
+}
+
+
+
+@Composable
 fun VehicleLayerFoundationCard() {
     PremiumPanel {
         SectionTitle("VEHICLE LAYER FOUNDATION")
