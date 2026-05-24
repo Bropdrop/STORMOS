@@ -585,6 +585,48 @@ fun RouteHealthVisualizationCard(
 
 
 @Composable
+fun ConvoyModePreviewCard(
+    peerCount: Int,
+    trustedPeerLabel: String,
+    taskRouteReady: Boolean,
+    lastPeerCoordinateDistanceLabel: String,
+    relayForwardCount: Int
+) {
+    val convoyStatus = when {
+        peerCount >= 2 && taskRouteReady -> "PREVIEW READY"
+        peerCount > 0 && trustedPeerLabel.isNotBlank() -> "FOUNDATION READY"
+        peerCount > 0 -> "PEER DETECTED"
+        else -> "PLANNED / INACTIVE"
+    }
+
+    val convoyGuidance = when {
+        peerCount >= 2 && taskRouteReady -> "Multiple devices visible · convoy spacing preview can use trusted route state"
+        peerCount > 0 && trustedPeerLabel.isNotBlank() -> "Trusted peer available · add another phone for convoy-style route proof"
+        peerCount > 0 -> "Peer visible · trust route before convoy coordination"
+        else -> "Start Brain on vehicle-carried phones to preview convoy readiness"
+    }
+
+    PremiumPanel {
+        SectionTitle("CONVOY MODE PREVIEW")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Status", convoyStatus)
+        InfoLine("Vehicle nodes", "Planned · Android phones can ride as powered mobile mesh nodes")
+        InfoLine("Visible peers", peerCount.toString())
+        InfoLine("Trusted peer", trustedPeerLabel.ifBlank { "None" })
+        InfoLine("Trusted route", if (taskRouteReady) "ACTIVE" else "WAITING")
+        InfoLine("Spacing signal", lastPeerCoordinateDistanceLabel.ifBlank { "No NAV distance yet" })
+        InfoLine("Relay support", if (relayForwardCount > 0) "$relayForwardCount relay forward(s)" else "No relay proof yet")
+        InfoLine("Lead / tail roles", "Planned · advisory convoy coordination only")
+        InfoLine("Guidance", convoyGuidance)
+        InfoLine("Policy", "Preview only · no vehicle control, tracking mandate, or autonomous driving")
+    }
+}
+
+
+
+@Composable
 fun VehicleLayerFoundationCard() {
     PremiumPanel {
         SectionTitle("VEHICLE LAYER FOUNDATION")
