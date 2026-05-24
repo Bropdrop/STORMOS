@@ -1022,6 +1022,16 @@ fun CompactProofCardsSection(
         else -> "NOT TESTED"
     }
 
+
+    val operatingLayerStatus = listOf(
+        "MESH" to peerDiscoveryStatus,
+        "TRUST" to trustedMeshStatus,
+        "NAV" to consentLocationStatus,
+        "ACK" to missionAckStatus,
+        "RELAY" to relayRouteStatus,
+        "AI" to "ADVISORY"
+    )
+
     PremiumPanel {
         SectionTitle("COMPACT PROOF CARDS")
 
