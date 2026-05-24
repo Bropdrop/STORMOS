@@ -447,9 +447,9 @@ fun PeerRadarPreviewCard(
 
     val radarReason = when {
         trustedPeerLabel.isNotBlank() && taskRouteReady && lastPeerCoordinateNavigationSummary.startsWith("NAV:") ->
-            "Trusted route and NAV proof available"
+            "Trusted field route and NAV proof confirmed"
         trustedPeerLabel.isNotBlank() && taskRouteReady ->
-            "Trusted mesh route available · request location for NAV proof"
+            "Trusted route active · request coordinates for NAV proof"
         peerCount > 0 ->
             "$peerCount peer(s) visible · trust route pending"
         seekBleContactCount > 0 ->
@@ -507,7 +507,7 @@ fun TricorderReadinessPreviewCard(
         seekBleScannerLabel.contains("active", ignoreCase = true) ||
             seekBleScannerLabel.contains("scanning", ignoreCase = true) -> "BLE/SEEK scanner active · sensor layers planned"
         seekModeLabel.contains("active", ignoreCase = true) -> "SEEK mode active · peer radar preview available"
-        else -> "Mesh proof active · BLE/SEEK foundation available · sensors planned"
+        else -> "Mesh layer active · BLE/SEEK foundation detected · advanced sensors planned"
     }
 
     PremiumPanel {
@@ -579,7 +579,7 @@ fun SearchRescuePresetsCard(
         )
         InfoLine(
             "Receiver action",
-            if (ackReady) "Tap ACK LAST MESSAGE on this phone now" else "ACK only appears in proof after receiver confirms"
+            if (ackReady) "Receiver phone ready · tap ACK LAST MESSAGE now" else "ACK proof appears after the receiving phone confirms the mission task"
         )
         InfoLine(
             "Last received",
@@ -678,7 +678,7 @@ fun PrimaryActionsCard(
         trustedPeerLabel.isBlank() -> "Trust the phone you recognize"
         !taskRouteReady -> "Refresh trust route if needed"
         !lastPeerCoordinateNavigationSummary.startsWith("NAV:") -> "Request location proof"
-        else -> "Mission proof path ready"
+        else -> "Mission coordination proof path ready"
     }
 
     PremiumPanel {
@@ -772,7 +772,7 @@ fun PublicDemoProofCard(
         InfoLine("SEEK mode", seekModeLabel)
         InfoLine("Distress beacon", distressBeaconLabel)
         InfoLine("Rescue flag", rescueFlagLabel)
-        InfoLine("Proof line", "Android devices coordinating locally without cell service")
+        InfoLine("Proof line", "Android devices coordinating directly without cellular infrastructure")
     }
 }
 
@@ -1064,8 +1064,8 @@ fun CompactProofCardsSection(
                 status = missionAckStatus,
                 detail = when {
                     messageProofReady && ackProofReady -> "Message and ACK observed"
-                    messageProofReady -> "Message observed · ACK pending"
-                    else -> "Send mission message, then ACK"
+                    messageProofReady -> "Mission delivered · receiver ACK pending"
+                    else -> "Send mission task and confirm receiver ACK"
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -1080,7 +1080,7 @@ fun CompactProofCardsSection(
             CompactProofCard(
                 title = "Relay Route",
                 status = relayRouteStatus,
-                detail = if (relayForwardCount > 0) "$relayForwardCount relay forward(s)" else "Use 3 phones for route proof",
+                detail = if (relayForwardCount > 0) "$relayForwardCount relay forward(s)" else "Use 3 phones to verify relay route proof",
                 modifier = Modifier.weight(1f)
             )
 
@@ -1245,7 +1245,7 @@ fun FieldProofCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Complete a two-phone off-grid proof in minutes.",
+            text = "Run a trusted two-phone off-grid coordination proof in minutes.",
             color = Color.LightGray,
             fontSize = 13.sp
         )
