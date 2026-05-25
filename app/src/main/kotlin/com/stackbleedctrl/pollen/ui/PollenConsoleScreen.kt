@@ -2207,13 +2207,18 @@ fun PollenConsoleScreen(
 
             AlphaSafetyNoticeCard()
 
-            SearchRescuePresetsCard(
-                tasks = tasks,
-                onSendMissionMessage = onSendMissionMessage,
-                onSendMissionAck = onSendMissionAck,
-                onActivateDistressBeacon = onActivateDistressBeacon,
-                onActivateRescueFlag = onActivateRescueFlag
-            )
+            CollapsiblePanel(
+                title = "MISSION ACTION PRESETS",
+                initiallyExpanded = false
+            ) {
+                SearchRescuePresetsCard(
+                    tasks = tasks,
+                    onSendMissionMessage = onSendMissionMessage,
+                    onSendMissionAck = onSendMissionAck,
+                    onActivateDistressBeacon = onActivateDistressBeacon,
+                    onActivateRescueFlag = onActivateRescueFlag
+                )
+            }
 
             TricorderReadinessPreviewCard(
                 seekModeLabel = seekModeLabel,
