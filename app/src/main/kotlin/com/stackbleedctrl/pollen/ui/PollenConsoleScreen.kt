@@ -1082,7 +1082,33 @@ fun NfcMissionTagCard(
 }
 
 
-private fun trustVisualLabel(
+private 
+fun routeConfidenceUiLabel(
+    peerFreshnessLabel: String,
+    taskRouteReady: Boolean
+): String {
+    return when {
+        taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
+            "HIGH — writable trusted route stable"
+
+        taskRouteReady && peerFreshnessLabel.contains("Aging", ignoreCase = true) ->
+            "MEDIUM — trusted route active but aging"
+
+        peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) ->
+            "RECOVERING — peer visible but live channel stabilizing"
+
+        peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
+            "LOW — stale or degraded route"
+
+        peerFreshnessLabel.contains("Peer visible", ignoreCase = true) ->
+            "LIMITED — peer visible but route not trusted"
+
+        else ->
+            "NONE — no active route"
+    }
+}
+
+fun trustVisualLabel(
     trustedPeerLabel: String,
     peerCount: Int,
     taskRouteReady: Boolean,
