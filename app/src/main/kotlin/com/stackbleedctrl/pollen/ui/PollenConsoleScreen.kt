@@ -573,6 +573,7 @@ fun RouteHealthVisualizationCard(
 
         InfoLine("Mesh", meshStatus)
         InfoLine("Route health", routeHealth)
+        InfoLine("Route confidence", routeConfidenceUiLabel(peerFreshnessLabel, taskRouteReady))
         InfoLine("Peer freshness", peerFreshnessLabel)
         InfoLine("Trusted route", if (taskRouteReady) "ACTIVE" else "NOT READY")
         InfoLine("Relay activity", if (relayForwardCount > 0) "$relayForwardCount relay forward(s)" else "No relay forwards yet")
