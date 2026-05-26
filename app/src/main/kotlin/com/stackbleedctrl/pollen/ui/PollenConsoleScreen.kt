@@ -589,6 +589,11 @@ fun RouteHealthVisualizationCard(
         })
         InfoLine("Peer freshness", peerFreshnessLabel)
         InfoLine("Trusted route", if (taskRouteReady) "ACTIVE" else "NOT READY")
+        InfoLine("Relay quality", when {
+            relayForwardCount >= 5 -> "STRONG"
+            relayForwardCount >= 1 -> "ACTIVE"
+            else -> "NONE"
+        })
         InfoLine("Relay activity", if (relayForwardCount > 0) "$relayForwardCount relay forward(s)" else "No relay forwards yet")
         InfoLine("ACK retry", missionAckRetryStatusLabel)
         InfoLine("Trusted re-route", trustedRerouteStatusLabel)
