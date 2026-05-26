@@ -2879,6 +2879,45 @@ fun brainServiceStarted() {
         )
     }
 
+    private fun routeTrendLabel(): String {
+        val freshness = state.peerFreshnessScore
+        val reconnects = state.reconnectCount
+        val stability = state.connectionStabilityScore
+        val latency = averageLatencyMs() ?: 0L.toLong().toLong()
+        val ackTimeouts = missionAckTimeoutCount()
+
+        return when {
+            state.peerCount <= 0 ->
+                "NO ROUTE"
+
+            freshness >= 90 &&
+            stability >= 85 &&
+            reconnects == 0 &&
+            ackTimeouts == 0 &&
+            latency in 1L..1200L ->
+                "OPTIMAL"
+
+            freshness >= 80 &&
+            stability >= 70 &&
+            reconnects <= 1 &&
+            ackTimeouts <= 1 ->
+                "STABLE"
+
+            freshness >= 60 &&
+            stability >= 50 ->
+                "RECOVERING"
+
+            reconnects >= 3 ||
+            ackTimeouts >= 2 ||
+            stability < 45 ->
+                "DEGRADED"
+
+            else ->
+                "UNSTABLE"
+        }
+    }
+
+
     fun evaluateTrustedRerouteAfterAckTimeout() {
         val now = System.currentTimeMillis()
         val tier = currentPeerTrustTier()
@@ -4749,6 +4788,7 @@ Live route: $liveRoute
 Send channel: $sendChannel
 Peer freshness: ${state.peerFreshnessLabel}
 Route confidence: ${routeConfidenceLabel()}
+Route trend: ${routeTrendLabel()}
 Route ready: ${state.taskRouteReady}
 
 Recommended recovery:
