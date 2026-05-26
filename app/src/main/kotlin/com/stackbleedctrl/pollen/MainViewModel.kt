@@ -108,6 +108,23 @@ class MainViewModel @Inject constructor(
                 status.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) ||
                 status.contains("MISSION_ACK_RECEIVED:", ignoreCase = true)
             ) {
+
+                if (status.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true)) {
+
+                    val messageId = status
+                        .substringAfter("id=", "")
+                        .substringBefore(" ·")
+                        .substringBefore(" ")
+                        .trim()
+
+                    if (messageId.isNotBlank()) {
+                        latestReceivedMissionMessageIdState = messageId
+                        latestReceivedMissionMessageBodyState = status
+
+                        appendDebug("ACK TARGET REMEMBERED: $messageId")
+                    }
+                }
+
                 logEvent(status)
                 appendDebug("local mission proof: $status")
                 refreshMissionState()
