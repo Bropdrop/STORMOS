@@ -4700,7 +4700,10 @@ POLLEN-OS turns ordinary Android devices into a private, trusted, off-grid opera
         val sendChannel = when {
             state.taskRouteReady -> "Available"
             state.peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) -> "Unavailable — trusted peer remembered but live channel is stale"
-            state.eventLog.any { it.contains("SEND_CHANNEL_STALE_TRUSTED_PEER", ignoreCase = true) } -> "Unavailable — stale trusted peer send channel observed"
+            state.eventLog.any {
+            it.contains("SEND_CHANNEL_STALE_TRUSTED_PEER", ignoreCase = true)
+        } ->
+            "Recovering — trusted peer discovered but live send channel is stabilizing"
             else -> "Unknown / waiting"
         }
         val routeState = when {
@@ -5150,9 +5153,9 @@ ACK policy: ${missionAckPolicyStatusLine()}
 
         return when {
             forwards <= 0 ->
-                "NOT TESTED · use 3 phones"
+                "NOT TESTED · use 3 phones for safe mission relay proof"
             downstreamEvidence ->
-                "PASS — relay path confirmed"
+                "PASS — safe mission relay confirmed"
             else ->
                 "PARTIAL — relay forwarding observed; 3-phone proof required"
         }
