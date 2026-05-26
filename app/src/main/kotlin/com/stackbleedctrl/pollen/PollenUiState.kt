@@ -3,7 +3,17 @@ package com.stackbleedctrl.pollen
 import com.stackbleedctrl.pollen.identity.DeviceIdentity
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
 
+enum class HudMode {
+    COMMAND,
+    MAP,
+    RADAR,
+    ANALYTICS,
+    TRICORDER,
+    VEHICLE
+}
+
 data class PollenUiState(
+    val hudMode: HudMode = HudMode.COMMAND,
     val lastIntent: String = "",
     val lastDecision: String = "Waiting",
     val meshStatus: String = "Idle",
