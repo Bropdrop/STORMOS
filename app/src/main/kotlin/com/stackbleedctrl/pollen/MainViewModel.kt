@@ -4692,6 +4692,31 @@ POLLEN-OS turns ordinary Android devices into a private, trusted, off-grid opera
 """.trim()
     }
 
+
+    private fun routeConfidenceLabel(): String {
+        val label = state.peerFreshnessLabel
+
+        return when {
+            state.taskRouteReady && label.contains("Fresh", ignoreCase = true) ->
+                "HIGH — writable trusted route stable"
+
+            state.taskRouteReady && label.contains("Aging", ignoreCase = true) ->
+                "MEDIUM — trusted route active but aging"
+
+            label.contains("send channel unavailable", ignoreCase = true) ->
+                "RECOVERING — peer visible but live channel stabilizing"
+
+            label.contains("Stale", ignoreCase = true) ->
+                "LOW — stale or degraded route"
+
+            state.peerCount > 0 ->
+                "LIMITED — peer visible but route not trusted"
+
+            else ->
+                "NONE — no active route"
+        }
+    }
+
     private fun staleRouteRecoveryGuidanceBlock(): String {
         val trustedPeer = state.trustedPeerLabel.ifBlank { "None" }
         val selectedPeer = state.selectedPeerLabel.ifBlank { "None" }
@@ -4723,6 +4748,7 @@ Peer discovery: $peerDiscovery
 Live route: $liveRoute
 Send channel: $sendChannel
 Peer freshness: ${state.peerFreshnessLabel}
+Route confidence: ${routeConfidenceLabel()}
 Route ready: ${state.taskRouteReady}
 
 Recommended recovery:
