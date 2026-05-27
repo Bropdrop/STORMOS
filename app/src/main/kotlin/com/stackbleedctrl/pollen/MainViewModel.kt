@@ -3507,7 +3507,7 @@ fun brainServiceStarted() {
         if (coreFieldTestTask && trustedPeerVisible && state.taskRouteReady) {
             state = state.copy(
                 selectedPeerLabel = state.selectedPeerLabel.ifBlank { state.trustedPeerLabel },
-                peerFreshnessLabel = if (fresh) "Fresh" else "Aging · trusted route visible",
+                peerFreshnessLabel = if (fresh) "Fresh" else "TEST ALLOWANCE — trusted route visible, route aging",
                 taskRouteReady = true
             )
             appendDebug("task gate allowed by trusted route visibility: ${taskType.name} peer=${state.trustedPeerLabel}")
@@ -3518,7 +3518,7 @@ fun brainServiceStarted() {
         if (coreFieldTestTask && trustedPeerVisible && !state.taskRouteReady) {
             state = state.copy(
                 selectedPeerLabel = state.selectedPeerLabel.ifBlank { state.trustedPeerLabel },
-                peerFreshnessLabel = "Aging · trusted peer visible",
+                peerFreshnessLabel = "TEST ALLOWANCE — trusted peer visible, route aging",
                 taskRouteReady = true
             )
             appendDebug("task gate allowed core test task with trusted peer visible: ${taskType.name}")
