@@ -529,6 +529,26 @@ fun TricorderReadinessPreviewCard(
 }
 
 
+
+@Composable
+fun TransportReadinessCard(
+    transportCapabilitySummary: String,
+    preferredTransportLabel: String,
+    transportUpgradePolicyLabel: String
+) {
+    PremiumPanel {
+        SectionTitle("TRANSPORT READINESS")
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        InfoLine("Preferred", preferredTransportLabel)
+        InfoLine("Upgrade policy", transportUpgradePolicyLabel)
+        InfoLine("Capabilities", transportCapabilitySummary.take(180))
+        InfoLine("Mode", "Readiness only · mesh behavior unchanged")
+    }
+}
+
+
 @Composable
 fun RouteHealthVisualizationCard(
     meshStatus: String,
@@ -2143,6 +2163,10 @@ fun PollenConsoleScreen(
     connectionStabilityScore: Int = 60,
     connectionStabilityLabel: String = "Not sampled",
     peerFreshnessScore: Int = 0,
+
+    transportCapabilitySummary: String = "No transport capability scan yet",
+    preferredTransportLabel: String = "Nearby Mesh",
+    transportUpgradePolicyLabel: String = "Readiness only · no automatic switching",
     peerFreshnessStatusLabel: String = "No peer freshness sample",
     longestDisconnectLabel: String = "Unknown",
     lastConnectionStabilitySampleAt: Long? = null,
@@ -2246,6 +2270,12 @@ fun PollenConsoleScreen(
                 lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
                 relayForwardCount = relayForwardCount,
                 tasks = tasks
+            )
+
+            TransportReadinessCard(
+                transportCapabilitySummary = transportCapabilitySummary,
+                preferredTransportLabel = preferredTransportLabel,
+                transportUpgradePolicyLabel = transportUpgradePolicyLabel
             )
 
             PrimaryActionsCard(
