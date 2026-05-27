@@ -636,6 +636,14 @@ fun brainServiceStarted() {
         return hasFix && notExpired && notStale
     }
 
+
+    private fun refreshMeshOperatingState(reason: String) {
+        refreshPeerCapabilityState()
+        refreshMissionState()
+        refreshMissionAssistantUiState()
+        logEvent("MESH_STATE_SYNC: reason=$reason · route=${state.taskRouteReady} · freshness=${state.peerFreshnessLabel} · trend=${routeTrendLabel()}")
+    }
+
     private fun refreshMissionState() {
         val hasPeer = state.peerCount > 0
         val hasFreshRoute = state.taskRouteReady && state.peerFreshnessLabel == "Fresh"
