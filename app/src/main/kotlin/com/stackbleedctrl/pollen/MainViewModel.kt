@@ -4633,6 +4633,24 @@ Mode: Advisory only — human remains in control
         }
     }
 
+
+    private fun transportCapabilityReadinessBlock(): String {
+        return """
+TRANSPORT CAPABILITY READINESS
+------------------------------
+Summary: ${state.transportCapabilitySummary}
+Preferred transport: ${state.preferredTransportLabel}
+Upgrade policy: ${state.transportUpgradePolicyLabel}
+Nearby Mesh: Active default fabric
+Wi-Fi Aware: Readiness probed where supported
+Wi-Fi Direct: Readiness probed where supported
+BLE SEEK: Low-power presence readiness
+Vehicle powered node: Planned / readiness layer
+LoRa / Meshtastic bridge: Future external transport
+Mode: Readiness only — no automatic transport switching in this build
+""".trim()
+    }
+
     private fun androidCapabilityReadinessBlock(): String {
         return """
 ANDROID CAPABILITY READINESS
