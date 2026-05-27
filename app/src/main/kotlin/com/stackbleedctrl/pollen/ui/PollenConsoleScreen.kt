@@ -575,14 +575,20 @@ fun RouteHealthVisualizationCard(
         InfoLine("Route health", routeHealth)
         InfoLine("Route confidence", routeConfidenceUiLabel(peerFreshnessLabel, taskRouteReady))
         InfoLine("Route trend", when {
+            peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) ->
+                "RECOVERING"
+
+            peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
+                "DEGRADED"
+
             taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
                 "OPTIMAL"
 
-            taskRouteReady ->
-                "STABLE"
+            taskRouteReady && peerFreshnessLabel.contains("Aging", ignoreCase = true) ->
+                "STABLE / AGING"
 
-            peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
-                "RECOVERING"
+            taskRouteReady ->
+                "VERIFYING"
 
             else ->
                 "SEARCHING"
