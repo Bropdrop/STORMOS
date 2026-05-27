@@ -127,7 +127,7 @@ class MainViewModel @Inject constructor(
 
                 logEvent(status)
                 appendDebug("local mission proof: $status")
-                refreshMissionState()
+                refreshMeshOperatingState("mission-proof-update")
             } else if (status.startsWith("POLLEN_PEER_LABEL|")) {
                 val label = status.removePrefix("POLLEN_PEER_LABEL|").trim()
                 if (label.isNotBlank()) {
@@ -169,7 +169,7 @@ class MainViewModel @Inject constructor(
                     missionAlertLabel = label,
                     missionSummary = "Distress/rescue signal received"
                 )
-                refreshMissionState()
+                refreshMeshOperatingState("mission-proof-update")
                 hapticDistress()
 
                 appendDebug("distress/rescue signal received: $label")
@@ -196,7 +196,7 @@ class MainViewModel @Inject constructor(
                     missionAlertLabel = "SEEK contact reported",
                     missionSummary = "SEEK contact reported · $confidence confidence"
                 )
-                refreshMissionState()
+                refreshMeshOperatingState("mission-proof-update")
                 hapticSeekContact()
 
                 appendDebug("SEEK contact reported: $contactLabel")
@@ -216,7 +216,7 @@ class MainViewModel @Inject constructor(
                         pendingCoordinateRequestAt = System.currentTimeMillis(),
                         missionSummary = "Peer is asking for your location"
                     )
-                    refreshMissionState()
+                    refreshMeshOperatingState("mission-proof-update")
                     hapticCoordinateRequest()
 
                     appendDebug("coordinate request pending from: $requester")
