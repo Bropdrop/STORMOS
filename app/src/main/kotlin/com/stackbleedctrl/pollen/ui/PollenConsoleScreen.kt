@@ -539,28 +539,34 @@ fun RouteHealthVisualizationCard(
     trustedRerouteStatusLabel: String
 ) {
     val routeHealth = when {
+        peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) ->
+            "RECOVERING"
+
+        peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
+            "STALE"
+
         taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
             "STRONG"
 
         taskRouteReady ->
-            "DEGRADED"
-
-        peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
-            "STALE"
+            "VERIFYING"
 
         else ->
             "SEARCHING"
     }
 
     val movementGuidance = when {
+        peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) ->
+            "Keep devices close while POLLEN rebuilds the live send channel"
+
+        peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
+            "Move devices closer to recover trusted route"
+
         taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
             "Stable trusted route available"
 
         taskRouteReady ->
-            "Maintain proximity for stronger route stability"
-
-        peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
-            "Move devices closer to recover trusted route"
+            "Route exists, but keep devices close until stability improves"
 
         else ->
             "Searching for nearby trusted mesh peers"
@@ -1107,8 +1113,7 @@ fun NfcMissionTagCard(
 }
 
 
-private 
-fun routeConfidenceUiLabel(
+private fun routeConfidenceUiLabel(
     peerFreshnessLabel: String,
     taskRouteReady: Boolean
 ): String {
