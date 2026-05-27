@@ -173,6 +173,10 @@ data class PollenUiState(
     val missionAssistantSummaryLabel: String = "Waiting for field data",
     val missionAssistantActionLabel: String = "Start Brain and connect a trusted peer",
     val droneRoboticsBridgeLabel: String = "Planned / inactive",
+
+    val transportCapabilitySummary: String = "No transport capability scan yet",
+    val preferredTransportLabel: String = "Nearby Mesh",
+    val transportUpgradePolicyLabel: String = "Readiness only · no automatic switching",
     val lastNfcTagSummary: String = "No NFC mission tag scanned",
     val lastNfcTagType: String = "None",
     val lastNfcTagId: String = "None",

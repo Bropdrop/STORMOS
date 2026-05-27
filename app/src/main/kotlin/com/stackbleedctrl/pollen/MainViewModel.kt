@@ -639,8 +639,35 @@ fun brainServiceStarted() {
     }
 
 
+
+    private fun refreshTransportCapabilityState() {
+        val capabilities = transportCapabilityRegistry.refreshAllCapabilities()
+
+        val summary = capabilities.joinToString(" · ") {
+            "${it.type.name}: ${it.state.name}"
+        }
+
+        val nearby = capabilities.firstOrNull { it.type.name == "NEARBY_MESH" }
+        val wifiAware = capabilities.firstOrNull { it.type.name == "WIFI_AWARE" }
+
+        val preferred = when {
+            nearby?.state?.name == "ACTIVE" -> "Nearby Mesh"
+            wifiAware?.state?.name == "SUPPORTED" -> "Wi-Fi Aware available"
+            else -> "Nearby Mesh fallback"
+        }
+
+        state = state.copy(
+            transportCapabilitySummary = summary,
+            preferredTransportLabel = preferred,
+            transportUpgradePolicyLabel = "Readiness only · no automatic switching"
+        )
+
+        logEvent("TRANSPORT_CAPABILITY_REFRESHED: $summary")
+    }
+
     private fun refreshMeshOperatingState(reason: String) {
         refreshPeerCapabilityState()
+        refreshTransportCapabilityState()
         refreshMissionState()
         refreshMissionAssistantUiState()
         logEvent("MESH_STATE_SYNC: reason=$reason · route=${state.taskRouteReady} · freshness=${state.peerFreshnessLabel} · trend=${routeTrendLabel()}")
