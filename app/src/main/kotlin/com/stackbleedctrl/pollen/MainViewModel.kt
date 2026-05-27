@@ -29,6 +29,7 @@ import com.stackbleedctrl.pollen.seek.SeekBleContact
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
 import com.stackbleedctrl.pollen.tasks.AlphaTaskType
 import com.stackbleedctrl.pollen.tasks.TaskStatus
+import com.stackbleedctrl.pollen.transport.TransportCapabilityRegistry
 import com.stackbleedctrl.pollen.version.PollenBuildInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -52,6 +53,7 @@ class MainViewModel @Inject constructor(
     private val sdk: PollenSdk,
     private val sensitiveTaskPolicy: SensitiveTaskPolicy,
     private val missionAuditLog: MissionAuditLog,
+    private val transportCapabilityRegistry: TransportCapabilityRegistry,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
