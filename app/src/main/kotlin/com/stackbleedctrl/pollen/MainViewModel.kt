@@ -66,6 +66,7 @@ class MainViewModel @Inject constructor(
 
 
     private val taskTimeoutMs = 8_000L
+    private val coordinateConsentTimeoutMs = 60_000L
     private val peerFreshMs = 10_000L
     private val missionCoordinateFreshMs = 10 * 60 * 1000L
     private val aiEngine = PollenAiEngine()
@@ -3497,7 +3498,7 @@ fun brainServiceStarted() {
         }
 
         if (taskId != null) {
-            scheduleTaskTimeout(taskId)
+            scheduleTaskTimeout(taskId, taskType)
         }
     }
 
@@ -3634,9 +3635,18 @@ fun brainServiceStarted() {
         }
     }
 
-    private fun scheduleTaskTimeout(taskId: String) {
+    private fun scheduleTaskTimeout(
+        taskId: String,
+        taskType: AlphaTaskType
+    ) {
         viewModelScope.launch {
-            delay(taskTimeoutMs)
+            val timeoutMs =
+                if (taskType == AlphaTaskType.REQUEST_COORDINATES)
+                    coordinateConsentTimeoutMs
+                else
+                    taskTimeoutMs
+
+            delay(timeoutMs)
 
             val targetTask = state.tasks.firstOrNull { it.taskId == taskId }
             if (targetTask == null || targetTask.status != TaskStatus.PENDING) {
