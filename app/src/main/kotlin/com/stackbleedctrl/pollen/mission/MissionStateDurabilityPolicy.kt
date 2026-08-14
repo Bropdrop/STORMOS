@@ -39,8 +39,10 @@ object MissionStateDurabilityPolicy {
         persistenceClass(datum) == PersistenceClass.METADATA_CHECKPOINT_ALLOWED
 }
 
+/**
+ * Plaintext-safe checkpoint schema. Linkable mission identifiers are intentionally
+ * absent; adding them requires an encrypted store and a separate encrypted model.
+ */
 data class MissionMetadataCheckpoint(
-    val pendingCoordinateRequestTaskId: String? = null,
-    val latestAckTargetId: String? = null,
     val lastMissionEventTimestampMs: Long? = null
 )
