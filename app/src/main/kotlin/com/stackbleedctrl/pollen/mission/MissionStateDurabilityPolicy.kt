@@ -1,11 +1,12 @@
 package com.stackbleedctrl.pollen.mission
 
 /**
- * Alpha 10.30: explicit process-death boundary for mission state.
+ * Explicit process-death boundary for mission state.
  *
- * POLLEN must not confuse ViewModel/service memory with durable operational truth.
- * This policy classifies which data may be checkpointed as metadata and which data
- * requires an encrypted-at-rest store before persistence is allowed.
+ * Mission identifiers can link activity across time just as payloads can expose
+ * content. Until POLLEN has an encrypted-at-rest store, only a coarse event
+ * timestamp may be checkpointed; task/ACK identifiers and all sensitive mission
+ * material remain process-local.
  */
 object MissionStateDurabilityPolicy {
     enum class MissionDatum {
@@ -24,10 +25,10 @@ object MissionStateDurabilityPolicy {
     }
 
     fun persistenceClass(datum: MissionDatum): PersistenceClass = when (datum) {
-        MissionDatum.PENDING_COORDINATE_REQUEST_TASK_ID,
-        MissionDatum.LATEST_ACK_TARGET_ID,
         MissionDatum.LAST_MISSION_EVENT_TIMESTAMP -> PersistenceClass.METADATA_CHECKPOINT_ALLOWED
 
+        MissionDatum.PENDING_COORDINATE_REQUEST_TASK_ID,
+        MissionDatum.LATEST_ACK_TARGET_ID,
         MissionDatum.TRUSTED_PEER_IDENTITY,
         MissionDatum.MISSION_MESSAGE_BODY,
         MissionDatum.COORDINATE_PAYLOAD,
