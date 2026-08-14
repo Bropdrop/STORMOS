@@ -16,18 +16,17 @@ data class MissionRestoreAssessment(
 /**
  * Process-death restoration policy.
  *
- * A metadata checkpoint is evidence that work existed before process death; it is
- * never proof that consent, peer trust, route freshness, ACK receipt, or NAV
- * provenance remains valid after recreation. Restoration therefore fails closed.
+ * Plaintext checkpoint metadata can only indicate that mission activity existed.
+ * It is never proof that consent, peer trust, route freshness, ACK receipt, or
+ * NAV provenance remains valid after recreation. Restoration therefore fails
+ * closed and requires live revalidation for any operational state.
  */
 object MissionRestorePolicy {
     fun assess(
         checkpoint: MissionMetadataCheckpoint,
         nowMs: Long? = null
     ): MissionRestoreAssessment {
-        val hasMetadata = checkpoint.pendingCoordinateRequestTaskId != null ||
-            checkpoint.latestAckTargetId != null ||
-            checkpoint.lastMissionEventTimestampMs != null
+        val hasMetadata = checkpoint.lastMissionEventTimestampMs != null
 
         val disposition = when {
             !hasMetadata -> MissionRestoreDisposition.EMPTY
