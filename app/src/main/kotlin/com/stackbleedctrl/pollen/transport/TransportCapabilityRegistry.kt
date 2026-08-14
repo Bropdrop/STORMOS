@@ -15,7 +15,7 @@ class TransportCapabilityRegistry @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     fun refreshAllCapabilities(): List<TransportCapability> {
-        return listOf(
+        val capabilities = listOf(
             nearbyMeshCapability(),
             wifiAwareCapability(),
             wifiDirectCapability(),
@@ -23,6 +23,13 @@ class TransportCapabilityRegistry @Inject constructor(
             vehiclePoweredCapability(),
             loraMeshtasticCapability()
         )
+
+        check(TransportInvariantPolicy.isTruthful(capabilities)) {
+            "Transport capability snapshot violated POLLEN active-fabric invariants: " +
+                TransportInvariantPolicy.violations(capabilities).joinToString("; ")
+        }
+
+        return capabilities
     }
 
     private fun nearbyMeshCapability(): TransportCapability {
