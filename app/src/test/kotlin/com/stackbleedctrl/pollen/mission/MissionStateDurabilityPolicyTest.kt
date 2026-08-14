@@ -6,17 +6,7 @@ import org.junit.Test
 
 class MissionStateDurabilityPolicyTest {
     @Test
-    fun metadataIdentifiersAndTimestampsMayBeCheckpointedWithoutSensitivePayloads() {
-        assertTrue(
-            MissionStateDurabilityPolicy.mayPersistWithoutEncryptedStore(
-                MissionStateDurabilityPolicy.MissionDatum.PENDING_COORDINATE_REQUEST_TASK_ID
-            )
-        )
-        assertTrue(
-            MissionStateDurabilityPolicy.mayPersistWithoutEncryptedStore(
-                MissionStateDurabilityPolicy.MissionDatum.LATEST_ACK_TARGET_ID
-            )
-        )
+    fun `only coarse event timestamp may be checkpointed without encrypted storage`() {
         assertTrue(
             MissionStateDurabilityPolicy.mayPersistWithoutEncryptedStore(
                 MissionStateDurabilityPolicy.MissionDatum.LAST_MISSION_EVENT_TIMESTAMP
@@ -25,8 +15,10 @@ class MissionStateDurabilityPolicyTest {
     }
 
     @Test
-    fun sensitiveMissionMaterialCannotBePersistedWithoutEncryptedStorage() {
+    fun `linkable identifiers and sensitive mission material require encrypted storage`() {
         listOf(
+            MissionStateDurabilityPolicy.MissionDatum.PENDING_COORDINATE_REQUEST_TASK_ID,
+            MissionStateDurabilityPolicy.MissionDatum.LATEST_ACK_TARGET_ID,
             MissionStateDurabilityPolicy.MissionDatum.TRUSTED_PEER_IDENTITY,
             MissionStateDurabilityPolicy.MissionDatum.MISSION_MESSAGE_BODY,
             MissionStateDurabilityPolicy.MissionDatum.COORDINATE_PAYLOAD,
