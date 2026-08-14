@@ -44,4 +44,20 @@ class MissionRestorePolicyTest {
         assertEquals(MissionRestoreDisposition.REQUIRES_LIVE_REVALIDATION, result.disposition)
         assertFalse(result.mayRestoreNavigation)
     }
+
+    @Test
+    fun `stale checkpoint is explicit and remains non operational`() {
+        val result = MissionRestorePolicy.assess(
+            checkpoint = MissionMetadataCheckpoint(
+                pendingCoordinateRequestTaskId = "task-123",
+                lastMissionEventTimestampMs = 1_000L
+            ),
+            nowMs = 1_000L + MissionCheckpointFreshnessPolicy.MAX_METADATA_AGE_MS + 1L
+        )
+
+        assertEquals(MissionRestoreDisposition.STALE_METADATA_ONLY, result.disposition)
+        assertFalse(result.mayResumeCoordinateDisclosure)
+        assertFalse(result.maySatisfyAck)
+        assertFalse(result.mayRestoreNavigation)
+    }
 }
