@@ -1,41 +1,48 @@
-name: Android Debug Build
+name: POLLEN Android Verification
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
-    branches:
-      - main
+    branches: ["main"]
+  push:
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
-  build:
-    name: Build debug APK
+  verify-android:
+    name: Unit tests and debug APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Make Gradle executable
         run: chmod +x ./gradlew
+
+      - name: Run JVM unit tests
+        run: ./gradlew test
 
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v4
         with:
-          name: POLLEN-OS-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: pollen-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
