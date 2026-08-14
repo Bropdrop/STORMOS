@@ -53,17 +53,14 @@ class PollenBrainService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        bus.tryEmit(BrainEvent.MeshStatus("Brain service started"))
+        val stickyRestart = intent == null
+        bus.tryEmit(
+            BrainEvent.MeshStatus(
+                if (stickyRestart) "Brain service restored by Android" else "Brain service started"
+            )
+        )
 
-        bus.tryEmit(BrainEvent.MeshStatus("Restarting mesh"))
-
-swarm.stop()
-meshStarted = false
-
-swarm.start()
-meshStarted = true
-
-bus.tryEmit(BrainEvent.MeshStatus("Mesh start requested"))
+        ensureMeshStarted(stickyRestart)
 
         val raw = intent?.getStringExtra(EXTRA_USER_INTENT)
         if (!raw.isNullOrBlank()) {
@@ -74,13 +71,34 @@ bus.tryEmit(BrainEvent.MeshStatus("Mesh start requested"))
     }
 
     override fun onDestroy() {
-        swarm.stop()
-        meshStarted = false
+        if (meshStarted) {
+            swarm.stop()
+            meshStarted = false
+        }
         scope.cancel()
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun ensureMeshStarted(stickyRestart: Boolean) {
+        if (meshStarted) {
+            bus.tryEmit(BrainEvent.MeshStatus("Mesh already active · preserving live fabric"))
+            return
+        }
+
+        swarm.start()
+        meshStarted = true
+        bus.tryEmit(
+            BrainEvent.MeshStatus(
+                if (stickyRestart) {
+                    "Mesh restored after Android process/service restart"
+                } else {
+                    "Mesh start requested"
+                }
+            )
+        )
+    }
 
     private fun handle(event: PhoneEvent) {
         scope.launch {
