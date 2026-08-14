@@ -8,8 +8,13 @@ enum class CheckpointFreshness {
 }
 
 /**
- * Freshness applies only to checkpoint metadata. Even FRESH_METADATA does not
- * restore consent, trust, ACK success, coordinates, or NAV state.
+ * Wall-clock freshness policy for metadata that may survive process death.
+ *
+ * Persisted checkpoints cannot use Android elapsedRealtime across reboot, so this
+ * classifier intentionally accepts epoch/wall-clock milliseconds and treats a
+ * timestamp ahead of the current clock as an anomaly. Even FRESH_METADATA is
+ * historical evidence only; it never restores consent, trust, ACK success,
+ * coordinates, or NAV state.
  */
 object MissionCheckpointFreshnessPolicy {
     const val MAX_METADATA_AGE_MS = 5 * 60 * 1000L
