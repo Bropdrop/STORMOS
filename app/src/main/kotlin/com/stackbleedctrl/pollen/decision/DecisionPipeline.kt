@@ -19,6 +19,49 @@ class DecisionPipeline<C>(
         candidate: C,
         nowMs: Long,
         shadowMode: Boolean = true
+    ): DecisionTrace = evaluateAll(
+        candidates = listOf(candidate),
+        nowMs = nowMs,
+        shadowMode = shadowMode
+    ).single()
+
+    fun evaluateAll(
+        candidates: List<C>,
+        nowMs: Long,
+        shadowMode: Boolean = true
+    ): List<DecisionTrace> {
+        val evaluated = candidates.map { candidate ->
+            evaluateUnselected(candidate, nowMs, shadowMode)
+        }
+
+        val winnerId = evaluated
+            .asSequence()
+            .filter { it.eligible }
+            .sortedWith(
+                compareByDescending<DecisionTrace> { it.totalScore ?: Double.NEGATIVE_INFINITY }
+                    .thenBy { it.candidateId }
+            )
+            .firstOrNull()
+            ?.candidateId
+
+        return evaluated.map { trace ->
+            val selected = winnerId != null && trace.eligible && trace.candidateId == winnerId
+            trace.copy(
+                selected = selected,
+                reason = when {
+                    !trace.eligible -> trace.reason
+                    selected && shadowMode -> "Best eligible candidate selected by shadow pipeline; no side effect authorized"
+                    selected -> "Best eligible candidate selected"
+                    else -> "Eligible candidate not selected"
+                }
+            )
+        }
+    }
+
+    private fun evaluateUnselected(
+        candidate: C,
+        nowMs: Long,
+        shadowMode: Boolean
     ): DecisionTrace {
         val evidence = evidenceProvider(candidate, nowMs)
         val filterResults = filters.map { it.evaluate(candidate, evidence) }
@@ -51,13 +94,9 @@ class DecisionPipeline<C>(
             scoreComponents = scoreComponents,
             totalScore = total,
             eligible = true,
-            selected = true,
+            selected = false,
             shadowMode = shadowMode,
-            reason = if (shadowMode) {
-                "Eligible candidate selected by shadow pipeline; no side effect authorized"
-            } else {
-                "Eligible candidate selected"
-            }
+            reason = "Eligible candidate awaiting selection"
         )
     }
 }
