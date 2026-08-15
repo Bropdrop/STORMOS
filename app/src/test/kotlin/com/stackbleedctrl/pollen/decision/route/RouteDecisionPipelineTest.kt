@@ -1,5 +1,6 @@
 package com.stackbleedctrl.pollen.decision.route
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -61,6 +62,38 @@ class RouteDecisionPipelineTest {
         assertTrue(trace.scoreComponents.isEmpty())
     }
 
+    @Test
+    fun candidateSetSelectsExactlyOneBestEligibleRoute() {
+        val traces = RouteDecisionPipeline.pipeline.evaluateAll(
+            candidates = listOf(
+                candidate(peerLabel = "peer-slow", lastSeenAtMs = now - 8_000, batteryPercent = 40),
+                candidate(peerLabel = "peer-best", lastSeenAtMs = now - 100, batteryPercent = 90),
+                candidate(peerLabel = "peer-untrusted", trusted = false, lastSeenAtMs = now, batteryPercent = 100)
+            ),
+            nowMs = now,
+            shadowMode = true
+        )
+
+        assertEquals(1, traces.count { it.selected })
+        assertEquals("peer-best", traces.single { it.selected }.candidateId)
+        assertFalse(traces.single { it.candidateId == "peer-untrusted" }.eligible)
+        assertNull(traces.single { it.candidateId == "peer-untrusted" }.totalScore)
+    }
+
+    @Test
+    fun equalScoresUseCandidateIdAsDeterministicTieBreaker() {
+        val traces = RouteDecisionPipeline.pipeline.evaluateAll(
+            candidates = listOf(
+                candidate(peerLabel = "peer-b"),
+                candidate(peerLabel = "peer-a")
+            ),
+            nowMs = now,
+            shadowMode = true
+        )
+
+        assertEquals("peer-a", traces.single { it.selected }.candidateId)
+    }
+
     private fun evaluate(
         trusted: Boolean = true,
         liveChannelReady: Boolean = true,
@@ -68,16 +101,31 @@ class RouteDecisionPipelineTest {
         transportReady: Boolean = true,
         batteryPercent: Int? = 80
     ) = RouteDecisionPipeline.pipeline.evaluate(
-        candidate = RouteCandidate(
-            peerLabel = "peer-A",
+        candidate = candidate(
             trusted = trusted,
             liveChannelReady = liveChannelReady,
             lastSeenAtMs = lastSeenAtMs,
             transportReady = transportReady,
-            batteryPercent = batteryPercent,
-            hopCount = 1
+            batteryPercent = batteryPercent
         ),
         nowMs = now,
         shadowMode = true
+    )
+
+    private fun candidate(
+        peerLabel: String = "peer-A",
+        trusted: Boolean = true,
+        liveChannelReady: Boolean = true,
+        lastSeenAtMs: Long? = now - 250,
+        transportReady: Boolean = true,
+        batteryPercent: Int? = 80
+    ) = RouteCandidate(
+        peerLabel = peerLabel,
+        trusted = trusted,
+        liveChannelReady = liveChannelReady,
+        lastSeenAtMs = lastSeenAtMs,
+        transportReady = transportReady,
+        batteryPercent = batteryPercent,
+        hopCount = 1
     )
 }
