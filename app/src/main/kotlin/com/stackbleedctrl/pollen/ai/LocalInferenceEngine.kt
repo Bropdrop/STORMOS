@@ -7,7 +7,7 @@ data class LocalInferenceRequest(
 
 data class LocalInferenceResult(
     val text: String,
-    val modelName: String,
+    val modelFileName: String,
     val generatedLocally: Boolean
 )
 
@@ -37,5 +37,5 @@ object LocalInferenceContract {
         model: LocalModelDescriptor,
         result: LocalInferenceResult
     ): Boolean = result.generatedLocally &&
-        result.modelName == model.name
+        result.modelFileName == model.fileName
 }
