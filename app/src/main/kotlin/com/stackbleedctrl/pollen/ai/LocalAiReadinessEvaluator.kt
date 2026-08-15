@@ -2,6 +2,7 @@ package com.stackbleedctrl.pollen.ai
 
 data class LocalAiReadinessSnapshot(
     val modelCount: Int,
+    val eligibleModelCount: Int,
     val inferenceDecision: LocalAiDecision,
     val memoryReadDecision: LocalAiDecision,
     val memoryWriteDecision: LocalAiDecision,
@@ -13,9 +14,14 @@ object LocalAiReadinessEvaluator {
         models: List<LocalModelDescriptor>,
         privateMemoryConsent: Boolean
     ): LocalAiReadinessSnapshot {
-        val available = models.isNotEmpty()
+        val eligibleModelCount = models.count {
+            LocalModelSelectionPolicy.classify(it) == LocalModelEligibility.ELIGIBLE
+        }
+        val available = eligibleModelCount > 0
+
         return LocalAiReadinessSnapshot(
             modelCount = models.size,
+            eligibleModelCount = eligibleModelCount,
             inferenceDecision = LocalAiAuthorityPolicy.decide(
                 LocalAiCapability.INFERENCE,
                 available,
