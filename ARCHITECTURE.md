@@ -22,7 +22,7 @@ The decomposition is deliberate: observations are not authority, scores cannot b
 
 ## Decision pipeline foundation
 
-Alpha 10.25 introduces the first side-effect-free route decision pipeline in `com.stackbleedctrl.pollen.decision`.
+The shadow route-decision branch is a **candidate Alpha 10.64** milestone following the established Alpha 10.25–10.63 engineering line.
 
 Its initial flow is:
 
@@ -36,7 +36,7 @@ The pipeline is non-authoritative. Existing field-proven route behavior remains 
 - foreground brain service
 - notification listener
 - call-screening scaffold
-- boot receiver
+- explicit user activation boundary
 - intent routing
 
 ### 2. Brain
