@@ -10,9 +10,25 @@ The product is:
 
 > The private AI layer that turns Android phones into autonomous assistants.
 
-## Core loop
+## Product-level core loop
 
 `Phone event -> brain decision -> action -> memory update`
+
+That remains the product abstraction. Internally, decisions are being decomposed into an auditable engineering loop:
+
+`EVENT -> EVIDENCE -> POLICY -> SELECTION -> AUTHORITY -> ACTION -> VERIFICATION -> MEMORY/AUDIT`
+
+The decomposition is deliberate: observations are not authority, scores cannot bypass policy, and effects remain separate from decision logic.
+
+## Decision pipeline foundation
+
+Alpha 10.25 introduces the first side-effect-free route decision pipeline in `com.stackbleedctrl.pollen.decision`.
+
+Its initial flow is:
+
+`ROUTE CANDIDATE -> EVIDENCE HYDRATION -> HARD POLICY -> DETERMINISTIC SCORE -> SHADOW TRACE`
+
+The pipeline is non-authoritative. Existing field-proven route behavior remains in control while the new path is tested for equivalence. See `docs/DECISION_PIPELINE.md`.
 
 ## Main subsystems
 
@@ -44,6 +60,14 @@ The product is:
 - routing by capability
 - trust-aware delegation
 - optional transport abstraction
+
+### 6. Decision pipeline
+- typed evidence with provenance
+- explicit failure classes
+- hard-policy gating before scoring
+- deterministic scoring only for eligible candidates
+- side-effect-free decision traces
+- shadow-mode migration path for proven systems
 
 ## Current status
 
