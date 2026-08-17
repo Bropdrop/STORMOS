@@ -1,0 +1,18 @@
+# POLLEN-OS Evidence-Backed Capability Map
+
+This document is the claim ledger. It records capability state; it is not a wishlist.
+
+| Capability | State | Invariant / authority boundary | Required evidence before PROVEN | Current evidence note |
+|---|---|---|---|---|
+| Nearby trusted mesh core | ADVERSARIAL_TESTED | trusted-peer and packet/crypto behavior preserved | clean Android build + multi-device regression | historical field evidence exists; current integration branch must be revalidated before promotion |
+| Consent-gated coordinate exchange | ADVERSARIAL_TESTED | no coordinate disclosure without explicit approval | timeout/deny/stale/process-recreation tests + two-device field pass | field history exists; new Android lifecycle work awaits build/device regression |
+| Mission ACK/NAV proof path | ADVERSARIAL_TESTED | ACK identity and NAV provenance cannot be inferred from unrelated/stale evidence | automated invariant tests + field regression | historical field evidence exists; promotion evidence pending consolidation |
+| Android lifecycle/service hardening | IMPLEMENTED | explicit activation; fail-closed restoration; truthful foreground-service readiness | JVM tests + `assembleDebug` + device lifecycle regression | implemented on isolated Alpha 10.25–10.41 branch; not build-proven yet |
+| Spatial Mesh | IMPLEMENTED | capture and sharing are separate explicit authorities | Android capability tests + bounded preview + privacy/adversarial tests + device evidence | contracts/adapters/session boundaries only; no live spatial mapping claim |
+| Local AI / Private Memory | IMPLEMENTED | local-only inference; explicit memory authority; no silent cloud fallback | real on-device engine test + provenance tests + privacy tests | engine/orchestration contracts exist; no production inference claim |
+| Drone / Robotics | IMPLEMENTED | telemetry observation does not grant motion authority | adapter tests + trusted-source tests + hardware-in-loop evidence before any control claim | read-only contracts only; autonomous motion blocked |
+| Vehicle / Convoy | IMPLEMENTED | advisory telemetry does not grant actuator authority | adapter/freshness tests + device/vehicle evidence | read-only/advisory contracts only; actuator control blocked |
+
+## Updating this map
+
+A milestone may update a row only when its evidence changes. New code normally moves a capability to **IMPLEMENTED**, not **PROVEN**. The PR or evidence artifact that justifies a state transition should be referenced in the corresponding evidence note.
