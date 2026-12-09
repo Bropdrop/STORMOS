@@ -1,158 +1,54 @@
 # StormOS
 
-![Pollen-OS Banner](./pollen-os-banner.png)
+When the power goes out and a well pump stops, a resident can use StormOS to ask for drinking water. A neighbour can carry the request to the community hall on their phone and bring back a pickup time. Both handoffs work with Bluetooth and Wi-Fi while the phones are offline.
 
-**Offline-first, trusted Android mesh coordination with explicit consent and fail-closed authority boundaries.**
+Storm Mode is an opt-in Android pilot for Nova Scotia residents, hall volunteers and volunteer fire departments. The pilot build is available for practice. [Download the pilot APK (ZIP)][apk] · [One-page hall drill][drill] · [Pilot source and review][pr]
 
-POLLEN-OS is an experimental Android operating layer for local coordination when normal infrastructure is weak, unavailable, or intentionally avoided.
+![The coastal community hall illustration from the StormOS welcome screen][hall]
 
-> Ordinary Android devices should be able to coordinate locally without pretending unproven capability is operational truth.
+## Try it with two phones
 
-## Nova Scotia community-hall pilot
+1. **Get ready.** Sign in to GitHub to download the APK archive above. Unzip it and install the same `app-debug.apk` on two Android phones with Google Play services (Android 7 or later). Open both apps and tap **Turn on Storm Mode**. Disconnect both from the internet and leave Bluetooth and Wi-Fi on.
+2. **Connect the phones.** On both, open **Nearby phones → Find nearby phones** and grant the requested permissions. Compare the displayed code in person, approve the match on both phones and return to the home screen.
+3. **Ask for water.** On phone A, tap **I need help → Water → Save request**. On the saved Water card, tap **Pass to a nearby phone** and choose B.
+4. **Send the pickup time back.** On B, open **Requests and offers**, find Water and tap **Reply**. Enter a practice pickup time and tap **Save reply**. On the new **Reply** card, tap **Pass to a nearby phone** and choose A. The drill passes when A can read the pickup time. A can then **Mark resolved** and pass that update to B.
 
-Open StormOS to ask for help, offer supplies or send a private family check-in. Storm Mode is opt-in. The resident screen works offline and the **Field console** opens the existing POLLEN-OS tools.
+For the full hall drill, add a third phone. The volunteer walks out of range, restarts the app and carries the saved request onward. The guide also covers a family contact away from the outage and a corrected road closure on the return trip. [Volunteer setup and drill][drill]
 
-The pilot debug APK includes a local test gateway. A phone can carry an approved update to a connection, and a chosen contact can return a signed receipt. For the host tests, install Python 3 with the `cryptography` package, then run `./gradlew test` and `./gradlew assembleDebug`.
+## During an outage
 
-[One-page volunteer guide](docs/STORM_HALL_DRILL.md) · [Test gateway setup](tools/storm_gateway/README.md) · [Language review](docs/STORM_LANGUAGE.md)
+| On the resident’s phone | What it does |
+| --- | --- |
+| **I need help** / **I can offer help** | Post water, heat, a ride or power for medical equipment. Neighbours can read the item, see its expiry and reply. The author can mark it resolved. |
+| **I’m okay** | Save a dated, encrypted check-in for each chosen family contact. Before the storm, exchange public cards under **My contacts** and compare fingerprints with each other. A volunteer can carry the sealed message. |
+| **Warming centres and roads** | Read notices already saved on this phone. Each shows its source, last update and expiry. The phone identifies neighbour reports and checks hall or government notices against the issuer cards you verified. Authorized corrections and withdrawals travel on later handoffs. |
 
-## Version model
+**Saved on this phone** means the item is stored locally. **Saved by a nearby phone** means the next phone has a copy. **Received by your contact** appears when the chosen family contact confirms the private check-in and their signed receipt gets back to you. Delivery can take as long as the next volunteer trip. For emergencies, use your usual emergency services channel.
 
-POLLEN-OS has two deliberately separate version lines:
+A gateway volunteer can import notices or send an individually approved item outward when a connection returns. These are separate actions. The debug pilot uses a local test mailbox. A live municipal or provincial feed still needs an authorized partner. [Test gateway setup][gateway]
 
-| Line | Current / target | Meaning |
-| --- | --- | --- |
-| Public field-test release line | **Alpha 2.24-release-polish → Alpha 3.0 RC** | Stable packaging and public field-tester progression. |
-| Internal engineering line | **Alpha 10.x** | Invariant hardening, Android lifecycle work, field-proof refinement, and bounded future-module development. |
+Storm Mode includes English and French. The offline Mi’kmaw option displays an English fallback while emergency wording awaits community review. [Language review guide][language]
 
-**Alpha 10.x does not mean Alpha 3.0 has shipped.** Internal engineering milestones become public-release capability only after their implementation, tests, Android build, and required field behavior are validated.
+## Build and verification
 
-The README previously mixed Alpha 2.x, 6.x, 7.x, 8.x, and 10.x notes into one apparent linear release history. Those numbers represented different phases of internal development and should not be interpreted as shipped public releases.
+The resident pilot is on `pilot/storm-mode`. The build uses JDK 17 and Android SDK 34. The gateway tests also need Python 3 with the `cryptography` package installed.
 
-## Proven field core
-
-The existing field-tested core includes:
-
-- trusted encrypted Android mesh
-- peer discovery and explicit peer trust
-- consent-gated coordinate sharing
-- NAV distance + bearing proof
-- mission messages and ACK behavior
-- tester/session logging and export
-- relay foundation and multi-phone relay testing
-- route/readiness diagnostics
-
-These capabilities remain the protected regression base. Engineering branches should extend them additively rather than rewrite working transport, crypto, packet, ACK, consent, or NAV behavior without evidence that a change is required.
-
-## Engineering status
-
-Current internal work is split into reviewable layers:
-
-### Android/core hardening — Alpha 10.25+
-
-Focus areas include:
-
-- executable task timeout and consent invariants
-- Android transport/capability truth
-- foreground-service lifecycle semantics
-- explicit user activation instead of silent process/boot activation
-- process-death restoration that fails closed
-- conservative persistence boundaries
-- Android backup/privacy hardening
-
-### Future modules — Alpha 10.42+
-
-Future modules are being moved from readiness cards into bounded contracts and adapters:
-
-- **Spatial Mesh** — capability, permission, capture-consent, preview-session and independent share-consent boundaries
-- **Local AI / Private Memory** — local-only model eligibility and inference contracts; cloud fallback blocked by default
-- **Drone / Robotics Bridge** — trusted read-only telemetry first; autonomous motion blocked
-- **Vehicle / Convoy** — advisory/read-only telemetry first; actuator control blocked
-- **Tricorder** — Android sensor capability and bounded sampling-session contracts
-
-A module is not described as live merely because an interface, readiness card, policy, or adapter seam exists.
-
-## Authority model
-
-POLLEN engineering follows a conservative progression:
-
-```text
-capability evidence
-    → permission / trust
-    → explicit human authority where required
-    → bounded action
-    → measured result
-    → verification
-    → accept or fail closed
+```sh
+git clone --branch pilot/storm-mode https://github.com/Bropdrop/STORMOS.git
+cd STORMOS
+./gradlew test
+./gradlew assembleDebug
 ```
 
-Examples:
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The automated hall drill covered a restarted carrier, a pickup reply, duplicate deliveries, a signed family receipt through the test gateway and a corrected closure. Six Android 14 emulator tests also passed. The physical-phone hall drill and TalkBack walkthrough are still pending. [Pilot build and test results][ci]
 
-- Coordinate disclosure requires explicit approval.
-- Remembered trust is not the same as a live route.
-- A valid telemetry object is not automatically fresh evidence.
-- Camera capture consent is not permission to share spatial observations.
-- An inventoried model file is not automatically an executable local model.
-- Robotics and vehicle telemetry authority does not imply actuator authority.
-- Restored metadata after Android process death does not restore consent, ACK success, NAV provenance, or live trust.
+StormOS grew out of POLLEN-OS. **Field console** opens the original tools for peer approval, mission messages and acknowledgements, consent to share coordinates, NAV and tester-log export. [Field console testing](TESTING.md) · [Capability map][capabilities] · [Earlier version history](docs/VERSIONING.md)
 
-## Field tester quick start
-
-Use two Android phones first:
-
-1. Install the same validated APK on both phones.
-2. Open POLLEN-OS on both devices.
-3. Start Brain explicitly on both phones.
-4. Wait for peer discovery.
-5. Approve trust on the receiving phone.
-6. Send a basic task such as `PING` or `DEVICE_STATUS`.
-7. Request coordinates.
-8. Approve coordinate sharing on the receiving phone.
-9. Confirm NAV distance + bearing.
-10. Send a mission message and verify its ACK behavior.
-11. Export tester logs.
-
-For relay testing, add a third Android phone as the middle/relay device and preserve logs from all participating devices.
-
-## Validation language
-
-Use these terms precisely:
-
-- **Implemented** — code exists.
-- **Unit-proven** — relevant automated tests have executed successfully.
-- **Build-proven** — the Android build has completed successfully for the relevant commit.
-- **Field-proven** — the behavior has been demonstrated on physical devices under the stated test conditions.
-- **Readiness-only / scaffolded** — structure exists, but the runtime capability is not claimed active.
-
-A mergeable pull request is **not** equivalent to build or field proof.
-
-## Safety and privacy
-
-POLLEN-OS is alpha software and remains human-controlled and advisory.
-
-- Location sharing requires explicit approval.
-- Sensitive operations require appropriate trust/authority.
-- Future memory capture requires explicit consent.
-- Future spatial capture and spatial sharing are separate authorities.
-- Autonomous drone/robot motion and vehicle actuator control are not enabled by the current future-module contracts.
-- Do not treat current alpha builds as certified emergency dispatch, medical, rescue, life-safety, or production infrastructure.
-
-## Roadmap
-
-### Public release line
-
-- **Alpha 2.24** — release/readme polish baseline
-- **Alpha 3.0 RC** — public field tester release candidate, only after selected engineering work is validated and promoted
-
-### Engineering line
-
-- **10.25–10.41** — Android/core invariant, lifecycle, service, restoration, and privacy boundaries
-- **10.42–10.54** — future-module authority, adapter, validation, freshness, and sharing contracts
-- **10.55–10.63** — bounded runtime/session foundations for Spatial, Local AI, Tricorder, robotics, and vehicle telemetry
-- **Next** — real Android adapters behind these contracts, followed by build proof and physical-device proof before promotion into the public release line
-
-## Project direction
-
-Long-term research and engineering areas include resilient relay routing, field-team coordination, local/private AI, private spatial awareness, robotics telemetry, vehicle/convoy advisory tooling, and privacy-preserving peer intelligence.
-
-The rule is simple: **prove the primitive before promoting the claim.**
+[apk]: https://github.com/Bropdrop/STORMOS/actions/runs/48224202067/artifacts/16247780080
+[drill]: https://github.com/Bropdrop/STORMOS/blob/925dbe24f3cd80e78dbff10e2401de099c6cdce2/docs/STORM_HALL_DRILL.md
+[pr]: https://github.com/Bropdrop/STORMOS/pull/9
+[hall]: https://github.com/Bropdrop/STORMOS/raw/925dbe24f3cd80e78dbff10e2401de099c6cdce2/app/src/main/res/drawable-nodpi/storm_hall.webp
+[gateway]: https://github.com/Bropdrop/STORMOS/blob/925dbe24f3cd80e78dbff10e2401de099c6cdce2/tools/storm_gateway/README.md
+[language]: https://github.com/Bropdrop/STORMOS/blob/925dbe24f3cd80e78dbff10e2401de099c6cdce2/docs/STORM_LANGUAGE.md
+[capabilities]: https://github.com/Bropdrop/STORMOS/blob/925dbe24f3cd80e78dbff10e2401de099c6cdce2/docs/CAPABILITY_MAP.md
+[ci]: https://github.com/Bropdrop/STORMOS/actions/runs/48224202067
