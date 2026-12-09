@@ -29,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.stackbleedctrl.pollen.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -2226,7 +2228,8 @@ fun PollenConsoleScreen(
     onMarkFieldDistanceCheck: () -> Unit = {},
     onEndFieldTest: () -> Unit = {},
     onRunFieldTestChecklist: () -> Unit = {},
-    onRunRelayFoundationTest: () -> Unit = {}
+    onRunRelayFoundationTest: () -> Unit = {},
+    onStormMode: () -> Unit = {}
 ) {
     val visibleIntent = lastIntent.ifBlank { "Mesh Health Check" }
     val visibleDecision = lastDecision.ifBlank { "Waiting" }
@@ -2248,6 +2251,8 @@ fun PollenConsoleScreen(
                 peerCount = peerCount,
                 buildLabel = buildLabel
             )
+
+            GoldButton(stringResource(R.string.storm_entry), Modifier.fillMaxWidth(), onStormMode)
 
             MissionControlHeroCard(
                 connected = connected,

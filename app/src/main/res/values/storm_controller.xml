@@ -1,0 +1,13 @@
+<resources>
+    <string name="storm_entry">Storm Mode · community help</string>
+    <string name="storm_waiting_relay">Waiting for the nearby phone to save a copy.</string>
+    <string name="storm_gateway_failed">Could not finish the exchange. Check the test gateway connection and try again.</string>
+    <string name="storm_no_updates">No new items in this exchange.</string>
+    <string name="storm_imported">New updates saved on this phone.</string>
+    <string name="storm_gateway_stored">Saved at the test gateway.</string>
+    <string name="storm_contact_saved">Contact saved on this phone.</string>
+    <string name="storm_contacts_updated">Contact list updated.</string>
+    <string name="storm_send_failed">The transfer did not finish. Reconnect and pass the item again.</string>
+    <string name="storm_radio_failed">Nearby sharing could not start. Check Bluetooth, Wi-Fi and app permissions, then stop and restart nearby sharing.</string>
+    <string name="storm_opt_out_failed">Sharing stopped. The setting could not be saved. Check Storm Mode after restarting.</string>
+</resources>

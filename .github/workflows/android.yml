@@ -40,6 +40,12 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
+      - name: Install local drill endpoint dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/storm-drill"
+          "$RUNNER_TEMP/storm-drill/bin/python" -m pip install cryptography
+          echo "$RUNNER_TEMP/storm-drill/bin" >> "$GITHUB_PATH"
+
       - name: Run unit tests
         run: ./gradlew test
 
@@ -51,3 +57,16 @@ jobs:
         with:
           name: pollen-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Exercise Storm Mode on Android 34
+        timeout-minutes: 15
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"
+          echo no | avdmanager create avd --name storm-drill --package "system-images;android-34;google_apis;x86_64"
+          "$ANDROID_HOME/emulator/emulator" -avd storm-drill -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/storm-emulator.log" 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          adb wait-for-device
+          timeout 360 sh -c 'until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 3; done'
+          adb shell input keyevent 82
+          ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.stackbleedctrl.pollen.storm

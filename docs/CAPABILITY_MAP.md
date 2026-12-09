@@ -12,6 +12,7 @@ This document is the claim ledger. It records capability state; it is not a wish
 | Local AI / Private Memory | IMPLEMENTED | local-only inference; explicit memory authority; no silent cloud fallback | real on-device engine test + provenance tests + privacy tests | engine/orchestration contracts exist; no production inference claim |
 | Drone / Robotics | IMPLEMENTED | telemetry observation does not grant motion authority | adapter tests + trusted-source tests + hardware-in-loop evidence before any control claim | read-only contracts only; autonomous motion blocked |
 | Vehicle / Convoy | IMPLEMENTED | advisory telemetry does not grant actuator authority | adapter/freshness tests + device/vehicle evidence | read-only/advisory contracts only; actuator control blocked |
+| Resident Storm Mode | IMPLEMENTED | Opt-in, durable writes, explicit Nearby handoff, recipient-only check-ins and locally pinned notice issuers | Multi-phone hall drill, verified feeds and language review | The JVM drill restarts the carrier, returns a pickup reply and a corrected closure. The debug HTTP drill tests a chosen contact’s signed receipt and duplicate suppression. [Volunteer guide](STORM_HALL_DRILL.md) · [Gateway protocol and checks](../tools/storm_gateway/README.md) |
 
 ## Updating this map
 

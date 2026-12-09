@@ -1,0 +1,161 @@
+package com.stackbleedctrl.pollen.storm
+
+import com.stackbleedctrl.pollen.storm.ui.PeerStage
+import com.stackbleedctrl.pollen.storm.ui.StormPeer
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+
+/** Replace only the Play Services byte link. Each phone has its own identity and disk. */
+class StormNearbyLinkTest {
+    @get:Rule val directory = TemporaryFolder()
+
+    private class Phone(val name: String, file: File) : StormNearbyLink.Listener {
+        private val keys = StormKeys(
+            KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair(),
+            KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        )
+        private val storage = object : StormStorage {
+            override fun read() = if (file.exists()) file.readText() else null
+            override fun replace(data: String) = file.writeText(data)
+        }
+        var store = StormStore(keys, storage)
+        var remote: Phone? = null
+        var refuseSave = false
+        var holdAck = false
+        var ack: String? = null
+        var peers = emptyList<StormPeer>()
+        private fun radio() = StormNearbyLink { _, bytes, failed ->
+            val other = remote
+            if (holdAck && bytes.startsWith("STORM1|A|")) ack = bytes
+            else if (other == null) failed()
+            else other.link.handle(name, bytes)
+        }
+        var link: StormNearbyLink = radio()
+
+        fun restart() {
+            remote = null
+            link = radio()
+            store = StormStore(keys, storage)
+            peers = emptyList()
+        }
+        fun connect(to: Phone, code: String = "4278") {
+            remote = to
+            link.attach(this)
+            link.initiated(to.name, to.name, code)
+            link.connected(to.name)
+        }
+        fun pass(item: StormEnvelope) {
+            store.handoff(item.id).forEach { link.forward(requireNotNull(remote).name, "4278", it.id, it.wire) }
+        }
+        fun cut() {
+            remote?.let { link.disconnected(it.name); it.link.disconnected(name); it.remote = null }
+            remote = null
+        }
+        override fun peersChanged(peers: List<StormPeer>) { this.peers = peers }
+        override fun receive(wire: String, saved: (String?) -> Unit) {
+            if (refuseSave) { saved(null); return }
+            store.ingest(wire)
+            saved(StormCodec.decode(wire).id)
+        }
+        override fun relaySaved(id: String, peerName: String) = store.relayAccepted(id, peerName)
+        override fun sendFailed() = Unit
+        override fun radioFailed() = Unit
+    }
+
+    private fun phone(name: String) = Phone(name, File(directory.root, name))
+    private fun connect(a: Phone, b: Phone) {
+        a.connect(b)
+        b.connect(a)
+        a.link.approve(b.name, "4278")
+        b.link.approve(a.name, "4278")
+        assertEquals(PeerStage.TRUSTED, a.peers.single().stage)
+        assertEquals(PeerStage.TRUSTED, b.peers.single().stage)
+    }
+
+    @Test fun waterPickupAndCorrectedRoadReachOfflineResidentViaRestartedCarrier() {
+        val a = phone("Resident")
+        val b = phone("Carrier")
+        val c = phone("Hall")
+        val request = a.store.publish(StormKind.REQUEST, "Drinking water", "North district", 1440)
+        val road = a.store.publish(StormKind.CLOSURE, "Drill road closed", "Test road", 1440)
+        // For this exercise the hall phone also holds the independently pinned drill moderator key.
+        a.store.pair(c.store.card, "Exercise moderator", StormRole.CLOSURE_AUTHORITY)
+        b.store.pair(c.store.card, "Exercise moderator", StormRole.CLOSURE_AUTHORITY)
+        connect(a, b)
+        a.pass(request)
+        a.pass(request)
+        a.pass(road)
+        assertEquals(2, b.store.items().size)
+        a.cut()
+        b.restart()
+        assertEquals(2, b.store.items().size)
+        assertTrue(c.store.outbox().isEmpty())
+        connect(b, c)
+        assertTrue(c.store.outbox().isEmpty()) // connecting alone sends no resident items
+        b.pass(request)
+        b.pass(road)
+        val reply = c.store.publish(StormKind.REPLY, "Collect at the hall at 14:00", "", 60, parent = request.id)
+        c.pass(reply)
+        b.cut()
+        connect(b, a)
+        b.pass(reply)
+        assertEquals(reply.body, a.store.items().single { it.envelope.kind == StormKind.REPLY }.text)
+        b.cut()
+
+        val correction = c.store.publish(StormKind.CORRECTION, "Drill road reopened", "", 60, parent = road.id)
+        connect(c, b)
+        c.pass(correction)
+        c.cut()
+        b.restart()
+        connect(b, a)
+        b.pass(road)
+        b.pass(road)
+        val updated = a.store.items().single { it.envelope.id == road.id }
+        assertEquals(correction.body, updated.text)
+        assertEquals(a.store.self, updated.envelope.issuer)
+        assertEquals(road.issuedAt, updated.envelope.issuedAt)
+        assertEquals(c.store.self, updated.latestUpdate?.issuer)
+        assertEquals(1, a.store.items().count { it.envelope.id == correction.id })
+    }
+
+    @Test fun bothApproveAndOnlyCurrentMatchingSaveAckCounts() {
+        val a = phone("A")
+        val b = phone("B")
+        val item = a.store.publish(StormKind.OFFER, "Heat", "", 60)
+        a.connect(b)
+        b.connect(a)
+        assertThrows(IllegalArgumentException::class.java) { a.link.approve("B", "wrong") }
+        a.link.approve("B", "4278")
+        assertThrows(IllegalArgumentException::class.java) { a.pass(item) }
+        b.link.approve("A", "4278")
+        assertThrows(IllegalArgumentException::class.java) { a.link.forward("B", "stale", item.id, item.wire) }
+        b.refuseSave = true
+        a.pass(item)
+        assertEquals(0, a.store.items().single().relayCount)
+        b.refuseSave = false
+        b.holdAck = true
+        a.pass(item)
+        assertEquals(1, b.store.items().size)
+        val oldAck = requireNotNull(b.ack)
+        assertTrue(a.link.handle("B", oldAck.substringBeforeLast('|') + "|wrong-item-id"))
+        assertEquals(0, a.store.items().single().relayCount)
+        a.cut()
+        connect(a, b)
+        assertTrue(a.link.handle("B", oldAck))
+        assertEquals(0, a.store.items().single().relayCount)
+        b.holdAck = false
+        a.pass(item)
+        assertEquals(1, a.store.items().single().relayCount)
+        assertEquals(StormStatus.STORED_BY_RELAY, a.store.items().single().status)
+        assertEquals(1, b.store.items().size)
+        b.link.detach()
+        assertTrue(b.link.handle("A", "STORM1|READY"))
+        assertTrue(b.link.handle("A", "POLLEN_MSG|existing-field-packet", fieldActive = false))
+        assertFalse(b.link.handle("A", "POLLEN_MSG|existing-field-packet", fieldActive = true))
+    }
+}

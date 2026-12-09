@@ -2,10 +2,19 @@ package com.stackbleedctrl.pollen
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.nfc.NdefMessage
 import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
+import com.stackbleedctrl.pollen.storm.StormViewModel
+import com.stackbleedctrl.pollen.storm.ui.StormAction
+import com.stackbleedctrl.pollen.storm.ui.StormScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +29,34 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+    private val storm: StormViewModel by viewModels()
+
+    private val nearbyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (stormRadioPermissions().all(::granted)) storm.act(StormAction.StartDiscovery) else storm.radioFailed()
+    }
+
+    private fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun stormRadioPermissions(): List<String> = buildList {
+        // Older Nearby releases require scan permission under Android's location group.
+        if (Build.VERSION.SDK_INT <= 32) add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT in 29..32) add(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (Build.VERSION.SDK_INT >= 31) {
+            add(Manifest.permission.BLUETOOTH_SCAN)
+            add(Manifest.permission.BLUETOOTH_CONNECT)
+            add(Manifest.permission.BLUETOOTH_ADVERTISE)
+        }
+        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+    }
+
+    private fun residentAction(action: StormAction) {
+        if (action == StormAction.StartDiscovery && !stormRadioPermissions().all(::granted)) {
+            nearbyPermissions.launch(stormRadioPermissions().toTypedArray())
+        } else {
+            storm.act(action)
+        }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -34,15 +71,24 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
-    vm.dashboardInitialized()
-    handleNfcIntent(intent)
-
-    requestPollenPermissions()
+        vm.dashboardInitialized()
+        handleNfcIntent(intent)
 
         setContent {
+            var inStorm by rememberSaveable {
+                mutableStateOf(intent?.action !in setOf(NfcAdapter.ACTION_NDEF_DISCOVERED, NfcAdapter.ACTION_TAG_DISCOVERED))
+            }
+            if (inStorm) {
+                StormScreen(storm.state, ::residentAction, onBack = ::finish, onFieldConsole = {
+                    inStorm = false
+                    requestPollenPermissions()
+                })
+                return@setContent
+            }
+            BackHandler { inStorm = true }
             val uiState = vm.state
             val completedCount = uiState.tasks.count { it.status == TaskStatus.COMPLETED }
             val failedCount = uiState.tasks.count { it.status == TaskStatus.FAILED }
@@ -55,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 ?.toLong()
 
             PollenConsoleScreen(
+                onStormMode = { inStorm = true },
                 connected = uiState.peerCount > 0,
                 peerCount = uiState.peerCount,
                 selectedPeerLabel = uiState.selectedPeerLabel,

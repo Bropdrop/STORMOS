@@ -1,4 +1,4 @@
-# POLLEN-OS
+# StormOS
 
 ![Pollen-OS Banner](./pollen-os-banner.png)
 
@@ -7,6 +7,14 @@
 POLLEN-OS is an experimental Android operating layer for local coordination when normal infrastructure is weak, unavailable, or intentionally avoided.
 
 > Ordinary Android devices should be able to coordinate locally without pretending unproven capability is operational truth.
+
+## Nova Scotia community-hall pilot
+
+Open StormOS to ask for help, offer supplies or send a private family check-in. Storm Mode is opt-in. The resident screen works offline and the **Field console** opens the existing POLLEN-OS tools.
+
+The pilot debug APK includes a local test gateway. A phone can carry an approved update to a connection, and a chosen contact can return a signed receipt. For the host tests, install Python 3 with the `cryptography` package, then run `./gradlew test` and `./gradlew assembleDebug`.
+
+[One-page volunteer guide](docs/STORM_HALL_DRILL.md) · [Test gateway setup](tools/storm_gateway/README.md) · [Language review](docs/STORM_LANGUAGE.md)
 
 ## Version model
 

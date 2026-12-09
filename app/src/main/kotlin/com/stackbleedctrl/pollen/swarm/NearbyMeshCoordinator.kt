@@ -14,6 +14,7 @@ import com.google.android.gms.nearby.connection.Payload
 import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.google.android.gms.nearby.connection.Strategy
+import com.stackbleedctrl.pollen.storm.StormNearbyLink
 import com.stackbleedctrl.pollen.identity.DeviceIdProvider
 import com.stackbleedctrl.pollen.mesh.MeshCrypto
 import com.stackbleedctrl.pollen.mesh.MeshPacket
@@ -63,7 +64,41 @@ class NearbyMeshCoordinator @Inject constructor(
     private val recentRelayMessageIds: LinkedHashMap<String, Long> = linkedMapOf()
     private val maxRecentRelayMessageIds = 200
 
+    val stormLink = StormNearbyLink { endpointId, frame, failed ->
+        runCatching { client.sendPayload(endpointId, Payload.fromBytes(frame.toByteArray(Charsets.UTF_8))) }
+            .onSuccess { task -> task.addOnFailureListener { failed() } }
+            .onFailure { failed() }
+    }
+    private var fieldActive = false
+    private var stormActive = false
+
+    fun openStormLink(listener: StormNearbyLink.Listener) {
+        stormLink.attach(listener)
+        val needsStart = !stormActive && !fieldActive
+        stormActive = true
+        if (needsStart) startRadios()
+    }
+
+    fun closeStormLink() {
+        stormLink.detach()
+        if (stormActive && !fieldActive) stopRadios()
+        stormActive = false
+    }
+
+    fun disconnectStormPeer(id: String) {
+        stormLink.disconnected(id)
+        client.disconnectFromEndpoint(id)
+    }
+
     fun start() {
+        fieldActive = true
+        if (!stormActive) startRadios() else peers.values.filter { it.connected }.forEach { peer ->
+            trustManager.notePeer(peer.id)
+            emitMeshStatus("POLLEN_PEER_LABEL|${peer.name}")
+        }
+    }
+
+    private fun startRadios() {
         tracer.trace("mesh", "start advertise + discover")
         emitMeshStatus("Starting advertise + discover")
 
@@ -83,6 +118,7 @@ class NearbyMeshCoordinator @Inject constructor(
                 emitMeshStatus("Advertising started")
             }
             .addOnFailureListener { error ->
+                stormLink.radioFailure()
                 emitMeshStatus("Advertising failed: ${error.message ?: error.javaClass.simpleName}")
             }
             .addOnCompleteListener { task ->
@@ -111,6 +147,7 @@ class NearbyMeshCoordinator @Inject constructor(
                 emitMeshStatus("Discovery started")
             }
             .addOnFailureListener { error ->
+                stormLink.radioFailure()
                 emitMeshStatus("Discovery failed: ${error.message ?: error.javaClass.simpleName}")
             }
             .addOnCompleteListener { task ->
@@ -126,6 +163,12 @@ class NearbyMeshCoordinator @Inject constructor(
     }
 
     fun stop() {
+        fieldActive = false
+        if (!stormActive) stopRadios()
+    }
+
+    private fun stopRadios() {
+        stormLink.reset()
         client.stopAllEndpoints()
         client.stopAdvertising()
         client.stopDiscovery()
@@ -136,6 +179,7 @@ class NearbyMeshCoordinator @Inject constructor(
     fun peers(): List<PeerNode> = peers.values.toList()
 
     fun broadcast(text: String) {
+        if (stormActive && !fieldActive) return
         val connectedPeers = peers.filterValues { it.connected }
 
         if (connectedPeers.isEmpty()) {
@@ -151,6 +195,7 @@ class NearbyMeshCoordinator @Inject constructor(
     }
 
     fun sendToPeer(endpointId: String, text: String): Boolean {
+        if (stormActive && !fieldActive) return false
         val peer = peers[endpointId]
 
         if (peer?.connected != true) {
@@ -460,6 +505,7 @@ class NearbyMeshCoordinator @Inject constructor(
     }
 
     private fun emitMeshStatus(text: String) {
+        if (stormActive && !fieldActive) return
         tracer.trace("mesh", text)
         bus.tryEmit(BrainEvent.MeshStatus(text))
         bus.tryEmit(BrainEvent.PeerCountChanged(connectedPeerCount()))
@@ -473,6 +519,7 @@ class NearbyMeshCoordinator @Inject constructor(
                 connected = false
             )
 
+            stormLink.initiated(endpointId, info.endpointName, info.authenticationDigits.orEmpty())
             emitMeshStatus("Connection initiated: ${info.endpointName}")
             emitMeshStatus("POLLEN_PEER_LABEL|${info.endpointName}")
             client.acceptConnection(endpointId, payloads)
@@ -489,8 +536,9 @@ class NearbyMeshCoordinator @Inject constructor(
                         connected = connected
                     )
 
+            if (connected) stormLink.connected(endpointId) else stormLink.disconnected(endpointId)
             if (connected) {
-                trustManager.notePeer(endpointId)
+                if (fieldActive) trustManager.notePeer(endpointId)
                 emitMeshStatus("Connected node: ${peerLabel(endpointId)}")
             } else {
                 emitMeshStatus("Connection failed: ${result.status.statusCode}")
@@ -498,6 +546,7 @@ class NearbyMeshCoordinator @Inject constructor(
         }
 
         override fun onDisconnected(endpointId: String) {
+            stormLink.disconnected(endpointId)
             peers[endpointId] =
                 peers[endpointId]?.copy(connected = false)
                     ?: PeerNode(
@@ -532,6 +581,8 @@ class NearbyMeshCoordinator @Inject constructor(
     private val payloads = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
             val text = payload.asBytes()?.decodeToString() ?: return
+
+            if (stormLink.handle(endpointId, text, fieldActive)) return
 
             tracer.trace("mesh", "received from=$endpointId msg=$text")
             trustManager.notePeer(endpointId)

@@ -1,0 +1,13 @@
+<resources>
+    <string name="storm_entry">Mode tempête · entraide locale</string>
+    <string name="storm_waiting_relay">En attente de la sauvegarde sur le téléphone à proximité.</string>
+    <string name="storm_gateway_failed">Échange incomplet. Vérifiez la connexion à la passerelle de test, puis réessayez.</string>
+    <string name="storm_no_updates">Aucun nouvel élément pour cet échange.</string>
+    <string name="storm_imported">Nouvelles mises à jour enregistrées sur ce téléphone.</string>
+    <string name="storm_gateway_stored">Élément enregistré à la passerelle de test.</string>
+    <string name="storm_contact_saved">Contact enregistré sur ce téléphone.</string>
+    <string name="storm_contacts_updated">Liste des contacts mise à jour.</string>
+    <string name="storm_send_failed">Transfert incomplet. Reconnectez les téléphones et réessayez.</string>
+    <string name="storm_radio_failed">Échec du partage à proximité. Vérifiez le Bluetooth, le Wi-Fi et les autorisations, puis arrêtez et relancez le partage.</string>
+    <string name="storm_opt_out_failed">Partage arrêté. Le réglage n’a pas pu être enregistré. Vérifiez le mode tempête après le redémarrage.</string>
+</resources>
