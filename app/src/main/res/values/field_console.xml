@@ -1,0 +1,43 @@
+<resources>
+    <string name="field_title">StormOS field console</string>
+    <string name="field_resident_board">Resident board</string>
+    <string name="field_jump">Jump to section</string>
+    <string name="field_actions">Field actions</string>
+    <string name="field_evidence">Link evidence</string>
+    <string name="field_guide">Field guide</string>
+    <string name="field_advanced">Advanced tools</string>
+    <string name="field_no_peer">No connected phone</string>
+    <plurals name="field_peer_count">
+        <item quantity="one">%1$d phone visible</item>
+        <item quantity="other">%1$d phones visible</item>
+    </plurals>
+    <string name="field_show">Show %1$s</string>
+    <string name="field_hide">Hide %1$s</string>
+    <string name="field_mission">Mission status</string>
+    <string name="field_open_phones">Open the StormOS field console on two Android phones</string>
+    <string name="field_route_rebuild">Keep the phones close while StormOS reconnects.</string>
+    <string name="field_discovery">Find nearby StormOS devices without internet access.</string>
+    <string name="field_node">StormOS node</string>
+    <string name="field_diagnostics">Diagnostics</string>
+    <string name="field_test_controls">Field test controls</string>
+    <string name="field_compatibility">Peer compatibility</string>
+    <string name="field_start_brain">Start Brain</string>
+    <string name="field_trust_peer">Trust Peer</string>
+    <string name="field_request_location">Request Location</string>
+    <string name="field_mission_message">Mission Message</string>
+    <string name="field_export_log">Export Log</string>
+    <string name="field_next">Next</string>
+    <string name="field_next_start">Start Brain on nearby phones</string>
+    <string name="field_next_trust">Trust the phone you recognize</string>
+    <string name="field_next_route">Refresh trust route if needed</string>
+    <string name="field_next_location">Request location proof</string>
+    <string name="field_next_ready">Mission coordination proof path ready</string>
+    <string name="field_peer">Peer</string>
+    <string name="field_visible_count">%1$d visible</string>
+    <string name="field_no_visible">No peer visible</string>
+    <string name="field_trust">Trust</string>
+    <string name="field_unconfirmed">Not confirmed</string>
+    <string name="field_route">Route</string>
+    <string name="field_ready">Ready</string>
+    <string name="field_waiting">Waiting</string>
+</resources>

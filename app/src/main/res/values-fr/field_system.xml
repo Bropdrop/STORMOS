@@ -1,0 +1,13 @@
+<resources>
+    <string name="field_log_subject">Journal de test alpha de StormOS</string>
+    <string name="field_log_chooser">Exporter le journal de test de StormOS</string>
+    <string name="field_notification_channel">Service de terrain de StormOS</string>
+    <string name="field_service_active">Service de terrain en cours</string>
+    <string name="field_peer_count">Appareils à proximité : %1$d</string>
+    <string name="field_task_result">Résultat de tâche reçu</string>
+    <string name="field_peer_seen">Appareil à proximité détecté</string>
+    <string name="field_packet_relayed">Message de terrain relayé</string>
+    <string name="field_signal_received">Signal de détresse reçu</string>
+    <string name="field_contact_seen">Contact signalé pendant la recherche</string>
+    <string name="field_location_requested">Un appareil à proximité demande votre position</string>
+</resources>

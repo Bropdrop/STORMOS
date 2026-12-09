@@ -60,7 +60,7 @@ class PollenSdk @Inject constructor(
 }
     suspend fun meshPing() {
         swarm.meshPing()
-        bus.emit(BrainEvent.MeshStatus("Peer out of range — POLLEN is still running. Move devices closer to reconnect."))
+        bus.emit(BrainEvent.MeshStatus("StormOS mesh ping requested"))
     }
 
     suspend fun sendMeshPacket(packetJson: String) {

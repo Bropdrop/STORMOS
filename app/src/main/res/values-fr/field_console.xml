@@ -1,0 +1,43 @@
+<resources>
+    <string name="field_title">Console de terrain StormOS</string>
+    <string name="field_resident_board">Tableau des résidents</string>
+    <string name="field_jump">Aller à une section</string>
+    <string name="field_actions">Actions de terrain</string>
+    <string name="field_evidence">Vérification des liaisons</string>
+    <string name="field_guide">Guide de terrain</string>
+    <string name="field_advanced">Outils avancés</string>
+    <string name="field_no_peer">Aucun téléphone connecté</string>
+    <plurals name="field_peer_count">
+        <item quantity="one">%1$d téléphone visible</item>
+        <item quantity="other">%1$d téléphones visibles</item>
+    </plurals>
+    <string name="field_show">Afficher %1$s</string>
+    <string name="field_hide">Masquer %1$s</string>
+    <string name="field_mission">État de la mission</string>
+    <string name="field_open_phones">Ouvrez la console de terrain StormOS sur deux téléphones Android</string>
+    <string name="field_route_rebuild">Gardez les téléphones proches pendant que StormOS se reconnecte.</string>
+    <string name="field_discovery">Repérez les appareils StormOS à proximité sans accès Internet.</string>
+    <string name="field_node">Nœud StormOS</string>
+    <string name="field_diagnostics">Diagnostic</string>
+    <string name="field_test_controls">Commandes des essais de terrain</string>
+    <string name="field_compatibility">Compatibilité des appareils</string>
+    <string name="field_start_brain">Démarrer le service de terrain</string>
+    <string name="field_trust_peer">Approuver le téléphone</string>
+    <string name="field_request_location">Demander la position</string>
+    <string name="field_mission_message">Message de mission</string>
+    <string name="field_export_log">Exporter le journal</string>
+    <string name="field_next">Prochaine étape</string>
+    <string name="field_next_start">Démarrer le service de terrain sur les téléphones à proximité</string>
+    <string name="field_next_trust">Approuver le téléphone que vous reconnaissez</string>
+    <string name="field_next_route">Actualiser au besoin la liaison avec le téléphone approuvé</string>
+    <string name="field_next_location">Demander la confirmation de position</string>
+    <string name="field_next_ready">Le parcours de vérification de la mission est prêt</string>
+    <string name="field_peer">Téléphone distant</string>
+    <string name="field_visible_count">Téléphones visibles · %1$d</string>
+    <string name="field_no_visible">Aucun téléphone visible</string>
+    <string name="field_trust">Confiance</string>
+    <string name="field_unconfirmed">Non confirmée</string>
+    <string name="field_route">Liaison</string>
+    <string name="field_ready">Prête</string>
+    <string name="field_waiting">En attente</string>
+</resources>

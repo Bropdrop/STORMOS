@@ -196,5 +196,7 @@ data class PollenUiState(
 
     val rangeProbeRunning: Boolean = false,
     val rangeProbeSent: Int = 0,
-    val rangeProbeTotal: Int = 12
+    val rangeProbeTotal: Int = 12,
+    val rangeProbeSubmitted: Int = 0,
+    val rangeProbeReturnedIds: List<String> = emptyList()
 )

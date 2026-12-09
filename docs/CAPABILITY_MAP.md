@@ -13,6 +13,7 @@ This document is the claim ledger. It records capability state; it is not a wish
 | Drone / Robotics | IMPLEMENTED | telemetry observation does not grant motion authority | adapter tests + trusted-source tests + hardware-in-loop evidence before any control claim | read-only contracts only; autonomous motion blocked |
 | Vehicle / Convoy | IMPLEMENTED | advisory telemetry does not grant actuator authority | adapter/freshness tests + device/vehicle evidence | read-only/advisory contracts only; actuator control blocked |
 | Resident Storm Mode | IMPLEMENTED | Opt-in, durable writes, explicit Nearby handoff, recipient-only check-ins and locally pinned notice issuers | Multi-phone hall drill, verified feeds and language review | The JVM drill restarts the carrier, returns a pickup reply and a corrected closure. The debug HTTP drill tests a chosen contact’s signed receipt and duplicate suppression. [Volunteer guide](STORM_HALL_DRILL.md) · [Gateway protocol and checks](../tools/storm_gateway/README.md) |
+| Direct Bluetooth range trial | IMPLEMENTED | Operator starts both roles. The separate GATT service exchanges practice challenges only. A coded result needs a matching reply and observed TX and RX modes. | Two-phone walk test comparing Nearby and LE Coded at the same measured separations | Native hardware capability and a sighting alone do not establish distance. The 1 km target needs a physical round trip. [Range drill](../TESTING.md#measure-the-two-phone-range) |
 
 ## Updating this map
 

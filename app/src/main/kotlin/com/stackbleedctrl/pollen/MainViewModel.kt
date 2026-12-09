@@ -1,6 +1,7 @@
 package com.stackbleedctrl.pollen
 
 import android.content.Context
+import android.os.SystemClock
 import android.os.VibratorManager
 import android.os.Vibrator
 import android.os.VibrationEffect
@@ -27,6 +28,7 @@ import com.stackbleedctrl.pollen.security.SensitiveTaskPolicy
 import com.stackbleedctrl.pollen.seek.BleSeekScanner
 import com.stackbleedctrl.pollen.seek.SeekBleContact
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
+import com.stackbleedctrl.pollen.tasks.RangeProbeEvidence
 import com.stackbleedctrl.pollen.tasks.AlphaTaskType
 import com.stackbleedctrl.pollen.tasks.TaskStatus
 import com.stackbleedctrl.pollen.transport.TransportCapabilityRegistry
@@ -65,6 +67,7 @@ class MainViewModel @Inject constructor(
 
 
 
+    private var currentProbe: RangeProbeEvidence? = null
     private val taskTimeoutMs = 8_000L
     private val coordinateConsentTimeoutMs = 60_000L
     private val peerFreshMs = 10_000L
@@ -105,7 +108,16 @@ class MainViewModel @Inject constructor(
             if (status.startsWith("POLLEN_TASK_RESULT|")) {
                 val rawPacket = status.removePrefix("POLLEN_TASK_RESULT|")
                 MeshPacket.fromJson(rawPacket)?.let { packet ->
-                    onTaskResult(packet)
+                    val receivedAt = SystemClock.elapsedRealtime()
+                    val accepted = reconcileTaskResult(packet)
+                    if (accepted && packet.type == MeshPacketType.TASK_RESULT && packet.success == true) {
+                        viewModelScope.launch {
+                            val probe = currentProbe ?: return@launch
+                            val matched = probe.reply(packet.taskId ?: return@launch, packet.taskType, packet.fromNodeId,
+                                packet.senderLabel, packet.toNodeId, true, receivedAt)
+                            if (matched) updateProbeEvidence(probe)
+                        }
+                    }
                 }
             } else if (
                 status.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) ||
@@ -854,9 +866,11 @@ fun brainServiceStarted() {
         logEvent("Ephemeral mission group cleared: $oldGroup")
     }
 
-    fun createTaskPacket(taskType: AlphaTaskType, targetNodeId: String? = null): MeshPacket {
+    fun createTaskPacket(taskType: AlphaTaskType, targetNodeId: String? = null): MeshPacket =
+        createTaskPacket(taskType, targetNodeId, UUID.randomUUID().toString().take(8))
+
+    private fun createTaskPacket(taskType: AlphaTaskType, targetNodeId: String?, taskId: String): MeshPacket {
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
-        val taskId = UUID.randomUUID().toString().take(8)
 
         val packet = MeshPacket(
             type = MeshPacketType.TASK_REQUEST,
@@ -866,11 +880,11 @@ fun brainServiceStarted() {
             taskType = taskType.name,
             senderLabel = "${identity.displayName} · ${identity.nodeId.takeLast(4)}",
             payload = when (taskType) {
-                AlphaTaskType.MESH_ECHO -> "POLLEN mesh echo from ${identity.displayName}"
+                AlphaTaskType.MESH_ECHO -> "StormOS mesh echo from ${identity.displayName}"
                 AlphaTaskType.PING -> "PING from ${identity.displayName}"
                 AlphaTaskType.PROTOCOL_VERSION -> "Protocol version request from ${identity.displayName}"
                 AlphaTaskType.SUPPORTED_TASKS -> "Supported tasks request from ${identity.displayName}"
-                AlphaTaskType.FIELD_NOTE -> "Field note from ${identity.displayName}: Alpha test note received over POLLEN mesh."
+                AlphaTaskType.FIELD_NOTE -> "Field note from ${identity.displayName}: Alpha test note received over the StormOS mesh."
                 AlphaTaskType.SIMULATED_HELP_SIGNAL -> "SIMULATION ONLY: Help signal test from ${identity.displayName}"
                 AlphaTaskType.MISSION_STATUS -> "Mission status request from ${identity.displayName}"
                 AlphaTaskType.NODE_CHECKIN -> "Node check-in request from ${identity.displayName}"
@@ -1292,7 +1306,11 @@ fun brainServiceStarted() {
     }
 
     fun onTaskResult(packet: MeshPacket) {
-        val taskId = packet.taskId ?: return
+        reconcileTaskResult(packet)
+    }
+
+    private fun reconcileTaskResult(packet: MeshPacket): Boolean {
+        val taskId = packet.taskId ?: return false
         val existingTask = state.tasks.firstOrNull { it.taskId == taskId }
 
         val isCoordinateResult =
@@ -1315,7 +1333,7 @@ fun brainServiceStarted() {
                 appendDebug("unknown task result ignored: ${packet.taskType}")
                 logEvent("Unknown task result ignored: ${packet.taskType}")
             }
-            return
+            return false
         }
 
         if (existingTask.status != TaskStatus.PENDING) {
@@ -1326,7 +1344,7 @@ fun brainServiceStarted() {
                 appendDebug("duplicate task result ignored: ${packet.taskType}")
                 logEvent("Duplicate result ignored: ${packet.taskType}")
             }
-            return
+            return false
         }
 
         val coordinateRequestSatisfiedByShare =
@@ -1347,7 +1365,7 @@ fun brainServiceStarted() {
                     taskType = packet.taskType
                 )
             )
-            return
+            return false
         }
 
         if (coordinateRequestSatisfiedByShare) {
@@ -1376,7 +1394,7 @@ fun brainServiceStarted() {
                         taskType = packet.taskType
                     )
                 )
-                return
+                return false
             }
 
             if (resultSenderLabel.isNullOrBlank()) {
@@ -1392,7 +1410,7 @@ fun brainServiceStarted() {
                         taskType = packet.taskType
                     )
                 )
-                return
+                return false
             }
 
             if (resultSenderLabel != expectedPeerLabel) {
@@ -1408,7 +1426,7 @@ fun brainServiceStarted() {
                         taskType = packet.taskType
                     )
                 )
-                return
+                return false
             }
 
             appendDebug("sensitive result route-bound: ${existingTask.taskType} from $resultSenderLabel")
@@ -1471,6 +1489,7 @@ fun brainServiceStarted() {
                 latencyMs = updatedTask?.latencyMs
             )
         )
+        return true
     }
 
 
@@ -1494,10 +1513,13 @@ fun brainServiceStarted() {
         }
 
         val total = state.rangeProbeTotal
-
+        val local = state.identity ?: DeviceIdProvider.getIdentity(appContext)
+        val peer = state.trustedPeerLabel.ifBlank { state.lastPeerLabel }.takeIf { it.isNotBlank() }
+        val probe = RangeProbeEvidence(local.nodeId, peer, total, taskTimeoutMs)
+        currentProbe = probe
         state = state.copy(
-            rangeProbeRunning = true,
-            rangeProbeSent = 0
+            rangeProbeRunning = true, rangeProbeSent = 0, rangeProbeSubmitted = 0,
+            rangeProbeReturnedIds = emptyList()
         )
 
         appendDebug("range probe started")
@@ -1505,13 +1527,9 @@ fun brainServiceStarted() {
 
         viewModelScope.launch {
             repeat(total) { index ->
-                sendAlphaTask(AlphaTaskType.NODE_HEALTH)
-
-                state = state.copy(
-                    rangeProbeSent = index + 1
-                )
-
-                logEvent("Range probe check ${index + 1}/$total sent")
+                state = state.copy(rangeProbeSent = index + 1)
+                sendAlphaTask(rangeProbeTaskType(), probe)
+                logEvent("Range probe check ${index + 1}/$total attempted")
 
                 if (index < total - 1) {
                     delay(5_000L)
@@ -1520,12 +1538,11 @@ fun brainServiceStarted() {
 
             delay(taskTimeoutMs + 1_000L)
 
-            state = state.copy(
-                rangeProbeRunning = false
-            )
-
+            probe.finish()
+            state = state.copy(rangeProbeRunning = false)
+            updateProbeEvidence(probe)
             appendDebug("range probe completed")
-            logEvent("Range probe completed")
+            logEvent("Range probe completed: ${probe.returnedIds.size}/$total matching replies")
         }
     }
 
@@ -2319,7 +2336,7 @@ fun brainServiceStarted() {
             appendDebug("NFC tag ignored: not a POLLEN_TAG payload")
             logEvent("NFC_TAG_IGNORED: unsupported or blank payload")
             state = state.copy(
-                missionSummary = "NFC tag ignored: not a POLLEN mission tag"
+                missionSummary = "NFC tag ignored: expected a StormOS mission tag"
             )
             return
         }
@@ -3362,7 +3379,15 @@ fun brainServiceStarted() {
     }
 
 
-    fun sendAlphaTask(taskType: AlphaTaskType) {
+    private fun updateProbeEvidence(probe: RangeProbeEvidence) {
+        if (currentProbe === probe) state = state.copy(
+            rangeProbeSubmitted = probe.submittedCount, rangeProbeReturnedIds = probe.returnedIds
+        )
+    }
+
+    fun sendAlphaTask(taskType: AlphaTaskType) = sendAlphaTask(taskType, null)
+
+    private fun sendAlphaTask(taskType: AlphaTaskType, probe: RangeProbeEvidence?) {
         appendDebug("ALPHA TASK BUTTON HIT: ${taskType.name}")
         logEvent("ALPHA TASK BUTTON HIT: ${taskType.name}")
 
@@ -3449,7 +3474,8 @@ fun brainServiceStarted() {
             return
         }
 
-        val packet = createTaskPacket(outboundTaskType)
+        val packet = if (probe == null) createTaskPacket(outboundTaskType)
+            else createTaskPacket(outboundTaskType, null, UUID.randomUUID().toString())
 
         if (requiresPeerKeyOnly(taskType) && !packet.usesPeerKey()) {
             appendDebug("blocked sensitive task: ${taskType.name} packet was not peer-key encrypted")
@@ -3463,7 +3489,12 @@ fun brainServiceStarted() {
             appendDebug("mesh send attempt: ${taskType.name} routeReady=${state.taskRouteReady} peer=${state.selectedPeerLabel.ifBlank { "none" }} trust=${state.trustedPeerLabel.ifBlank { "none" }} encryption=${packet.encryptionMode}")
             logEvent("Mesh send attempt: ${taskType.name} · route=${state.taskRouteReady} · trust=${state.trustedPeerLabel.ifBlank { "none" }} · encryption=${packet.encryptionMode}")
 
+            if (probe != null && taskId != null) probe.begin(taskId, outboundTaskType.name, SystemClock.elapsedRealtime())
             val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+            if (probe != null && taskId != null) {
+                probe.submission(taskId, sent)
+                updateProbeEvidence(probe)
+            }
 
             appendDebug("mesh send result: ${taskType.name} sent=$sent")
             logEvent("Mesh send result: ${taskType.name} · sent=$sent")
@@ -4090,14 +4121,7 @@ fun brainServiceStarted() {
 
     fun markFieldDistanceCheck() {
         val nextCheck = state.fieldTestCheckCount + 1
-        val label = when (nextCheck) {
-            1 -> "50 ft"
-            2 -> "100 ft"
-            3 -> "250 ft"
-            4 -> "500 ft"
-            5 -> "750 ft"
-            else -> "Extended range"
-        }
+        val label = "Checkpoint $nextCheck · separation not measured"
 
         state = state.copy(
             fieldTestCheckCount = nextCheck,
@@ -4792,7 +4816,7 @@ Demo status: Ready to package for Alpha 8 field/demo review
 Safety: Alpha software — advisory only, human remains in control
 
 Investor framing:
-POLLEN-OS turns ordinary Android devices into a private, trusted, off-grid operating layer. The current demo proves the core coordination substrate and shows the roadmap toward Android-native AI, private memory, Spatial Mesh, and human-approved drone/robotics participation.
+StormOS turns ordinary Android devices into a private, trusted, off-grid operating layer. The current demo proves the core coordination substrate and shows the roadmap toward Android-native AI, private memory, Spatial Mesh, and human-approved drone/robotics participation.
 """.trim()
     }
 
@@ -4865,7 +4889,7 @@ Recommended recovery:
 6. Retry coordinate request only after peer freshness becomes Fresh
 
 Tester note:
-A remembered trusted peer is not the same as a live route. POLLEN-OS may remember the peer and key, but tasks still need an active Nearby send channel.
+A remembered trusted peer is not the same as a live route. StormOS may remember the peer and key, but tasks still need an active Nearby send channel.
 """.trim()
     }
 
@@ -5509,7 +5533,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
         }
 
         return """
-POLLEN-OS TESTER LOG
+StormOS TESTER LOG
 ====================
 
 BUILD
@@ -5587,7 +5611,7 @@ Mission use: Future — indoor search, peer positioning, obstacle/hazard notes
 Transport: Future reports will ride on existing trusted mesh / mission layer
 Safety: Not active in this build
 
-POLLEN-OS Spatial Mesh is planned as an additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It will eventually allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
+StormOS Spatial Mesh is planned as an additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It will eventually allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
 
 DRONE / ROBOTICS BRIDGE
 -----------------------
@@ -5740,6 +5764,14 @@ Ended: ${state.fieldTestEndedAt ?: "Not ended"}
 Checklist: ${if (state.fieldTestChecklistRunning) "${state.fieldTestChecklistStep}/${state.fieldTestChecklistTotal} running" else "Ready"}
 Checks: ${state.fieldTestCheckCount}
 Distance marker: ${state.fieldTestDistanceLabel}
+Range probe: ${if (state.rangeProbeRunning) "running" else if (state.rangeProbeSent > 0) "ended" else "not run"}
+Checks attempted: ${state.rangeProbeSent}/${state.rangeProbeTotal}
+Transport submissions: ${state.rangeProbeSubmitted}
+Matching successful replies: ${state.rangeProbeReturnedIds.size}
+Returned task IDs: ${state.rangeProbeReturnedIds.joinToString().ifEmpty { "None" }}
+Replying node: ${currentProbe?.responder ?: "None"}
+Expected peer label: ${currentProbe?.expectedLabel ?: "Unavailable"}
+Physical separation: not measured by the probe
 Environment: ${state.fieldTestEnvironment}
 Mission messages: ${missionMessageCount()}
 Mission ACKs: ${missionAckCount()}

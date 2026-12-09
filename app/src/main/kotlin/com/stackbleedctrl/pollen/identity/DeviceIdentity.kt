@@ -31,6 +31,6 @@ fun defaultDeviceName(): String {
 
         model.isNotBlank() -> model
 
-        else -> "POLLEN Node"
+        else -> "StormOS node"
     }
 }

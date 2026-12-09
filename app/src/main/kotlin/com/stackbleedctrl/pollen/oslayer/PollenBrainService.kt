@@ -38,14 +38,14 @@ class PollenBrainService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        startForeground(1001, notification("Pollen active"))
+        startForeground(1001, notification(getString(R.string.field_service_active)))
 
         bus.events.onEach { event ->
             when (event) {
                 is BrainEvent.InputEvent -> handle(event.event)
-                is BrainEvent.MeshStatus -> updateNotification(event.text)
+                is BrainEvent.MeshStatus -> updateNotification(notificationStatus(event.text))
                 is BrainEvent.DecisionMade -> updateNotification(event.decision.summary)
-                is BrainEvent.PeerCountChanged -> updateNotification("Peers: ${event.count}")
+                is BrainEvent.PeerCountChanged -> updateNotification(getString(R.string.field_peer_count, event.count))
             }
         }.launchIn(scope)
 
@@ -95,7 +95,7 @@ bus.tryEmit(BrainEvent.MeshStatus("Mesh start requested"))
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Pollen Brain",
+                getString(R.string.field_notification_channel),
                 NotificationManager.IMPORTANCE_MIN
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -116,12 +116,25 @@ bus.tryEmit(BrainEvent.MeshStatus("Mesh start requested"))
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Pollen")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(launch)
             .build()
+    }
+
+    private fun notificationStatus(event: String): String {
+        val label = when (event.substringBefore('|')) {
+            "POLLEN_TASK_RESULT" -> R.string.field_task_result
+            "POLLEN_PEER_LABEL" -> R.string.field_peer_seen
+            "POLLEN_RELAY_FORWARDED" -> R.string.field_packet_relayed
+            "POLLEN_DISTRESS_SIGNAL" -> R.string.field_signal_received
+            "POLLEN_SEEK_CONTACT" -> R.string.field_contact_seen
+            "POLLEN_COORDINATE_REQUEST" -> R.string.field_location_requested
+            else -> return event
+        }
+        return getString(label)
     }
 
     private fun updateNotification(text: String) {

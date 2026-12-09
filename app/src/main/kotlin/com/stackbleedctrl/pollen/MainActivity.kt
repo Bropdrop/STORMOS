@@ -184,6 +184,8 @@ class MainActivity : ComponentActivity() {
                 rangeProbeRunning = uiState.rangeProbeRunning,
                 rangeProbeSent = uiState.rangeProbeSent,
                 rangeProbeTotal = uiState.rangeProbeTotal,
+                rangeProbeSubmitted = uiState.rangeProbeSubmitted,
+                rangeProbeReturned = uiState.rangeProbeReturnedIds.size,
                 averageLatencyMs = averageLatencyMs,
                 completedCount = completedCount,
                 failedCount = failedCount,
@@ -275,14 +277,14 @@ class MainActivity : ComponentActivity() {
 
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "POLLEN-OS Alpha Tester Log")
+            putExtra(Intent.EXTRA_SUBJECT, getString(R.string.field_log_subject))
             putExtra(Intent.EXTRA_TEXT, logText)
         }
 
         startActivity(
             Intent.createChooser(
                 sendIntent,
-                "Export POLLEN-OS Tester Log"
+                getString(R.string.field_log_chooser)
             )
         )
     }

@@ -1,7 +1,7 @@
 ---
-name: Alpha field test report
-about: Submit POLLEN-OS Alpha 3.0 field tester results
-title: "Alpha field test — [phone models] — [two-device or relay]"
+name: StormOS Field console test report
+about: Report a two-phone or relay test from the StormOS Field console
+title: "StormOS Field console — [phone models] — [two-device or relay]"
 labels: alpha-test, field-report
 assignees: ""
 ---

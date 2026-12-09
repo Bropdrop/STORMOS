@@ -1,0 +1,13 @@
+<resources>
+    <string name="field_log_subject">StormOS alpha tester log</string>
+    <string name="field_log_chooser">Export StormOS tester log</string>
+    <string name="field_notification_channel">StormOS field service</string>
+    <string name="field_service_active">Field service running</string>
+    <string name="field_peer_count">Nearby peers: %1$d</string>
+    <string name="field_task_result">Task result received</string>
+    <string name="field_peer_seen">Nearby device detected</string>
+    <string name="field_packet_relayed">Field message relayed</string>
+    <string name="field_signal_received">Distress signal received</string>
+    <string name="field_contact_seen">Search contact reported</string>
+    <string name="field_location_requested">A nearby device requested your location</string>
+</resources>
