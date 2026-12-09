@@ -2,6 +2,9 @@ package com.stackbleedctrl.pollen
 
 import android.Manifest
 import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.nfc.NdefMessage
 import android.nfc.NfcAdapter
@@ -25,6 +28,8 @@ import com.stackbleedctrl.pollen.oslayer.PollenBrainService
 import com.stackbleedctrl.pollen.tasks.TaskStatus
 import com.stackbleedctrl.pollen.ui.PollenConsoleScreen
 import dagger.hilt.android.AndroidEntryPoint
+
+internal fun emergencyDialIntent(): Intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "911", null))
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -81,11 +86,18 @@ class MainActivity : ComponentActivity() {
             var inStorm by rememberSaveable {
                 mutableStateOf(intent?.action !in setOf(NfcAdapter.ACTION_NDEF_DISCOVERED, NfcAdapter.ACTION_TAG_DISCOVERED))
             }
-            if (inStorm) {
-                StormScreen(storm.state, ::residentAction, onBack = ::finish, onFieldConsole = {
-                    inStorm = false
-                    requestPollenPermissions()
-                })
+            var emergencyFromField by rememberSaveable { mutableStateOf(false) }
+            if (inStorm || emergencyFromField) {
+                StormScreen(storm.state, ::residentAction,
+                    onBack = { if (emergencyFromField) emergencyFromField = false else finish() },
+                    onFieldConsole = {
+                        emergencyFromField = false
+                        inStorm = false
+                        requestPollenPermissions()
+                    },
+                    onDial911 = ::open911Dialler,
+                    openEmergencyInitially = emergencyFromField
+                )
                 return@setContent
             }
             BackHandler { inStorm = true }
@@ -102,6 +114,7 @@ class MainActivity : ComponentActivity() {
 
             PollenConsoleScreen(
                 onStormMode = { inStorm = true },
+                onEmergency = { emergencyFromField = true },
                 connected = uiState.peerCount > 0,
                 peerCount = uiState.peerCount,
                 selectedPeerLabel = uiState.selectedPeerLabel,
@@ -270,6 +283,20 @@ class MainActivity : ComponentActivity() {
                 onClearSeekState = vm::clearSeekAndDistressState
             )
         }
+    }
+
+    private fun open911Dialler() {
+        try {
+            startActivity(emergencyDialIntent())
+        } catch (_: ActivityNotFoundException) {
+            showDiallerUnavailable()
+        } catch (_: SecurityException) {
+            showDiallerUnavailable()
+        }
+    }
+
+    private fun showDiallerUnavailable() {
+        Toast.makeText(this, R.string.sos_dialler_unavailable, Toast.LENGTH_LONG).show()
     }
 
     private fun shareTesterLog() {

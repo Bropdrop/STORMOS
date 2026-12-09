@@ -26,6 +26,7 @@ class StormNearbyLinkTest {
         var store = StormStore(keys, storage)
         var remote: Phone? = null
         var refuseSave = false
+        var checkInEraPeer = false
         var holdAck = false
         var ack: String? = null
         var peers = emptyList<StormPeer>()
@@ -58,13 +59,19 @@ class StormNearbyLinkTest {
         }
         override fun peersChanged(peers: List<StormPeer>) { this.peers = peers }
         override fun receive(wire: String, saved: (String?) -> Unit) {
-            if (refuseSave) { saved(null); return }
+            val kindTag = wire.substringAfter('.').substringBefore('.')
+            if (refuseSave || (checkInEraPeer && kindTag !in oldKinds)) { saved(null); return }
             store.ingest(wire)
             saved(StormCodec.decode(wire).id)
         }
         override fun relaySaved(id: String, peerName: String) = store.relayAccepted(id, peerName)
         override fun sendFailed() = Unit
         override fun radioFailed() = Unit
+
+        companion object {
+            private val oldKinds = setOf("REQUEST", "OFFER", "REPLY", "RESOLVED", "CENTRE", "CLOSURE",
+                "NOTICE", "CORRECTION", "WITHDRAWAL", "CHECK_IN", "RECEIPT")
+        }
     }
 
     private fun phone(name: String) = Phone(name, File(directory.root, name))
@@ -121,6 +128,33 @@ class StormNearbyLinkTest {
         assertEquals(road.issuedAt, updated.envelope.issuedAt)
         assertEquals(c.store.self, updated.latestUpdate?.issuer)
         assertEquals(1, a.store.items().count { it.envelope.id == correction.id })
+    }
+
+    @Test fun preBeaconPeerCannotAcknowledgeAnUnsupportedTransfer() {
+        val sender = phone("Sender")
+        val family = phone("Family")
+        sender.store.pair(family.store.card, "Family")
+        family.store.pair(sender.store.card, "Sender")
+        family.checkInEraPeer = true
+        val address = sender.store.addressBeacon(family.store.self, "9 Example Street", true)
+        connect(sender, family)
+        assertTrue(family.store.items().isEmpty())
+        sender.pass(address)
+        assertTrue(family.store.items().isEmpty())
+        assertEquals(StormStatus.SAVED_ON_DEVICE, sender.store.items().single().status)
+        val checkIn = sender.store.checkIn(family.store.self, "Okay", 60)
+        sender.pass(checkIn)
+        assertEquals(1, sender.store.items().single { it.envelope.id == checkIn.id }.relayCount)
+        assertEquals(0, sender.store.items().single { it.envelope.id == address.id }.relayCount)
+        family.checkInEraPeer = false
+        sender.cut()
+        connect(sender, family)
+        assertEquals(listOf(checkIn), family.store.outbox())
+        sender.pass(address)
+        assertEquals(StormStatus.STORED_BY_RELAY, sender.store.items().single { it.envelope.id == address.id }.status)
+        val receipt = family.store.confirm(address.id)
+        family.pass(receipt)
+        assertEquals(StormStatus.RECEIVED_BY_CONTACT, sender.store.items().single { it.envelope.id == address.id }.status)
     }
 
     @Test fun bothApproveAndOnlyCurrentMatchingSaveAckCounts() {

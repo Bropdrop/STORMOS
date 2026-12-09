@@ -3,6 +3,7 @@ package com.stackbleedctrl.pollen.storm
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
@@ -13,8 +14,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
 import com.stackbleedctrl.pollen.MainActivity
+import com.stackbleedctrl.pollen.R
+import com.stackbleedctrl.pollen.storm.ui.StormStrings
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +41,12 @@ class StormLauncherTest {
             ActivityScenario.launch<MainActivity>(launcher).use {
                 compose.onNodeWithText("StormOS").assertExists()
                 assertFalse(options.getBoolean("enabled", false))
+                // Navigate through the real launcher with Storm Mode off. Do not invoke a platform dialler.
+                val strings = StormStrings(context, "en")
+                click(strings.get(R.string.storm_emergency_help))
+                compose.onNodeWithText(strings.get(R.string.storm_dial_911)).assertIsEnabled()
+                assertFalse(options.getBoolean("enabled", false))
+                pressBack()
                 click("Turn on Storm Mode")
                 compose.waitUntil(20_000) { options.getBoolean("enabled", false) }
                 compose.waitUntil(10_000) { compose.onAllNodesWithText("I need help").fetchSemanticsNodes().isNotEmpty() }

@@ -13,8 +13,8 @@ android {
         applicationId = "com.stackbleedctrl.pollen"
         minSdk = 24
         targetSdk = 34
-        versionCode = 52
-        versionName = "5.1.1-alpha"
+        versionCode = 53
+        versionName = "5.1.2-alpha"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

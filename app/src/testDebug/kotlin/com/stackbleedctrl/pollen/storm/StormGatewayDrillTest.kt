@@ -72,6 +72,17 @@ class StormGatewayDrillTest {
             assertTrue(sender.ingest(middle.outbox().single { it.id == receipt.id }.wire))
             assertEquals(StormStatus.RECEIVED_BY_CONTACT, sender.items().single { it.envelope.id == checkIn.id }.status)
 
+            val beacon = sender.addressBeacon(family.self, "21 Example Street", consent = true)
+            family.ingest(beacon.wire)
+            val addressReceipt = family.confirm(beacon.id)
+            for (item in listOf(beacon, addressReceipt)) {
+                gateway.ingest(item.wire)
+                assertThrows(IllegalArgumentException::class.java) { gatewayClient.export(item.id) }
+            }
+            assertEquals(0, client(sender).fetchMailbox())
+            assertEquals(0, familyClient.fetchMailbox())
+            assertEquals(setOf(checkIn.id), gateway.exportedIds())
+
             val issuer = Phone().restart()
             val outsider = Phone().restart()
             val centre = Phone().restart()

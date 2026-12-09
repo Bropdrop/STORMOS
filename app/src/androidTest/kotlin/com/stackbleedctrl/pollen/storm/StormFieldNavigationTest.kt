@@ -60,6 +60,11 @@ class StormFieldNavigationTest {
             enterFieldConsole(fieldLink)
             compose.onNodeWithText(fieldTitle).assertIsDisplayed()
 
+            compose.onNodeWithText(fieldStrings.get(R.string.field_sos)).assertIsDisplayed().performClick()
+            compose.onNodeWithText(residentStrings.get(R.string.storm_dial_911)).assertIsEnabled()
+            pressBack()
+            compose.onNodeWithText(fieldTitle).assertIsDisplayed()
+
             jumpTo(fieldStrings, R.string.field_actions)
             // Confirm these operational buttons are reachable without starting radios or sharing logs.
             for (id in listOf(R.string.field_start_brain, R.string.field_export_log)) {

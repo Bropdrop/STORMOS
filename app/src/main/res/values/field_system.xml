@@ -10,4 +10,6 @@
     <string name="field_signal_received">Distress signal received</string>
     <string name="field_contact_seen">Search contact reported</string>
     <string name="field_location_requested">A nearby device requested your location</string>
+    <string name="field_sos">SOS · 911</string>
+    <string name="sos_dialler_unavailable">The phone app could not open. Try the Emergency call option on your lock screen or use another phone.</string>
 </resources>

@@ -1,0 +1,27 @@
+<resources>
+    <string name="storm_emergency_help">Aide d’urgence · 911</string>
+    <string name="storm_dial_911">Ouvrir le composeur pour le 911</string>
+    <string name="storm_dial_hint">Appuyez sur le bouton d’appel du téléphone pour joindre le 911. L’appel nécessite un réseau téléphonique disponible.</string>
+    <string name="storm_read_address">Adresse à lire à voix haute</string>
+    <string name="storm_address_hint">Entrez le numéro civique, la voie et la localité où l’aide est nécessaire. Ajoutez un point de repère au besoin. Vous pouvez revenir ici pour lire l’adresse pendant l’appel.</string>
+    <string name="storm_address_label">Adresse civique</string>
+    <string name="storm_beacon_title">Balise d’adresse pour un contact</string>
+    <string name="storm_beacon_hint">La balise transmet une seule fois l’adresse saisie à un contact de votre choix par des téléphones à proximité. Elle expire dans une heure. Les services d’urgence ne reçoivent pas la balise.</string>
+    <string name="storm_beacon_choose">Choisissez un contact vérifié</string>
+    <string name="storm_beacon_pair_hint">Ajoutez d’abord un contact vérifié dans Mes contacts. Chaque personne doit vérifier la carte publique de l’autre.</string>
+    <string name="storm_beacon_review">Vérifier la balise d’adresse</string>
+    <string name="storm_beacon_approve">J’ai vérifié cette adresse et j’autorise son partage avec %1$s.</string>
+    <string name="storm_beacon_confirm_hint">Une balise privée sera enregistrée sur ce téléphone pour une heure. Vous choisirez quand la transmettre à un téléphone à proximité que vous avez approuvé.</string>
+    <string name="storm_beacon_send">Enregistrer la balise pour ce contact</string>
+    <string name="storm_address_saved">Balise d’adresse enregistrée sur ce téléphone.</string>
+    <string name="storm_beacon_type">Balise d’adresse privée</string>
+    <string name="storm_beacon_sealed">Adresse chiffrée pour le contact choisi.</string>
+    <string name="storm_beacon_receipt">Accusé de réception de la balise</string>
+    <string name="storm_beacon_confirm_receipt">Confirmer la réception de l’adresse</string>
+    <string name="storm_beacon_receipt_hint">Créez un accusé de réception signé pour l’expéditeur. Choisissez un téléphone à proximité pour le lui transmettre.</string>
+    <string name="storm_beacon_forward_hint">Choisissez un téléphone approuvé pour transmettre l’élément chiffré. Seul le contact destinataire peut lire l’adresse.</string>
+    <string name="storm_beacon_pass">Transmettre la balise enregistrée</string>
+    <string name="storm_clear_address">Effacer l’adresse</string>
+    <string name="storm_beacon_card_label">%1$s · carte %2$s</string>
+    <string name="storm_beacon_receipt_forward">Choisissez un téléphone approuvé pour transmettre l’accusé de réception signé à l’expéditeur.</string>
+</resources>

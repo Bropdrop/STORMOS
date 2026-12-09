@@ -1,0 +1,27 @@
+<resources>
+    <string name="storm_emergency_help">Emergency help · 911</string>
+    <string name="storm_dial_911">Open 911 dialler</string>
+    <string name="storm_dial_hint">Use the phone’s call button to call 911. The call needs an available phone network.</string>
+    <string name="storm_read_address">Address to read aloud</string>
+    <string name="storm_address_hint">Enter the civic number, road and community where help is needed. Add a nearby landmark if useful. You can return here to read the address during the call.</string>
+    <string name="storm_address_label">Civic address</string>
+    <string name="storm_beacon_title">Address beacon for a contact</string>
+    <string name="storm_beacon_hint">A beacon shares your typed address once with one chosen contact through nearby phones. It expires in one hour. Emergency services receive no beacon.</string>
+    <string name="storm_beacon_choose">Choose one verified contact</string>
+    <string name="storm_beacon_pair_hint">Add a verified contact in My contacts first. Both people must verify each other’s public card.</string>
+    <string name="storm_beacon_review">Review address beacon</string>
+    <string name="storm_beacon_approve">I checked this address and authorize sharing it with %1$s.</string>
+    <string name="storm_beacon_confirm_hint">This saves a private beacon on your phone for one hour. You choose when to pass it to an approved nearby phone.</string>
+    <string name="storm_beacon_send">Save beacon for this contact</string>
+    <string name="storm_address_saved">Address beacon saved on this phone.</string>
+    <string name="storm_beacon_type">Private address beacon</string>
+    <string name="storm_beacon_sealed">Address encrypted for your chosen contact.</string>
+    <string name="storm_beacon_receipt">Address beacon receipt</string>
+    <string name="storm_beacon_confirm_receipt">Confirm I received the address</string>
+    <string name="storm_beacon_receipt_hint">Create a signed receipt for the sender. Choose a nearby phone to pass the receipt back.</string>
+    <string name="storm_beacon_forward_hint">Choose an approved phone to carry the sealed item. Only its intended contact can read the address.</string>
+    <string name="storm_beacon_pass">Pass saved beacon</string>
+    <string name="storm_clear_address">Clear address</string>
+    <string name="storm_beacon_card_label">%1$s · card %2$s</string>
+    <string name="storm_beacon_receipt_forward">Choose an approved phone to carry the signed receipt back to the sender.</string>
+</resources>

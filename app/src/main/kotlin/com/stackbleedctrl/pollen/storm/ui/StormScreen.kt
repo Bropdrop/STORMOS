@@ -25,7 +25,7 @@ import com.stackbleedctrl.pollen.storm.STORM_TEST_GATEWAY_ENABLED
 import com.stackbleedctrl.pollen.storm.StormKind
 
 private enum class Page(@StringRes val title: Int) {
-    HOME(R.string.storm_title), BOARD(R.string.storm_board), PLACES(R.string.storm_places),
+    HOME(R.string.storm_title), EMERGENCY(R.string.storm_emergency_help), BOARD(R.string.storm_board), PLACES(R.string.storm_places),
     PRIVATE(R.string.storm_activity), PEOPLE(R.string.storm_people), NEARBY(R.string.storm_nearby),
     GATEWAY(R.string.storm_gateway), NEED(R.string.storm_need), OFFER(R.string.storm_offer),
     CHECK_IN(R.string.storm_okay), CENTRE(R.string.storm_report_centre), ROAD(R.string.storm_report_road),
@@ -33,7 +33,10 @@ private enum class Page(@StringRes val title: Int) {
 }
 
 @Composable
-fun StormScreen(state: StormUiState, onAction: (StormAction) -> Unit, onBack: () -> Unit, onFieldConsole: () -> Unit = onBack) {
+fun StormScreen(
+    state: StormUiState, onAction: (StormAction) -> Unit, onBack: () -> Unit, onFieldConsole: () -> Unit = onBack,
+    onDial911: () -> Unit = {}, openEmergencyInitially: Boolean = false
+) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("storm_ui", 0) }
     val defaultLocale = context.resources.configuration.locales[0].language
@@ -41,18 +44,24 @@ fun StormScreen(state: StormUiState, onAction: (StormAction) -> Unit, onBack: ()
         mutableStateOf(prefs.getString("language", null) ?: if (defaultLocale in setOf("fr", "mic")) defaultLocale else "en")
     }
     val strings = remember(context, language) { StormStrings(context, language) }
-    var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    var page by rememberSaveable(openEmergencyInitially) { mutableStateOf(if (openEmergencyInitially) Page.EMERGENCY else Page.HOME) }
+    var fromEmergency by rememberSaveable { mutableStateOf(false) }
     var disable by remember { mutableStateOf(false) }
     val goBack: () -> Unit = {
         when (page) {
             Page.HOME -> onBack()
+            Page.EMERGENCY -> if (openEmergencyInitially) onBack() else { page = Page.HOME }
+            Page.PEOPLE, Page.PRIVATE -> {
+                page = if (fromEmergency) Page.EMERGENCY else Page.HOME
+                fromEmergency = false
+            }
             Page.ROAD, Page.CENTRE, Page.BULLETIN -> page = Page.PLACES
             Page.PAIR, Page.CARD -> page = Page.PEOPLE
             else -> page = Page.HOME
         }
     }
     BackHandler(onBack = goBack)
-    LaunchedEffect(state.enabled) { if (!state.enabled) page = Page.HOME }
+    LaunchedEffect(state.enabled) { if (!state.enabled && page != Page.EMERGENCY) page = if (openEmergencyInitially) Page.EMERGENCY else Page.HOME }
 
     NoticeboardTheme {
         CompositionLocalProvider(LocalStormStrings provides strings) {
@@ -71,7 +80,7 @@ fun StormScreen(state: StormUiState, onAction: (StormAction) -> Unit, onBack: ()
                         state = key(page) { androidx.compose.foundation.lazy.rememberLazyListState() }
                     ) {
                         item {
-                            val home = !state.enabled || page == Page.HOME
+                            val home = page == Page.HOME
                             val changeLanguage: (String) -> Unit = {
                                 language = it
                                 prefs.edit().putString("language", it).apply()
@@ -94,6 +103,7 @@ fun StormScreen(state: StormUiState, onAction: (StormAction) -> Unit, onBack: ()
                             }
                             if (!home) PageTitle(words(page.title))
                         }
+                        if (page == Page.HOME) item { EmergencyEntry { page = Page.EMERGENCY } }
                         if (language == "mic") item {
                             if (strings.reviewer == null) Text(words(R.string.storm_fallback))
                             else {
@@ -101,7 +111,13 @@ fun StormScreen(state: StormUiState, onAction: (StormAction) -> Unit, onBack: ()
                                 Text(words(R.string.storm_fallback_partial))
                             }
                         }
-                        if (!state.enabled) {
+                        if (page == Page.EMERGENCY) {
+                            item {
+                                EmergencyForm(state, onAction, onDial911,
+                                    onContacts = { fromEmergency = true; page = Page.PEOPLE },
+                                    onSaved = { fromEmergency = true; page = Page.PRIVATE })
+                            }
+                        } else if (!state.enabled) {
                             item { HallPanorama(compact = false) }
                             item { PageTitle(words(R.string.storm_welcome)) }
                             item { Text(words(R.string.storm_intro), style = MaterialTheme.typography.bodyLarge) }
@@ -110,6 +126,7 @@ fun StormScreen(state: StormUiState, onAction: (StormAction) -> Unit, onBack: ()
                             item { SafetyFootnote() }
                             item { FieldConsoleLink(onFieldConsole) }
                         } else when (page) {
+                            Page.EMERGENCY -> Unit
                             Page.HOME -> {
                                 item { HallPanorama(compact = true) }
                                 item { Heading(words(R.string.storm_quick_actions)) }
@@ -198,8 +215,8 @@ fun StormScreen(state: StormUiState, onAction: (StormAction) -> Unit, onBack: ()
                                 if (page == Page.GATEWAY) item { GatewayControls(state.gatewayBusy, onAction) }
                                 val rows = when (page) {
                                     Page.PLACES -> state.items.filter { it.kind in placeKinds }
-                                    Page.PRIVATE -> state.items.filter { it.kind == StormKind.CHECK_IN || it.kind == StormKind.RECEIPT }
-                                    Page.GATEWAY -> state.items.filter { it.canExport }
+                                    Page.PRIVATE -> state.items.filter { it.kind in privateKinds }
+                                    Page.GATEWAY -> state.items.filter { it.canExport && it.kind !in beaconKinds }
                                     else -> state.items.filter { it.kind in boardKinds }
                                 }
                                 if (rows.isEmpty()) item {

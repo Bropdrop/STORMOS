@@ -10,4 +10,6 @@
     <string name="field_signal_received">Signal de détresse reçu</string>
     <string name="field_contact_seen">Contact signalé pendant la recherche</string>
     <string name="field_location_requested">Un appareil à proximité demande votre position</string>
+    <string name="field_sos">SOS · 911</string>
+    <string name="sos_dialler_unavailable">Impossible d’ouvrir l’application Téléphone. Essayez l’option Appel d’urgence sur l’écran verrouillé ou utilisez un autre téléphone.</string>
 </resources>

@@ -73,7 +73,7 @@ class StormStore internal constructor(
 
     @Synchronized fun publish(kind: StormKind, body: String, area: String, ttlMinutes: Int,
                               outward: Boolean = false, parent: String = ""): StormEnvelope {
-        require(kind != StormKind.CHECK_IN && kind != StormKind.RECEIPT) { "Use the private check-in action" }
+        require(kind.receiptKind == null && !kind.isReceipt) { "Use a private message action" }
         val time = now()
         val base = if (parent.isEmpty()) null else requireNotNull(state.records[parent]) { "Original item is missing" }
         require(base == null || (base.expiresAt > time && !isClosed(base.id, time))) { "Original item has closed or expired" }
@@ -99,24 +99,41 @@ class StormStore internal constructor(
         val time = now()
         val end = expiry(time, ttlMinutes)
         val records = recipients.map { id ->
-            val contact = requireNotNull(state.contacts[id]) { "Pair this contact first" }
-            val sealed = StormKeys.encrypt(contact, self, time, end, outward, body.trim())
-            StormCodec.create(keys, StormKind.CHECK_IN, time, end, id, "", outward, "", sealed)
+            sealedRecord(StormKind.CHECK_IN, id, body.trim(), time, end, outward)
         }
         appendAll(records, time)
         return records
     }
 
-    @Synchronized fun confirm(id: String, outward: Boolean = false): StormEnvelope {
-        val base = requireNotNull(state.records[id]) { "Check-in is missing" }
+    /** Save one address for one independently paired contact. Nearby transfer is a separate action. */
+    @Synchronized fun addressBeacon(recipient: String, address: String, consent: Boolean): StormEnvelope {
+        require(consent) { "Approve sharing this address with this contact" }
         val time = now()
-        require(base.kind == StormKind.CHECK_IN && base.recipient == self && base.issuer in state.contacts &&
-            base.expiresAt > time) { "This check-in cannot be confirmed" }
+        val record = sealedRecord(StormKind.ADDRESS_BEACON, recipient, address.trim(), time,
+            time + StormCodec.ADDRESS_LIFETIME, false)
+        append(record, time)
+        return record
+    }
+
+    private fun sealedRecord(kind: StormKind, recipient: String, body: String, time: Long, end: Long,
+                             outward: Boolean): StormEnvelope {
+        val contact = requireNotNull(state.contacts[recipient]) { "Pair this contact first" }
+        val sealed = StormKeys.encrypt(kind, contact, self, time, end, outward, body)
+        return StormCodec.create(keys, kind, time, end, recipient, "", outward, "", sealed)
+    }
+
+    @Synchronized fun confirm(id: String, outward: Boolean = false): StormEnvelope {
+        val base = requireNotNull(state.records[id]) { "Private message is missing" }
+        val receiptKind = requireNotNull(base.kind.receiptKind)
+        require(!receiptKind.nearbyOnly || !outward) { "Address receipts stay on nearby phones" }
+        val time = now()
+        require(base.recipient == self && base.issuer in state.contacts &&
+            base.expiresAt > time) { "This private message cannot be confirmed" }
         opened(base) // Prove the intended recipient can actually decrypt before signing.
-        val existing = state.records.values.firstOrNull { it.kind == StormKind.RECEIPT && it.parent == id &&
+        val existing = state.records.values.firstOrNull { it.kind == receiptKind && it.parent == id &&
             it.issuer == self && (it.outward || !outward) }
         if (existing != null) return existing
-        val record = StormCodec.create(keys, StormKind.RECEIPT, time, base.expiresAt, base.issuer, id, outward, "", "")
+        val record = StormCodec.create(keys, receiptKind, time, base.expiresAt, base.issuer, id, outward, "", "")
         append(record, time)
         return record
     }
@@ -129,8 +146,8 @@ class StormStore internal constructor(
         if (state.records.containsKey(record.id)) return false
         val base = state.records[record.parent]
         require(base == null || structurallyAllowed(record, base)) { "Unauthorized reference" }
-        if (record.kind == StormKind.CHECK_IN && record.recipient == self) {
-            require(record.issuer in state.contacts) { "Unpaired check-in sender" }
+        if (record.kind.receiptKind != null && record.recipient == self) {
+            require(record.issuer in state.contacts) { "Unpaired private message sender" }
             keys.decrypt(record)
         }
         append(record, time)
@@ -180,9 +197,9 @@ class StormStore internal constructor(
                 r.kind in amendments && r.issuer == self && state.records[r.parent]?.issuer != self -> StormStatus.PENDING_MODERATOR
                 updates.any { it.kind == StormKind.WITHDRAWAL } -> StormStatus.WITHDRAWN
                 updates.any { it.kind == StormKind.RESOLVED } -> StormStatus.RESOLVED
-                updates.any { it.kind == StormKind.RECEIPT } -> StormStatus.RECEIVED_BY_CONTACT
+                updates.any { it.kind == r.kind.receiptKind } -> StormStatus.RECEIVED_BY_CONTACT
                 correction != null -> StormStatus.CORRECTED
-                r.kind == StormKind.CHECK_IN && r.recipient == self -> StormStatus.RECEIVED_ON_DEVICE
+                r.kind.receiptKind != null && r.recipient == self -> StormStatus.RECEIVED_ON_DEVICE
                 !state.relays[r.id].isNullOrEmpty() -> StormStatus.STORED_BY_RELAY
                 r.issuer == self -> StormStatus.SAVED_ON_DEVICE
                 else -> StormStatus.STORED_LOCALLY
@@ -193,6 +210,8 @@ class StormStore internal constructor(
                     r.issuer == self -> "Private check-in sent"
                     else -> "Sealed check-in"
                 }
+                StormKind.ADDRESS_BEACON -> if (r.recipient == self && r.issuer in state.contacts) opened(r) else ""
+                StormKind.ADDRESS_RECEIPT -> ""
                 StormKind.RECEIPT -> "Recipient signed a delivery receipt"
                 else -> correction?.body ?: r.body
             }
@@ -204,7 +223,9 @@ class StormStore internal constructor(
         }
     }
 
-    private fun opened(record: StormEnvelope) = decrypted.getOrPut(record.id) { keys.decrypt(record) }
+    // Keep expiring addresses out of the store's plaintext check-in cache.
+    private fun opened(record: StormEnvelope) = if (record.kind == StormKind.ADDRESS_BEACON) keys.decrypt(record)
+        else decrypted.getOrPut(record.id) { keys.decrypt(record) }
 
     private fun expiry(time: Long, minutes: Int): Long {
         require(minutes in 1..(StormCodec.MAX_LIFETIME / 60_000).toInt()) { "Choose a lifetime between 1 minute and 30 days" }
@@ -239,7 +260,8 @@ class StormStore internal constructor(
             StormKind.REPLY -> base.kind in posts
             StormKind.RESOLVED -> base.kind in posts && child.issuer == base.issuer
             StormKind.CORRECTION, StormKind.WITHDRAWAL -> base.kind in notices
-            StormKind.RECEIPT -> base.kind == StormKind.CHECK_IN && child.issuer == base.recipient && child.recipient == base.issuer
+            StormKind.RECEIPT, StormKind.ADDRESS_RECEIPT -> child.kind == base.kind.receiptKind &&
+                child.issuer == base.recipient && child.recipient == base.issuer
             else -> false
         }
     }

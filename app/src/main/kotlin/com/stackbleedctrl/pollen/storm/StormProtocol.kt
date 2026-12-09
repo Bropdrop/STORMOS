@@ -18,7 +18,18 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
-enum class StormKind { REQUEST, OFFER, REPLY, RESOLVED, CENTRE, CLOSURE, NOTICE, CORRECTION, WITHDRAWAL, CHECK_IN, RECEIPT }
+enum class StormKind {
+    REQUEST, OFFER, REPLY, RESOLVED, CENTRE, CLOSURE, NOTICE, CORRECTION, WITHDRAWAL,
+    CHECK_IN, RECEIPT, ADDRESS_BEACON, ADDRESS_RECEIPT;
+
+    internal val receiptKind: StormKind? get() = when (this) {
+        CHECK_IN -> RECEIPT
+        ADDRESS_BEACON -> ADDRESS_RECEIPT
+        else -> null
+    }
+    internal val isReceipt get() = this == RECEIPT || this == ADDRESS_RECEIPT
+    internal val nearbyOnly get() = this == ADDRESS_BEACON || this == ADDRESS_RECEIPT
+}
 enum class StormRole { NEIGHBOR, CENTRE, CLOSURE_AUTHORITY }
 
 data class StormEnvelope internal constructor(
@@ -84,16 +95,19 @@ internal class StormKeys(private val signing: KeyPair, private val decryption: K
     })
 
     fun decrypt(record: StormEnvelope): String {
-        require(record.kind == StormKind.CHECK_IN && record.recipient == id)
-        val parts = cipherParts(record.body)
+        require(record.kind.receiptKind != null && record.recipient == id)
+        val parts = cipherParts(record.body, record.kind)
         val contentKey = rsa().apply { init(Cipher.DECRYPT_MODE, decryption.private, oaep) }.doFinal(parts[0])
         require(contentKey.size == 32)
         val clear = Cipher.getInstance("AES/GCM/NoPadding").run {
             init(Cipher.DECRYPT_MODE, SecretKeySpec(contentKey, "AES"), GCMParameterSpec(128, parts[1]))
-            updateAAD(checkInHeader(record.issuer, record.recipient, record.issuedAt, record.expiresAt, record.outward))
+            updateAAD(privateHeader(record.kind, record.issuer, record.recipient, record.issuedAt, record.expiresAt, record.outward))
             doFinal(parts[2])
         }
-        return clear.toString(Charsets.UTF_8).also { StormEncoding.field(it, 1024); require(it.isNotBlank()) }
+        return clear.toString(Charsets.UTF_8).also {
+            require(it.toByteArray(Charsets.UTF_8).contentEquals(clear)) { "Invalid UTF-8" }
+            validatePrivateText(record.kind, it)
+        }
     }
 
     companion object {
@@ -113,30 +127,45 @@ internal class StormKeys(private val signing: KeyPair, private val decryption: K
             return StormEncoding.hash(sign.encoded) to enc
         }
 
-        private fun checkInHeader(sender: String, recipient: String, issued: Long, expires: Long, outward: Boolean): ByteArray =
-            listOf("S1", "CHECK_IN", sender, recipient, issued, expires, outward).joinToString(".").toByteArray(Charsets.US_ASCII)
+        private fun privateHeader(kind: StormKind, sender: String, recipient: String, issued: Long, expires: Long, outward: Boolean): ByteArray =
+            listOf("S1", kind.name, sender, recipient, issued, expires, outward).joinToString(".").toByteArray(Charsets.US_ASCII)
 
-        fun encrypt(contact: StormContact, sender: String, issued: Long, expires: Long, outward: Boolean, text: String): String {
-            StormEncoding.field(text, 1024)
+        private fun maxPrivateBytes(kind: StormKind) = when (kind) {
+            StormKind.ADDRESS_BEACON -> StormCodec.MAX_ADDRESS_BYTES
+            StormKind.CHECK_IN -> 1024
+            else -> throw IllegalArgumentException("Expected a sealed message")
+        }
+
+        private fun validatePrivateText(kind: StormKind, text: String) {
+            StormEncoding.field(text, maxPrivateBytes(kind))
             require(text.isNotBlank())
+        }
+
+        fun encrypt(kind: StormKind, contact: StormContact, sender: String, issued: Long, expires: Long,
+                    outward: Boolean, text: String): String {
+            validatePrivateText(kind, text)
             val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
             val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }
-            cipher.updateAAD(checkInHeader(sender, contact.id, issued, expires, outward))
+            cipher.updateAAD(privateHeader(kind, sender, contact.id, issued, expires, outward))
             val content = cipher.doFinal(text.toByteArray(Charsets.UTF_8))
             val wrap = rsa().apply { init(Cipher.ENCRYPT_MODE, readCard(contact.card).second, oaep) }.doFinal(key.encoded)
             return listOf(wrap, cipher.iv, content).joinToString(":") { StormEncoding.encode(it) }
         }
 
-        fun cipherParts(body: String): List<ByteArray> {
+        fun cipherParts(body: String, kind: StormKind): List<ByteArray> {
             val p = body.split(':')
             require(p.size == 3)
-            return p.map(StormEncoding::decode).also { require(it[0].size == 256 && it[1].size == 12 && it[2].size in 17..1040) }
+            return p.map(StormEncoding::decode).also { (key, iv, encrypted) ->
+                require(key.size == 256 && iv.size == 12 && encrypted.size in 17..(maxPrivateBytes(kind) + 16))
+            }
         }
     }
 }
 
 object StormCodec {
     fun cardFingerprint(card: String): String = StormKeys.readCard(card).first
+    const val MAX_ADDRESS_BYTES = 256
+    const val ADDRESS_LIFETIME = 60 * 60 * 1000L
     const val MAX_LIFETIME = 30L * 24 * 60 * 60 * 1000
     const val CLOCK_SKEW = 5L * 60 * 1000
     private val recordId = Regex("[a-f0-9]{32}")
@@ -164,19 +193,22 @@ object StormCodec {
         require(issued > 0 && issued.toString() == p[3] && expiry.toString() == p[4] &&
             expiry > issued && expiry - issued <= MAX_LIFETIME) { "Invalid lifetime" }
         require(p[2] == contentId(listOf(p[1]) + p.subList(3, 11))) { "Invalid content ID" }
-        val privateKind = kind == StormKind.CHECK_IN || kind == StormKind.RECEIPT
+        val privateKind = kind.receiptKind != null || kind.isReceipt
         require(if (privateKind) fingerprint.matches(p[6]) else p[6].isEmpty())
-        val child = kind in setOf(StormKind.REPLY, StormKind.RESOLVED, StormKind.RECEIPT, StormKind.CORRECTION, StormKind.WITHDRAWAL)
+        val child = kind.isReceipt || kind in setOf(StormKind.REPLY, StormKind.RESOLVED, StormKind.CORRECTION, StormKind.WITHDRAWAL)
         require(if (child) recordId.matches(p[7]) else p[7].isEmpty())
         require(p[8] in setOf("0", "1"))
+        if (kind.nearbyOnly) require(p[8] == "0") { "This item is for nearby handoff only" }
+        if (kind == StormKind.ADDRESS_BEACON) require(expiry - issued == ADDRESS_LIFETIME)
+        if (kind == StormKind.ADDRESS_RECEIPT) require(expiry - issued <= ADDRESS_LIFETIME + CLOCK_SKEW)
         val area = StormEncoding.unpack(p[9])
         val body = StormEncoding.unpack(p[10])
         StormEncoding.field(area, 192)
         StormEncoding.field(body, 2048)
         if (privateKind) require(area.isEmpty())
         when (kind) {
-            StormKind.CHECK_IN -> StormKeys.cipherParts(body)
-            StormKind.RECEIPT -> require(body.isEmpty())
+            StormKind.CHECK_IN, StormKind.ADDRESS_BEACON -> StormKeys.cipherParts(body, kind)
+            StormKind.RECEIPT, StormKind.ADDRESS_RECEIPT -> require(body.isEmpty())
             StormKind.WITHDRAWAL, StormKind.RESOLVED -> Unit
             else -> require(body.isNotBlank()) { "Message is empty" }
         }

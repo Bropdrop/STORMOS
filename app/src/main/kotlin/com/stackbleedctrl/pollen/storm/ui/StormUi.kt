@@ -55,6 +55,7 @@ sealed interface StormAction {
     object Disable : StormAction
     data class Post(val kind: StormKind, val body: String, val area: String, val ttlMinutes: Int, val outward: Boolean, val parent: String = "") : StormAction
     data class CheckIn(val contactIds: List<String>, val outward: Boolean = false) : StormAction
+    data class AddressBeacon(val contactId: String, val address: String, val consent: Boolean) : StormAction
     data class AddContact(val card: String, val label: String, val role: StormRole) : StormAction
     data class SelectContact(val id: String, val selected: Boolean) : StormAction
     data class RemoveContact(val id: String) : StormAction

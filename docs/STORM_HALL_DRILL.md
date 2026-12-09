@@ -1,7 +1,7 @@
 # Storm Mode at the community hall
 
 **Nova Scotia pilot · Volunteer field guide**
-Use practice names and places. Storm Mode carries messages between people. Reply times depend on a volunteer making the trip. The app does not dispatch emergency services.
+Use made-up names and addresses. Do not place a 911 call during the drill. Allow time for volunteers to carry messages between phones.
 
 ## Before the weather changes
 
@@ -15,5 +15,7 @@ Use practice names and places. Storm Mode carries messages between people. Reply
 5. **B carries it to the hall.** Move B beyond A’s range. Close and restart B’s app. Check both saved items. At C, compare codes and approve again. B passes both items to C. C opens the water request, taps **Reply**, and saves “Practice pickup at the hall at 2 pm.” C passes the reply and the road report to B. B returns them to A. Read the pickup time aloud.
 6. **C uses its connection.** Give only C among the three local phones an uplink to the test mailbox. In **Test gateway**, C exports A’s sealed item twice. D fetches private mail twice and should see one check-in. D opens it, confirms receipt, allows the gateway to carry the receipt, then exports it. C fetches mail and receipts. USB loopback is also available for a bench rehearsal.
 7. **B brings back the changes.** C corrects its practice closure and passes the corrected item and D’s receipt to B. B returns both to A. Check the original source, revised wording, update time and expiry. A should now see **Received by your contact**. A can mark the water request resolved and pass that update on the next trip.
+
+**Optional address drill.** In Emergency help, enter a made-up civic address, choose a paired contact and review it. Save the private beacon, pass it to the contact over Nearby and confirm the address arrived. It expires in one hour.
 
 **Record the result.** Date and phone models ____________  B restarted □  Pickup time reached A □  One check-in on D □  Signed receipt reached A □  Corrected closure reached A □

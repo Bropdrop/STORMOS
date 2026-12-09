@@ -99,6 +99,127 @@ class StormStoreTest {
         assertTrue(a.store.exportedIds().isEmpty())
     }
 
+    @Test fun addressBeaconAndDistinctReceiptSurviveAnOfflineRelayAndExpireTogether() {
+        val sender = phone()
+        val relay = phone()
+        val family = phone()
+        val address = "17 Example Lane, unité B"
+        sender.store.pair(family.store.card, "Family")
+        val oldPost = sender.store.publish(StormKind.OFFER, "Water", "West", 120)
+        val oldCheckIn = sender.store.checkIn(family.store.self, "Okay", 120)
+        sender.restart()
+        val beacon = sender.store.addressBeacon(family.store.self, address, consent = true)
+        assertEquals(StormKind.ADDRESS_BEACON, beacon.kind)
+        assertEquals(3_600_000L, beacon.expiresAt - beacon.issuedAt)
+        assertFalse(beacon.outward)
+        assertTrue(beacon.area.isEmpty())
+        assertEquals(StormStatus.SAVED_ON_DEVICE, sender.store.item(beacon.id).status)
+        assertTrue(sender.store.item(beacon.id).text.isEmpty())
+        assertTrue(family.store.items().isEmpty())
+        assertTrue(relay.store.items().isEmpty())
+
+        val sealed = sender.store.handoff(beacon.id).single()
+        assertTrue(relay.store.ingest(sealed.wire))
+        sender.store.relayAccepted(beacon.id, "Relay phone")
+        assertEquals(StormStatus.STORED_BY_RELAY, sender.store.item(beacon.id).status)
+        relay.restart()
+        rejects { relay.keys.decrypt(beacon) }
+        rejects { relay.store.confirm(beacon.id) }
+        assertTrue(relay.store.item(beacon.id).text.isEmpty())
+        val relayed = relay.store.handoff(beacon.id).single()
+        assertEquals(beacon, relayed)
+        rejects { family.store.ingest(relayed.wire) }
+        family.store.pair(sender.store.card, "Family")
+        assertTrue(family.store.ingest(relayed.wire))
+        family.restart()
+        assertFalse(family.store.ingest(relayed.wire))
+        assertEquals(address, family.store.item(beacon.id).text)
+        assertEquals(StormStatus.RECEIVED_ON_DEVICE, family.store.item(beacon.id).status)
+        for (copy in listOf(sealed.wire, relayed.body) + listOf(sender, relay, family).map { it.disk.snapshot!! }) {
+            assertFalse(copy.contains(address))
+            assertFalse(copy.contains(StormEncoding.pack(address)))
+        }
+        family.store.removeContact(sender.store.self)
+        assertTrue(family.store.item(beacon.id).text.isEmpty())
+        rejects { family.store.confirm(beacon.id) }
+        family.store.pair(sender.store.card, "Family again")
+        rejects { family.store.confirm(beacon.id, outward = true) }
+        clock += 10_000
+        val receipt = family.store.confirm(beacon.id)
+        assertEquals(receipt, family.store.confirm(beacon.id))
+        assertEquals(StormKind.ADDRESS_RECEIPT, receipt.kind)
+        assertEquals(family.store.self, receipt.issuer)
+        assertEquals(sender.store.self, receipt.recipient)
+        assertEquals(beacon.id, receipt.parent)
+        assertEquals(beacon.expiresAt, receipt.expiresAt)
+        assertTrue(receipt.area.isEmpty() && receipt.body.isEmpty() && !receipt.outward)
+        assertTrue(relay.store.ingest(receipt.wire))
+        relay.restart()
+        assertTrue(sender.store.ingest(relay.store.handoff(receipt.id).single { it.kind == StormKind.ADDRESS_RECEIPT }.wire))
+        sender.restart()
+        assertFalse(sender.store.ingest(receipt.wire))
+        assertEquals(StormStatus.RECEIVED_BY_CONTACT, sender.store.item(beacon.id).status)
+        assertEquals(StormStatus.SAVED_ON_DEVICE, sender.store.item(oldCheckIn.id).status)
+        rejects { sender.store.markExported(beacon.id) }
+        rejects { sender.store.markExported(receipt.id) }
+        clock = beacon.expiresAt
+        for (p in listOf(sender, relay, family)) {
+            assertTrue(p.store.items().none { it.envelope.kind.nearbyOnly })
+            rejects { p.store.handoff(beacon.id) }
+            rejects { p.store.handoff(receipt.id) }
+            rejects { p.store.ingest(beacon.wire) }
+            rejects { p.store.ingest(receipt.wire) }
+            p.restart()
+            assertTrue(p.store.outbox().none { it.kind.nearbyOnly })
+        }
+        rejects { family.store.confirm(beacon.id) }
+        assertEquals(setOf(oldPost, oldCheckIn), sender.store.outbox().toSet())
+    }
+
+    @Test fun addressConsentBoundsCipherBindingAndReceiptScopeAreEnforcedByRecipients() {
+        val sender = phone()
+        val family = phone()
+        val stranger = phone()
+        val id = family.store.self
+        rejects { sender.store.addressBeacon(id, "Private address", true) }
+        sender.store.pair(family.store.card, "Family")
+        family.store.pair(sender.store.card, "Parent")
+        rejects { sender.store.addressBeacon(id, "Private address", false) }
+        rejects { sender.store.addressBeacon(id, "  ", true) }
+        rejects { sender.store.addressBeacon(id, "é".repeat(129), true) }
+        rejects { sender.store.publish(StormKind.ADDRESS_BEACON, "home", "area", 60) }
+        sender.disk.fail = true
+        rejects { sender.store.addressBeacon(id, "Private address", true) }
+        sender.disk.fail = false
+        sender.restart()
+        assertTrue(sender.store.items().isEmpty())
+
+        val beacon = sender.store.addressBeacon(id, "é".repeat(128), true)
+        val checkIn = sender.store.checkIn(id, "Okay", 60)
+        fun repack(kind: StormKind = beacon.kind, end: Long = beacon.expiresAt,
+                   outward: Boolean = false, area: String = "", body: String = beacon.body) =
+            StormCodec.create(sender.keys, kind, beacon.issuedAt, end, id, "", outward, area, body)
+        rejects { repack(outward = true) }
+        rejects { repack(end = beacon.expiresAt + 1) }
+        rejects { repack(area = "precise address") }
+        rejects { repack(body = "plain address") }
+        rejects { family.store.ingest(repack(body = checkIn.body).wire) }
+        rejects { family.store.ingest(repack(kind = StormKind.CHECK_IN).wire) }
+        val longCheckIn = sender.store.checkIn(id, "a".repeat(257), 60)
+        rejects { repack(body = longCheckIn.body) }
+        fun signReceipt(keys: StormKeys, kind: StormKind, parent: StormEnvelope, outward: Boolean = false) =
+            StormCodec.create(keys, kind, clock, parent.expiresAt, sender.store.self, parent.id, outward, "", "")
+        rejects { signReceipt(family.keys, StormKind.ADDRESS_RECEIPT, beacon, outward = true) }
+        rejects { sender.store.ingest(signReceipt(stranger.keys, StormKind.ADDRESS_RECEIPT, beacon).wire) }
+        rejects { sender.store.ingest(signReceipt(family.keys, StormKind.RECEIPT, beacon).wire) }
+        rejects { sender.store.ingest(signReceipt(family.keys, StormKind.ADDRESS_RECEIPT, checkIn).wire) }
+        val orphan = signReceipt(stranger.keys, StormKind.ADDRESS_RECEIPT, beacon)
+        assertTrue(stranger.store.ingest(orphan.wire))
+        assertTrue(stranger.store.items().isEmpty())
+        stranger.store.ingest(beacon.wire)
+        assertTrue(stranger.store.items().none { it.envelope.id == orphan.id })
+    }
+
     @Test fun reorderedPublicReplyResolutionAndExpiryConvergeAfterRestart() {
         val a = phone(); val b = phone(); val c = phone()
         val r = a.store.publish(StormKind.REQUEST, "Power for medical equipment", "North village", 60)

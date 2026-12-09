@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stackbleedctrl.pollen.R
@@ -15,7 +16,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,10 +38,15 @@ class StormViewModel @Inject constructor(
     init {
         if (enabledAtLaunch) task { refresh() }
         viewModelScope.launch {
-            while (isActive) {
-                val next = state.items.minOfOrNull { it.expiresAt } ?: Long.MAX_VALUE
-                delay((next - System.currentTimeMillis()).coerceIn(250L, 30_000L))
-                if (state.enabled && state.items.any { it.expiresAt <= System.currentTimeMillis() }) task { refresh() }
+            snapshotFlow { state.items.minOfOrNull { it.expiresAt } }.collectLatest { expiresAt ->
+                if (expiresAt == null) return@collectLatest
+                while (true) {
+                    val remaining = expiresAt - System.currentTimeMillis()
+                    if (remaining <= 0) break
+                    delay(minOf(remaining, 30_000L))
+                }
+                state = state.copy(items = state.items.filter { it.expiresAt > System.currentTimeMillis() })
+                task { refresh() }
             }
         }
     }
@@ -142,6 +148,10 @@ class StormViewModel @Inject constructor(
                 }
                 tell(R.string.storm_saved)
             }
+            is StormAction.AddressBeacon -> {
+                disk { it.addressBeacon(action.contactId, action.address, action.consent) }
+                tell(R.string.storm_address_saved)
+            }
             is StormAction.Confirm -> {
                 disk { it.confirm(action.itemId, action.outward) }
                 tell(R.string.storm_saved)
@@ -225,7 +235,7 @@ class StormViewModel @Inject constructor(
                     r.parent, r.recipient, item.verifiedRole, status,
                     canReply = post && !closed, canResolve = post && !closed && self,
                     canCorrect = !closed && store.canCorrect(r.id),
-                    canConfirm = r.kind == StormKind.CHECK_IN && r.recipient == store.self &&
+                    canConfirm = r.kind.receiptKind != null && r.recipient == store.self &&
                         r.issuer in paired && status != StormDelivery.CONTACT_CONFIRMED,
                     canExport = r.outward && STORM_TEST_GATEWAY_ENABLED,
                     canForward = true, resolved = item.status == StormStatus.RESOLVED,

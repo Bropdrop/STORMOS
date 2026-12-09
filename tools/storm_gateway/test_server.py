@@ -89,6 +89,17 @@ class MailboxHttpTest(unittest.TestCase):
         for path in ["/v1/reports", "/v1/notices", "/v1/mail/" + "d" * 64]:
             self.assertEqual((200, b""), self.request("GET", path))
 
+    def test_local_address_beacons_and_their_receipts_never_enter_the_mailbox(self):
+        recipient = "c" * 64
+        for kind in ("ADDRESS_BEACON", "ADDRESS_RECEIPT"):
+            for outward in ("0", "1"):
+                with self.subTest(kind=kind, outward=outward):
+                    wire = sign(self.key, kind, self.now, body="practice", recipient=recipient,
+                                parent="d" * 32 if kind == "ADDRESS_RECEIPT" else "", outward=outward)
+                    self.assertEqual(422, self.put(wire))
+        self.assertEqual((200, b""), self.request("GET", "/v1/mail/" + recipient))
+        self.assertEqual((200, b""), self.request("GET", "/v1/reports"))
+
     def test_limits_and_local_origin(self):
         self.assertEqual(413, self.put(b"a" * (server.MAX_WIRE + 1)))
         self.assertEqual(404, self.request("GET", "/v1/mail/invalid")[0])

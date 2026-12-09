@@ -28,14 +28,14 @@ internal fun Modifier.fieldAnchor(section: FieldSection, positions: MutableMap<F
     onGloballyPositioned { positions[section] = it.positionInParent().y.roundToInt() }
 
 @Composable
-internal fun FieldLayout(onResident: () -> Unit, content: @Composable ColumnScope.(MutableMap<FieldSection, Int>) -> Unit) {
+internal fun FieldLayout(onResident: () -> Unit, onEmergency: () -> Unit, content: @Composable ColumnScope.(MutableMap<FieldSection, Int>) -> Unit) {
     val scroll = rememberScrollState()
     val positions = remember { mutableMapOf<FieldSection, Int>() }
     val scope = rememberCoroutineScope()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            FieldNavigation(onResident) { section ->
+            FieldNavigation(onResident, onEmergency) { section ->
                 positions[section]?.let { offset -> scope.launch { scroll.scrollTo(offset) } }
             }
         }
@@ -54,7 +54,7 @@ internal fun FieldLayout(onResident: () -> Unit, content: @Composable ColumnScop
 }
 
 @Composable
-private fun FieldNavigation(onResident: () -> Unit, onSection: (FieldSection) -> Unit) {
+private fun FieldNavigation(onResident: () -> Unit, onEmergency: () -> Unit, onSection: (FieldSection) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -67,6 +67,13 @@ private fun FieldNavigation(onResident: () -> Unit, onSection: (FieldSection) ->
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, Modifier.size(20.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(stringResource(R.string.field_resident_board))
+                }
+                TextButton(
+                    onClick = onEmergency,
+                    modifier = Modifier.heightIn(min = 52.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(R.string.field_sos))
                 }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                     TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 52.dp)) {

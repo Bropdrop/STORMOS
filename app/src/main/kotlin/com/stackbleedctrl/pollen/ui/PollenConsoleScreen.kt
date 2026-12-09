@@ -2196,6 +2196,7 @@ fun PollenConsoleScreen(
     onRunFieldTestChecklist: () -> Unit = {},
     onRunRelayFoundationTest: () -> Unit = {},
     onStormMode: () -> Unit = {},
+    onEmergency: () -> Unit = {},
     rangeProbeSubmitted: Int = 0,
     rangeProbeReturned: Int = 0
 ) {
@@ -2204,7 +2205,7 @@ fun PollenConsoleScreen(
     val visibleStatus = meshStatus.ifBlank { "Idle" }
 
     PollenTheme {
-        FieldLayout(onStormMode) { positions ->
+        FieldLayout(onStormMode, onEmergency) { positions ->
             Header(connected = connected, peerCount = peerCount)
 
             if (pendingCoordinateRequestLabel.isNotBlank() && pendingCoordinateRequestTaskId.isNotBlank() && !pendingCoordinateRequestTaskId.equals("unknown", ignoreCase = true)) {
