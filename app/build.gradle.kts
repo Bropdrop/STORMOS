@@ -13,8 +13,9 @@ android {
         applicationId = "com.stackbleedctrl.pollen"
         minSdk = 24
         targetSdk = 34
-        versionCode = 51
-        versionName = "5.1.0-alpha"
+        versionCode = 55
+        versionName = "5.1.4-alpha"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -23,6 +24,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Install a repair candidate beside an APK whose original signing key is unavailable.
+            if (providers.gradleProperty("stormConnectionTest").orNull == "true") {
+                applicationIdSuffix = ".connectiontest"
+                manifestPlaceholders["appLabel"] = "StormOS Test"
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -42,6 +50,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 

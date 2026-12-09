@@ -1,6 +1,7 @@
 package com.stackbleedctrl.pollen
 
 import android.content.Context
+import android.os.SystemClock
 import android.os.VibratorManager
 import android.os.Vibrator
 import android.os.VibrationEffect
@@ -21,12 +22,19 @@ import com.stackbleedctrl.pollen.mesh.MeshCrypto
 import com.stackbleedctrl.pollen.nfc.NfcTagParser
 import com.stackbleedctrl.pollen.mesh.MeshPacket
 import com.stackbleedctrl.pollen.mesh.MeshPacketType
+import com.stackbleedctrl.pollen.oslayer.BrainEvent
+import com.stackbleedctrl.pollen.swarm.fieldPeer
+import com.stackbleedctrl.pollen.swarm.selectedFieldPeer
 import com.stackbleedctrl.pollen.sdk.PollenSdk
+import com.stackbleedctrl.pollen.swarm.NearbyMeshCoordinator
 import com.stackbleedctrl.pollen.security.MissionAuditLog
 import com.stackbleedctrl.pollen.security.SensitiveTaskPolicy
 import com.stackbleedctrl.pollen.seek.BleSeekScanner
 import com.stackbleedctrl.pollen.seek.SeekBleContact
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
+import com.stackbleedctrl.pollen.tasks.acceptsPrivateResult
+import com.stackbleedctrl.pollen.tasks.FieldMissionReceipts
+import com.stackbleedctrl.pollen.tasks.RangeProbeEvidence
 import com.stackbleedctrl.pollen.tasks.AlphaTaskType
 import com.stackbleedctrl.pollen.tasks.TaskStatus
 import com.stackbleedctrl.pollen.transport.TransportCapabilityRegistry
@@ -51,23 +59,27 @@ import kotlin.math.PI
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val sdk: PollenSdk,
+    private val mesh: NearbyMeshCoordinator,
     private val sensitiveTaskPolicy: SensitiveTaskPolicy,
     private val missionAuditLog: MissionAuditLog,
     private val transportCapabilityRegistry: TransportCapabilityRegistry,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
+    val nearbyRadioStatus = mesh.radioStatus
+
     // Alpha 10.12 ACK hardening state
-    private var latestReceivedMissionMessageIdState: String? = null
-    private var latestReceivedMissionMessageBodyState: String? = null
-    private var latestReceivedMissionSenderState: String? = null
+    private val missionReceipts = FieldMissionReceipts()
+    private var receivedMission: BrainEvent.FieldRequest? = null
+    private var pendingCoordinates: BrainEvent.FieldRequest? = null
+    private var coordinateReplyInFlight: BrainEvent.FieldRequest? = null
     private val missionAckTimeoutMs: Long = 60_000L
 
 
 
+    private var currentProbe: RangeProbeEvidence? = null
     private val taskTimeoutMs = 8_000L
     private val coordinateConsentTimeoutMs = 60_000L
-    private val peerFreshMs = 10_000L
     private val missionCoordinateFreshMs = 10 * 60 * 1000L
     private val aiEngine = PollenAiEngine()
     private val locationProvider = LocationSnapshotProvider(appContext)
@@ -85,7 +97,8 @@ class MainViewModel @Inject constructor(
 
     var state by mutableStateOf(
         PollenUiState(
-            identity = DeviceIdProvider.getIdentity(appContext)
+            identity = DeviceIdProvider.getIdentity(appContext),
+            trustedPeerLabel = sensitiveTaskPolicy.currentTrustedPeerLabel()
         )
     )
         private set
@@ -99,52 +112,22 @@ class MainViewModel @Inject constructor(
             state = state.copy(lastDecision = decision.summary)
         }
 
+        sdk.brain.handleFieldResult { event ->
+            val packet = event.packet
+            val receivedAt = SystemClock.elapsedRealtime()
+            if (reconcileTaskResult(packet, event.sessionId) && packet.type == MeshPacketType.TASK_RESULT && packet.success == true) {
+                val probe = currentProbe ?: return@handleFieldResult
+                val id = packet.taskId ?: return@handleFieldResult
+                if (probe.reply(id, packet.taskType, packet.fromNodeId, packet.senderLabel, packet.toNodeId, true, receivedAt)) {
+                    updateProbeEvidence(probe)
+                }
+            }
+        }
         sdk.brain.handleMeshStatus { status ->
             appendDebug("brain mesh status: $status")
-
-            if (status.startsWith("POLLEN_TASK_RESULT|")) {
-                val rawPacket = status.removePrefix("POLLEN_TASK_RESULT|")
-                MeshPacket.fromJson(rawPacket)?.let { packet ->
-                    onTaskResult(packet)
-                }
-            } else if (
-                status.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) ||
-                status.contains("MISSION_ACK_RECEIVED:", ignoreCase = true)
-            ) {
-
-                if (status.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true)) {
-
-                    val messageId = status
-                        .substringAfter("id=", "")
-                        .substringBefore(" ·")
-                        .substringBefore(" ")
-                        .trim()
-
-                    if (messageId.isNotBlank()) {
-                        latestReceivedMissionMessageIdState = messageId
-                        latestReceivedMissionMessageBodyState = status
-
-                        appendDebug("ACK TARGET REMEMBERED: $messageId")
-                    }
-                }
-
-                logEvent(status)
-                appendDebug("local mission proof: $status")
-                refreshMeshOperatingState("mission-proof-update")
-            } else if (status.startsWith("POLLEN_PEER_LABEL|")) {
-                val label = status.removePrefix("POLLEN_PEER_LABEL|").trim()
-                if (label.isNotBlank()) {
-                    val now = System.currentTimeMillis()
-                    state = state.copy(
-                        lastPeerLabel = label,
-                        selectedPeerLabel = label,
-                        selectedPeerLastSeenMs = now,
-                        peerFreshnessLabel = "Fresh",
-                        taskRouteReady = state.peerCount > 0
-                    )
-                    appendDebug("peer label updated: $label")
-                    logEvent("Peer target identified: $label")
-                }
+            if (status.startsWith("POLLEN_PEER_LABEL|")) {
+                // A discovery sighting is not necessarily the connected or approved endpoint.
+                appendDebug("sighting: ${status.removePrefix("POLLEN_PEER_LABEL|")}")
             } else if (status.startsWith("POLLEN_RELAY_FORWARDED|")) {
                 val parts = status.removePrefix("POLLEN_RELAY_FORWARDED|").split("|")
                 val taskName = parts.getOrNull(0).orEmpty().ifBlank { "UNKNOWN" }
@@ -204,28 +187,6 @@ class MainViewModel @Inject constructor(
 
                 appendDebug("SEEK contact reported: $contactLabel")
                 logEvent("SEEK contact reported: $contactLabel · confidence=$confidence")
-            } else if (status.startsWith("POLLEN_COORDINATE_REQUEST|")) {
-                val parts = status.removePrefix("POLLEN_COORDINATE_REQUEST|").split("|")
-                val requester = parts.getOrNull(0).orEmpty().trim()
-                val requestTaskId = parts.getOrNull(1).orEmpty().trim()
-
-                if (requester.isNotBlank()) {
-                    if (!isValidCoordinateRequestTaskId(requestTaskId)) {
-                        markInvalidCoordinateConsent(requester, requestTaskId, "early_mesh_status")
-                    } else {
-                        state = state.copy(
-                            pendingCoordinateRequestLabel = requester,
-                            pendingCoordinateRequestTaskId = requestTaskId,
-                        pendingCoordinateRequestAt = System.currentTimeMillis(),
-                        missionSummary = "Peer is asking for your location"
-                    )
-                    refreshMeshOperatingState("mission-proof-update")
-                    hapticCoordinateRequest()
-
-                    appendDebug("coordinate request pending from: $requester")
-                    logEvent("Peer is asking for your location: $requester")
-                    }
-                }
             } else {
                 when {
                     status.contains("Target peer unavailable", ignoreCase = true) ||
@@ -248,65 +209,79 @@ class MainViewModel @Inject constructor(
             }
         }
 
-        sdk.brain.handlePeerCount { count ->
-            appendDebug("peer count: $count")
-
-            val livePeerCount = count
-            val rememberedTrustedPeer = state.lastPeerLabel.isNotBlank()
-
-            updateConnectionStability(rawCount = livePeerCount, effectiveCount = livePeerCount)
-
-            val now = System.currentTimeMillis()
-            val selectedLabel = when {
-                livePeerCount > 0 && state.lastPeerLabel.isNotBlank() -> state.lastPeerLabel
-                livePeerCount > 0 -> "Visible peer"
-                rememberedTrustedPeer -> state.lastPeerLabel
-                else -> ""
-            }
-
-            val sendChannelReady = livePeerCount > 0
-            val sendChannelLabel = if (sendChannelReady) {
-                "Live Nearby endpoint available"
-            } else if (rememberedTrustedPeer) {
-                "Trusted peer remembered, but live send channel unavailable"
-            } else {
-                "No active send channel confirmed"
-            }
-
-            state = state.copy(
-                peerCount = livePeerCount,
-                selectedPeerLabel = selectedLabel,
-                selectedPeerLastSeenMs = if (livePeerCount > 0) now else state.selectedPeerLastSeenMs,
-                peerFreshnessLabel = if (livePeerCount > 0) "Fresh" else if (rememberedTrustedPeer) "Known peer · send channel unavailable" else "No peer",
-                taskRouteReady = livePeerCount > 0,
-                activeSendChannelReady = sendChannelReady,
-                activeSendChannelLabel = sendChannelLabel
-            )
-
-            if (!sendChannelReady && rememberedTrustedPeer) {
-                appendDebug("trusted peer remembered but active send channel unavailable: ${state.lastPeerLabel}")
-                logEvent("SEND_CHANNEL_STALE_TRUSTED_PEER: ${state.lastPeerLabel}")
-            }
-
-            refreshPeerCapabilityState()
-            refreshMissionState()
-
-            if (lastAiPeerCount != livePeerCount) {
-                lastAiPeerCount = livePeerCount
-
-                runAi(
-                    AiSignal(
-                        type = AiSignalType.PEER_COUNT_CHANGED,
-                        message = "Peer count changed",
-                        peerCount = livePeerCount,
-                        meshStatus = state.meshStatus,
-                        trustedPeerLabel = state.trustedPeerLabel
-                    )
-                )
+        sdk.brain.handleFieldRequest { request ->
+            if (!approvedSource(request)) return@handleFieldRequest
+            val body = request.messageBody
+            if (request.acknowledgement) {
+                if (missionReceipts.reply(request.taskId, request.sessionId)) {
+                    state = state.copy(fieldExchangeStatus = appContext.getString(R.string.fx_reply_received, request.sender, body.orEmpty()),
+                        missionAckRetryStatusLabel = appContext.getString(R.string.fx_reply_for, request.taskId))
+                    logEvent("MISSION_ACK_RECEIVED: id=${request.taskId} · from=${request.sender} · ${body.orEmpty()}")
+                }
+            } else if (body != null) {
+                logEvent("MISSION_MESSAGE_RECEIVED: id=${request.taskId} · from=${request.sender} · $body")
+                receivedMission = request
+                state = state.copy(receivedMissionMessageId = request.taskId, receivedMissionSenderLabel = request.sender,
+                    receivedMissionMessageBody = body)
+            } else if (isValidCoordinateRequestTaskId(request.taskId)) {
+                pendingCoordinates = request
+                state = state.copy(pendingCoordinateRequestLabel = request.sender, pendingCoordinateRequestTaskId = request.taskId,
+                    pendingCoordinateRequestAt = request.createdAt, coordinateConsentDiagnosticLabel = "")
+                logEvent("COORDINATE_REQUEST_RECEIVED: requester=${request.sender} · task=${request.taskId}")
+                logEvent("COORDINATE_CONSENT_PENDING: requester=${request.sender} · task=${request.taskId}")
+                refreshMissionState()
+                hapticCoordinateRequest()
+                viewModelScope.launch {
+                    delay(coordinateConsentTimeoutMs - (System.currentTimeMillis() - request.createdAt).coerceIn(0L, coordinateConsentTimeoutMs))
+                    if (pendingCoordinates === request) clearCoordinateRequest(appContext.getString(R.string.fx_expired))
+                }
             }
         }
+        sdk.brain.handlePeerCount { refreshFieldConnection() }
+        refreshFieldConnection()
+    }
 
-        appendDebug("Waiting for Start brain")
+    private fun approvedSource(request: BrainEvent.FieldRequest): Boolean {
+        val peer = mesh.fieldPeers().fieldPeer(request.sender, request.endpointId)
+        return sensitiveTaskPolicy.isApproved(peer) && peer?.sessionId == request.sessionId
+    }
+
+    private fun approvedSelectedPeer() = sensitiveTaskPolicy.isApproved(mesh.fieldPeers().fieldPeer(state.selectedPeerLabel))
+
+    private fun refreshFieldConnection() {
+        val peers = mesh.fieldPeers()
+        val count = peers.count { it.connected }
+        val selected = peers.selectedFieldPeer(state.trustedPeerLabel)
+        val label = selected?.name.orEmpty()
+        val connected = selected != null
+        val remembered = state.trustedPeerLabel.isNotBlank()
+        val changed = label != state.selectedPeerLabel || selected?.verificationCode.orEmpty() != state.selectedPeerVerificationCode
+        updateConnectionStability(rawCount = count, effectiveCount = count)
+        state = state.copy(
+            peerCount = count,
+            lastPeerLabel = label.ifBlank { state.lastPeerLabel },
+            selectedPeerLabel = label,
+            selectedPeerVerificationCode = selected?.verificationCode.orEmpty(),
+            selectedPeerLastSeenMs = if (connected) System.currentTimeMillis() else state.selectedPeerLastSeenMs,
+            peerFreshnessLabel = if (connected) "Fresh" else if (remembered) "Known peer · send channel unavailable" else "No peer",
+            taskRouteReady = connected,
+            activeSendChannelReady = connected,
+            activeSendChannelLabel = if (connected) "Live Nearby endpoint available" else "No active send channel confirmed",
+            fieldExchangeStatus = if (changed) "" else state.fieldExchangeStatus
+        )
+        if (receivedMission?.let { !approvedSource(it) } == true) {
+            receivedMission = null
+            state = state.copy(receivedMissionMessageId = "", receivedMissionSenderLabel = "", receivedMissionMessageBody = "")
+        }
+        if (pendingCoordinates?.let { !approvedSource(it) } == true) clearCoordinateRequest(appContext.getString(R.string.fx_changed))
+        refreshSecurityModeLabels()
+        refreshPeerCapabilityState()
+        refreshMissionState()
+        if (lastAiPeerCount != count) {
+            lastAiPeerCount = count
+            runAi(AiSignal(type = AiSignalType.PEER_COUNT_CHANGED, message = "Peer count changed",
+                peerCount = count, meshStatus = state.meshStatus, trustedPeerLabel = state.trustedPeerLabel))
+        }
     }
 
     private fun shouldAutoRefreshTrustedRoute(): Boolean {
@@ -365,14 +340,14 @@ class MainViewModel @Inject constructor(
 
     fun startBrain() {
         startRouteRefreshLoop()
-        appendDebug("START BRAIN pressed")
-        logEvent("Start brain pressed")
+        appendDebug("Field Nearby startup requested")
+        logEvent("Field Nearby startup requested")
         state = state.copy(meshStatus = "Starting brain service...")
         refreshMissionState()
         runAi(
             AiSignal(
                 type = AiSignalType.BRAIN_STARTED,
-                message = "Brain started",
+                message = "Brain service requested",
                 peerCount = state.peerCount,
                 meshStatus = state.meshStatus,
                 trustedPeerLabel = state.trustedPeerLabel
@@ -388,7 +363,7 @@ fun dashboardInitialized() {
 
 fun brainServiceStarted() {
     state = state.copy(
-        eventLog = listOf("Brain foreground service started") + state.eventLog,
+        eventLog = listOf("Brain foreground service requested") + state.eventLog,
         debugLines = listOf("foreground service start requested") + state.debugLines
     )
 }
@@ -610,9 +585,7 @@ fun brainServiceStarted() {
     }
 
     private fun refreshSecurityModeLabels() {
-        val keyActive = state.trustedPeerLabel.isNotBlank() &&
-            state.taskRouteReady &&
-            state.peerFreshnessLabel == "Fresh"
+        val keyActive = approvedSelectedPeer() && state.taskRouteReady
 
         state = state.copy(
             keyModeLabel = if (keyActive) "Key Active" else "Unpaired",
@@ -677,7 +650,7 @@ fun brainServiceStarted() {
     private fun refreshMissionState() {
         val hasPeer = state.peerCount > 0
         val hasFreshRoute = state.taskRouteReady && state.peerFreshnessLabel == "Fresh"
-        val hasTrust = state.trustedPeerLabel.isNotBlank()
+        val hasTrust = if (hasPeer) approvedSelectedPeer() else state.trustedPeerLabel.isNotBlank()
         val hasPeerKey = state.encryptionModeLabel == "Peer-to-peer"
         val hasStaleTrustedRoute = hasTrust && hasPeerKey && !hasFreshRoute
         val hasNavigationFix = hasFreshNavigationFix()
@@ -736,7 +709,7 @@ fun brainServiceStarted() {
 
         val recommendedAction = when {
             hasPendingCoordinateConsent -> "Choose Share Coordinates or Deny on this phone"
-            !hasPeer -> "Start brain and scan for peers"
+            !hasPeer -> NEARBY_DISCOVERY_ACTION
             hasStaleTrustedRoute -> "Refresh trusted route"
             !hasFreshRoute -> "Move closer or wait for fresh route"
             !hasTrust -> "Trust selected peer"
@@ -761,15 +734,9 @@ fun brainServiceStarted() {
     private fun outboundPeerKeyMaterial(): String? {
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
         val localLabel = "${identity.displayName} · ${identity.nodeId.takeLast(4)}"
-        val peerLabel = state.trustedPeerLabel.ifBlank { state.selectedPeerLabel }
-
-        if (peerLabel.isBlank()) {
-            return null
-        }
-
-        if (state.trustedPeerLabel.isBlank()) {
-            return null
-        }
+        val peerLabel = state.trustedPeerLabel
+        if (!approvedSelectedPeer() ||
+            mesh.fieldPeers().fieldPeer(peerLabel) == null) return null
 
         return MeshCrypto.peerKeyMaterial(localLabel, peerLabel)
     }
@@ -854,9 +821,11 @@ fun brainServiceStarted() {
         logEvent("Ephemeral mission group cleared: $oldGroup")
     }
 
-    fun createTaskPacket(taskType: AlphaTaskType, targetNodeId: String? = null): MeshPacket {
+    fun createTaskPacket(taskType: AlphaTaskType, targetNodeId: String? = null): MeshPacket =
+        createTaskPacket(taskType, targetNodeId, UUID.randomUUID().toString().take(8))
+
+    private fun createTaskPacket(taskType: AlphaTaskType, targetNodeId: String?, taskId: String): MeshPacket {
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
-        val taskId = UUID.randomUUID().toString().take(8)
 
         val packet = MeshPacket(
             type = MeshPacketType.TASK_REQUEST,
@@ -866,11 +835,11 @@ fun brainServiceStarted() {
             taskType = taskType.name,
             senderLabel = "${identity.displayName} · ${identity.nodeId.takeLast(4)}",
             payload = when (taskType) {
-                AlphaTaskType.MESH_ECHO -> "POLLEN mesh echo from ${identity.displayName}"
+                AlphaTaskType.MESH_ECHO -> "StormOS mesh echo from ${identity.displayName}"
                 AlphaTaskType.PING -> "PING from ${identity.displayName}"
                 AlphaTaskType.PROTOCOL_VERSION -> "Protocol version request from ${identity.displayName}"
                 AlphaTaskType.SUPPORTED_TASKS -> "Supported tasks request from ${identity.displayName}"
-                AlphaTaskType.FIELD_NOTE -> "Field note from ${identity.displayName}: Alpha test note received over POLLEN mesh."
+                AlphaTaskType.FIELD_NOTE -> "Field note from ${identity.displayName}: Alpha test note received over the StormOS mesh."
                 AlphaTaskType.SIMULATED_HELP_SIGNAL -> "SIMULATION ONLY: Help signal test from ${identity.displayName}"
                 AlphaTaskType.MISSION_STATUS -> "Mission status request from ${identity.displayName}"
                 AlphaTaskType.NODE_CHECKIN -> "Node check-in request from ${identity.displayName}"
@@ -896,8 +865,8 @@ fun brainServiceStarted() {
             taskId = taskId,
             taskType = taskType.name,
             targetNodeId = targetNodeId,
-            targetPeerLabel = state.trustedPeerLabel
-                .ifBlank { state.selectedPeerLabel }
+            targetSessionId = mesh.fieldPeers().fieldPeer(state.selectedPeerLabel)?.sessionId,
+            targetPeerLabel = state.selectedPeerLabel
                 .takeIf { it.isNotBlank() },
             status = TaskStatus.PENDING
         )
@@ -950,86 +919,6 @@ fun brainServiceStarted() {
         }
     }
 
-
-    private fun markCoordinateRequestPendingFromMeshStatus(status: String) {
-        val isStructuredCoordinateRequest =
-            status.startsWith("POLLEN_COORDINATE_REQUEST|", ignoreCase = true)
-
-        val isCoordinateRequestWithTaskId =
-            status.contains("REQUEST_COORDINATES", ignoreCase = true) &&
-                status.contains("taskId=", ignoreCase = true)
-
-        val isCoordinateRequestStatus =
-            isStructuredCoordinateRequest || isCoordinateRequestWithTaskId
-
-        if (!isCoordinateRequestStatus) return
-
-        val structuredParts = if (status.startsWith("POLLEN_COORDINATE_REQUEST|", ignoreCase = true)) {
-            status.split("|")
-        } else {
-            emptyList()
-        }
-
-        val requester = when {
-            structuredParts.size >= 2 && structuredParts[1].isNotBlank() ->
-                structuredParts[1].trim()
-
-            status.contains("from=", ignoreCase = true) ->
-                status.substringAfter("from=").substringBefore(" · ").substringBefore("\n").trim()
-                    .ifBlank { "trusted peer" }
-
-            status.contains("from ", ignoreCase = true) ->
-                status.substringAfter("from ").substringBefore(" · ").substringBefore("\n").trim()
-                    .ifBlank { "trusted peer" }
-
-            state.selectedPeerLabel.isNotBlank() ->
-                state.selectedPeerLabel
-
-            state.trustedPeerLabel.isNotBlank() ->
-                state.trustedPeerLabel
-
-            else ->
-                "trusted peer"
-        }
-
-        val requestTaskId = when {
-            structuredParts.size >= 3 && structuredParts[2].isNotBlank() ->
-                structuredParts[2].trim()
-
-            status.contains("taskId=", ignoreCase = true) ->
-                status.substringAfter("taskId=").substringBefore(" ").substringBefore("·").trim()
-                    .ifBlank { "" }
-
-            status.contains("task=", ignoreCase = true) ->
-                status.substringAfter("task=").substringBefore(" ").substringBefore("·").trim()
-                    .ifBlank { "" }
-
-            status.contains("packet=", ignoreCase = true) ->
-                status.substringAfter("packet=").substringBefore(" ").substringBefore("·").trim()
-                    .ifBlank { "" }
-
-            else ->
-                "unknown"
-        }
-
-        if (state.pendingCoordinateRequestLabel.isBlank()) {
-            if (!isValidCoordinateRequestTaskId(requestTaskId)) {
-                markInvalidCoordinateConsent(requester, requestTaskId, "mesh_status")
-            } else {
-                state = state.copy(
-                    pendingCoordinateRequestLabel = requester,
-                    pendingCoordinateRequestTaskId = requestTaskId,
-                    pendingCoordinateRequestAt = System.currentTimeMillis(),
-                    missionAlertLabel = "Peer is asking for your location",
-                    missionSummary = "Coordinate request pending from $requester",
-                missionRecommendedAction = "Choose Share Coordinates or Deny on this phone"
-            )
-
-            logEvent("COORDINATE_REQUEST_RECEIVED: requester=$requester · task=$requestTaskId")
-            logEvent("COORDINATE_CONSENT_PENDING: requester=$requester · task=$requestTaskId · source=mesh_status")
-            }
-        }
-    }
 
     private fun coordinateQualityLabel(fixAgeMs: Long?): String {
         return when {
@@ -1257,21 +1146,22 @@ fun brainServiceStarted() {
         val payload = packet.payload.orEmpty()
 
         return when {
+            payload == "FIELD_APPROVAL_REQUIRED" -> appContext.getString(R.string.fx_approve_both)
             payload.contains("COORDINATE_REQUEST_DENIED", ignoreCase = true) ->
-                "Coordinate request denied by peer"
+                appContext.getString(R.string.fx_denied)
 
             payload.contains("Coordinates unavailable", ignoreCase = true) ||
                 payload.contains("Location unavailable", ignoreCase = true) ->
-                "Coordinate request answered, but peer location is unavailable"
+                appContext.getString(R.string.fx_unavailable)
 
             packet.success == true && payload.contains("Lat=", ignoreCase = true) ->
-                "Coordinates received from peer"
+                appContext.getString(R.string.fx_fix)
 
             packet.success == false ->
-                "Coordinate request failed or expired"
+                appContext.getString(R.string.fx_failed)
 
             else ->
-                "Coordinate request result received"
+                appContext.getString(R.string.fx_answered)
         }
     }
 
@@ -1292,47 +1182,22 @@ fun brainServiceStarted() {
     }
 
     fun onTaskResult(packet: MeshPacket) {
-        val taskId = packet.taskId ?: return
+        reconcileTaskResult(packet)
+    }
+
+    private fun reconcileTaskResult(packet: MeshPacket, sessionId: String? = null): Boolean {
+        val taskId = packet.taskId ?: return false
         val existingTask = state.tasks.firstOrNull { it.taskId == taskId }
 
-        val isCoordinateResult =
-            packet.taskType == AlphaTaskType.REQUEST_COORDINATES.name ||
-                packet.taskType == AlphaTaskType.SHARE_COORDINATES.name ||
-                packet.taskType == AlphaTaskType.COORDINATE_REQUEST_DENIED.name ||
-                packet.payload.orEmpty().contains("Lat=", ignoreCase = true)
-
-        if (isCoordinateResult) {
-            updatePeerCoordinateState(packet)
-            appendDebug("coordinate result bound to NAV before task reconciliation: ${packet.taskType}")
-            logEvent("COORDINATE_RESULT_BOUND_TO_NAV: task=${packet.taskType} · packet=${packet.packetId.takeLast(8)}")
-        }
-
-        if (existingTask == null) {
-            if (isCoordinateResult) {
-                appendDebug("coordinate result accepted for NAV despite unknown task id: ${packet.taskType}")
-                logEvent("Coordinate result accepted for NAV despite unknown task id: ${packet.taskType}")
-            } else {
-                appendDebug("unknown task result ignored: ${packet.taskType}")
-                logEvent("Unknown task result ignored: ${packet.taskType}")
-            }
-            return
-        }
-
-        if (existingTask.status != TaskStatus.PENDING) {
-            if (isCoordinateResult) {
-                appendDebug("duplicate coordinate result replayed into NAV state: ${packet.taskType}")
-                logEvent("Duplicate coordinate result replayed into NAV state: ${packet.taskType}")
-            } else {
-                appendDebug("duplicate task result ignored: ${packet.taskType}")
-                logEvent("Duplicate result ignored: ${packet.taskType}")
-            }
-            return
+        if (existingTask == null || existingTask.status != TaskStatus.PENDING) {
+            appendDebug("Unmatched or closed task result ignored: ${packet.taskType}")
+            return false
         }
 
         val coordinateRequestSatisfiedByShare =
             existingTask.taskType == AlphaTaskType.REQUEST_COORDINATES.name &&
                 packet.taskType == AlphaTaskType.SHARE_COORDINATES.name &&
-                packet.payload.orEmpty().contains("Lat=", ignoreCase = true)
+                (packet.success == false || packet.payload.orEmpty().contains("Lat=", ignoreCase = true))
 
         if (existingTask.taskType != packet.taskType && !coordinateRequestSatisfiedByShare) {
             appendDebug("task result rejected: task type mismatch expected=${existingTask.taskType} got=${packet.taskType}")
@@ -1347,94 +1212,27 @@ fun brainServiceStarted() {
                     taskType = packet.taskType
                 )
             )
-            return
+            return false
         }
 
-        if (coordinateRequestSatisfiedByShare) {
-            appendDebug("REQUEST_COORDINATES satisfied by SHARE_COORDINATES result")
+        val privateResult = packet.taskType == AlphaTaskType.FIELD_NOTE.name && existingTask.targetSessionId != null ||
+            AlphaTaskType.entries.any { it.name == existingTask.taskType && requiresPeerKeyOnly(it) }
+        if (privateResult && !existingTask.acceptsPrivateResult(taskId, packet.senderLabel, sessionId,
+                System.currentTimeMillis(), coordinateConsentTimeoutMs)) {
+            logEvent("Private result rejected: task=$taskId · request expired or approved connection changed")
+            return false
+        }
+        if (coordinateRequestSatisfiedByShare && packet.success == true) {
             logEvent("REQUEST_COORDINATES_SATISFIED_BY_SHARE_COORDINATES: task=$taskId")
-        }
-
-        if (existingTask.taskType == AlphaTaskType.LOCATION_SNAPSHOT.name ||
-            existingTask.taskType == AlphaTaskType.REQUEST_COORDINATES.name ||
-            existingTask.taskType == AlphaTaskType.SHARE_COORDINATES.name ||
-            existingTask.taskType == AlphaTaskType.COORDINATE_REQUEST_DENIED.name
-        ) {
-            val expectedPeerLabel = existingTask.targetPeerLabel
-            val resultSenderLabel = packet.senderLabel
-
-            if (expectedPeerLabel.isNullOrBlank()) {
-                appendDebug("sensitive result rejected: ${existingTask.taskType} missing expected peer binding")
-                logEvent("Sensitive result rejected: ${existingTask.taskType} · missing expected peer binding")
-                runAi(
-                    AiSignal(
-                        type = AiSignalType.ERROR,
-                        message = "Rejected sensitive result: missing expected peer binding",
-                        peerCount = state.peerCount,
-                        meshStatus = state.meshStatus,
-                        trustedPeerLabel = state.trustedPeerLabel,
-                        taskType = packet.taskType
-                    )
-                )
-                return
-            }
-
-            if (resultSenderLabel.isNullOrBlank()) {
-                appendDebug("sensitive result rejected: ${existingTask.taskType} missing sender label")
-                logEvent("Sensitive result rejected: ${existingTask.taskType} · missing sender label")
-                runAi(
-                    AiSignal(
-                        type = AiSignalType.ERROR,
-                        message = "Rejected sensitive result: missing sender label",
-                        peerCount = state.peerCount,
-                        meshStatus = state.meshStatus,
-                        trustedPeerLabel = state.trustedPeerLabel,
-                        taskType = packet.taskType
-                    )
-                )
-                return
-            }
-
-            if (resultSenderLabel != expectedPeerLabel) {
-                appendDebug("sensitive result rejected: ${existingTask.taskType} sender mismatch expected=$expectedPeerLabel got=$resultSenderLabel")
-                logEvent("Sensitive result rejected: ${existingTask.taskType} · sender mismatch")
-                runAi(
-                    AiSignal(
-                        type = AiSignalType.ERROR,
-                        message = "Rejected sensitive result: sender mismatch",
-                        peerCount = state.peerCount,
-                        meshStatus = state.meshStatus,
-                        trustedPeerLabel = state.trustedPeerLabel,
-                        taskType = packet.taskType
-                    )
-                )
-                return
-            }
-
-            appendDebug("sensitive result route-bound: ${existingTask.taskType} from $resultSenderLabel")
-            logEvent("Sensitive result route-bound: ${existingTask.taskType} · $resultSenderLabel")
         }
 
         val completedAt = System.currentTimeMillis()
 
-        val ackReferenceId =
-            packet.payload
-                ?.substringAfter("MISSION_ACK_RECEIVED: id=", "")
-                ?.substringBefore(" ·")
-                ?.trim()
-                .orEmpty()
-
         val updatedTasks = state.tasks.map { task ->
-            val matchesDirectTask = task.taskId == taskId
-
-            val matchesAckReference =
-                ackReferenceId.isNotBlank() &&
-                task.taskId == ackReferenceId
-
-            if (matchesDirectTask || matchesAckReference) {
+            if (task.taskId == taskId) {
                 task.copy(
                     status = if (packet.success == true) TaskStatus.COMPLETED else TaskStatus.FAILED,
-                    result = packet.payload,
+                    result = if (packet.payload.orEmpty().startsWith("MISSION_ACK_RECEIVED:")) "Peer processed your ACK" else packet.payload,
                     completedAt = completedAt,
                     latencyMs = completedAt - task.createdAt
                 )
@@ -1447,6 +1245,8 @@ fun brainServiceStarted() {
 
         state = state.copy(
             tasks = updatedTasks,
+            fieldExchangeStatus = if (packet.success == false && packet.payload == "FIELD_APPROVAL_REQUIRED")
+                appContext.getString(R.string.fx_approve_both) else coordinateSummary ?: state.fieldExchangeStatus,
             missionSummary = coordinateSummary ?: state.missionSummary
         )
         updatePeerCompatibility(packet)
@@ -1454,7 +1254,7 @@ fun brainServiceStarted() {
 
         val updatedTask = updatedTasks.firstOrNull { it.taskId == taskId }
 
-        val compactResultPayload = compactPayloadForLog(packet.payload)
+        val compactResultPayload = compactPayloadForLog(updatedTask?.result)
 
         appendDebug("task result: ${packet.taskType} $compactResultPayload")
         logEvent("Task result: ${packet.taskType} → $compactResultPayload")
@@ -1471,6 +1271,7 @@ fun brainServiceStarted() {
                 latencyMs = updatedTask?.latencyMs
             )
         )
+        return true
     }
 
 
@@ -1494,10 +1295,13 @@ fun brainServiceStarted() {
         }
 
         val total = state.rangeProbeTotal
-
+        val local = state.identity ?: DeviceIdProvider.getIdentity(appContext)
+        val peer = state.trustedPeerLabel.ifBlank { state.lastPeerLabel }.takeIf { it.isNotBlank() }
+        val probe = RangeProbeEvidence(local.nodeId, peer, total, taskTimeoutMs)
+        currentProbe = probe
         state = state.copy(
-            rangeProbeRunning = true,
-            rangeProbeSent = 0
+            rangeProbeRunning = true, rangeProbeSent = 0, rangeProbeSubmitted = 0,
+            rangeProbeReturnedIds = emptyList()
         )
 
         appendDebug("range probe started")
@@ -1505,13 +1309,9 @@ fun brainServiceStarted() {
 
         viewModelScope.launch {
             repeat(total) { index ->
-                sendAlphaTask(AlphaTaskType.NODE_HEALTH)
-
-                state = state.copy(
-                    rangeProbeSent = index + 1
-                )
-
-                logEvent("Range probe check ${index + 1}/$total sent")
+                state = state.copy(rangeProbeSent = index + 1)
+                sendAlphaTask(rangeProbeTaskType(), probe)
+                logEvent("Range probe check ${index + 1}/$total attempted")
 
                 if (index < total - 1) {
                     delay(5_000L)
@@ -1520,12 +1320,11 @@ fun brainServiceStarted() {
 
             delay(taskTimeoutMs + 1_000L)
 
-            state = state.copy(
-                rangeProbeRunning = false
-            )
-
+            probe.finish()
+            state = state.copy(rangeProbeRunning = false)
+            updateProbeEvidence(probe)
             appendDebug("range probe completed")
-            logEvent("Range probe completed")
+            logEvent("Range probe completed: ${probe.returnedIds.size}/$total matching replies")
         }
     }
 
@@ -1978,21 +1777,6 @@ fun brainServiceStarted() {
             !normalized.equals("null", ignoreCase = true)
     }
 
-    private fun markInvalidCoordinateConsent(requester: String, taskId: String, source: String) {
-        val diagnostic = "No active coordinate request"
-        appendDebug("coordinate consent ignored safely: requester=$requester task=$taskId source=$source")
-        logEvent("COORDINATE_CONSENT_INVALID_MISSING_TASK_ID_CLEARED: requester=$requester · task=${taskId.ifBlank { "blank" }} · source=$source")
-
-        state = state.copy(
-            pendingCoordinateRequestLabel = "",
-            pendingCoordinateRequestTaskId = "",
-            pendingCoordinateRequestAt = null,
-            coordinateConsentDiagnosticLabel = diagnostic,
-            missionAlertLabel = "",
-            missionSummary = "Coordinate request ignored safely"
-        )
-    }
-
     private fun markActiveSendChannelReady(label: String = "Active send channel confirmed") {
         state = state.copy(
             activeSendChannelReady = true,
@@ -2055,209 +1839,75 @@ fun brainServiceStarted() {
         }
     }
 
-    private fun sendCoordinateDenialResult(
-        requester: String,
-        requestTaskId: String
-    ) {
-        if (requestTaskId.isBlank() || requestTaskId == "unknown") {
-            appendDebug("coordinate denial result blocked: missing original task id")
-            logEvent("Coordinate denial result blocked: missing original task id")
+    private fun clearCoordinateRequest(status: String) {
+        pendingCoordinates = null
+        state = state.copy(pendingCoordinateRequestLabel = "", pendingCoordinateRequestTaskId = "",
+            pendingCoordinateRequestAt = null, coordinateConsentDiagnosticLabel = status, fieldExchangeStatus = status)
+        refreshMissionState()
+    }
+
+    fun shareCoordinatesForPendingRequest(expectedTaskId: String) = replyToCoordinates(expectedTaskId, approve = true)
+
+    fun denyPendingCoordinateRequest(expectedTaskId: String) = replyToCoordinates(expectedTaskId, approve = false)
+
+    private fun replyToCoordinates(expectedTaskId: String, approve: Boolean) {
+        val request = pendingCoordinates?.takeIf { it.taskId == expectedTaskId } ?: return
+        if (coordinateReplyInFlight != null) return
+        if (System.currentTimeMillis() - request.createdAt >= coordinateConsentTimeoutMs) {
+            clearCoordinateRequest(appContext.getString(R.string.fx_expired))
             return
         }
-
-        val peerKeyMaterial = outboundPeerKeyMaterial()
-
-        if (peerKeyMaterial.isNullOrBlank()) {
-            appendDebug("coordinate denial result blocked: peer-key unavailable")
-            logEvent("Coordinate denial result blocked: peer-key unavailable")
+        val peerKey = outboundPeerKeyMaterial()
+        if (peerKey == null || !approvedSource(request)) {
+            val status = appContext.getString(R.string.fx_unreachable)
+            state = state.copy(coordinateConsentDiagnosticLabel = status, fieldExchangeStatus = status)
+            logEvent("COORDINATE_REPLY_BLOCKED: task=${request.taskId} · original trusted endpoint unavailable")
             return
         }
-
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
         val localLabel = "${identity.displayName} · ${identity.nodeId.takeLast(4)}"
-
-        val denialResult = MeshPacket(
-            type = MeshPacketType.TASK_RESULT,
-            fromNodeId = identity.nodeId,
-            taskId = requestTaskId,
-            taskType = AlphaTaskType.REQUEST_COORDINATES.name,
-            senderLabel = localLabel,
-            payload = "COORDINATE_REQUEST_DENIED · $localLabel declined to share coordinates with $requester",
-            success = false
-        ).encryptPayload(peerKeyMaterial)
-
-        if (!denialResult.usesPeerKey()) {
-            appendDebug("coordinate denial result blocked: result was not peer-key encrypted")
-            logEvent("Coordinate denial result blocked: result was not peer-key encrypted")
-            return
-        }
-
+        val snapshot = if (approve) locationProvider.getLastKnownLocation() else null
+        val result = MeshPacket(
+            type = MeshPacketType.TASK_RESULT, fromNodeId = identity.nodeId, taskId = request.taskId,
+            taskType = if (approve) AlphaTaskType.SHARE_COORDINATES.name else AlphaTaskType.REQUEST_COORDINATES.name,
+            senderLabel = localLabel, success = approve && snapshot != null,
+            payload = when {
+                !approve -> "COORDINATE_REQUEST_DENIED · $localLabel declined to share coordinates"
+                snapshot != null -> snapshot.toDisplayString()
+                else -> "Coordinates unavailable: permission missing or no last known fix"
+            }
+        ).encryptPayload(peerKey)
+        if (!result.usesPeerKey()) return
+        val decision = if (approve) "approved" else "denied"
+        logEvent("Coordinate request $decision: ${request.sender} · task=${request.taskId}")
+        if (approve && snapshot == null) logEvent("COORDINATE_SHARE_UNAVAILABLE: task=${request.taskId} · reason=no_last_known_fix")
+        coordinateReplyInFlight = request
+        state = state.copy(coordinateConsentDiagnosticLabel = appContext.getString(R.string.fx_sending), fieldExchangeStatus = appContext.getString(R.string.fx_sending))
         viewModelScope.launch {
-            val sent = sdk.sendMeshPacketToBestPeer(denialResult.toJson())
-
-            if (sent) {
-                appendDebug("coordinate denial result sent for request=$requestTaskId")
-                logEvent("Coordinate denial sent: request=$requestTaskId")
-            } else {
-                appendDebug("coordinate denial result failed: no peer route")
-                logEvent("Coordinate denial failed: no peer route")
+            try {
+                val sent = sdk.sendMeshPacketToBestPeer(result.toJson(), request.sender, request.endpointId)
+                val outcome = when {
+                    !sent -> appContext.getString(R.string.fx_retry)
+                    !approve -> appContext.getString(R.string.fx_denial_sent, request.sender)
+                    snapshot == null -> appContext.getString(R.string.fx_no_fix_sent)
+                    else -> appContext.getString(R.string.fx_fix_sent, request.sender)
+                }
+                val marker = when {
+                    !sent -> "COORDINATE_REPLY_FAILED"
+                    !approve -> "COORDINATE_DENIAL_SENT"
+                    snapshot == null -> "COORDINATE_UNAVAILABLE_REPLY_SENT"
+                    else -> "COORDINATE_SHARE_SENT"
+                }
+                logEvent("$marker: requester=${request.sender} · task=${request.taskId}")
+                if (pendingCoordinates === request) {
+                    if (sent) clearCoordinateRequest(outcome)
+                    else state = state.copy(coordinateConsentDiagnosticLabel = outcome, fieldExchangeStatus = outcome)
+                }
+                if (sent && approve && snapshot != null) hapticCoordinateSuccess()
+            } finally {
+                coordinateReplyInFlight = null
             }
         }
-    }
-
-    private fun sendCoordinateShareResult(
-        requester: String,
-        requestTaskId: String
-    ) {
-        if (requestTaskId.isBlank() || requestTaskId == "unknown") {
-            appendDebug("coordinate share result blocked: missing original task id")
-            logEvent("Coordinate share result blocked: missing original task id")
-            return
-        }
-
-        if (recordRouteDecision(PayloadSensitivity.COORDINATE, "COORDINATE") == RouteDecision.ROUTE_BLOCKED_BY_TRUST_POLICY) {
-            val reason = routePolicyReason(PayloadSensitivity.COORDINATE)
-            appendDebug("coordinate share blocked by trust policy: $reason")
-            logEvent("ROUTE_BLOCKED_BY_TRUST_POLICY: payload=COORDINATE · tier=${currentPeerTrustTier().name} · reason=$reason")
-            runAi(
-                AiSignal(
-                    type = AiSignalType.ERROR,
-                    message = "Coordinate share blocked by trust policy",
-                    peerCount = state.peerCount,
-                    meshStatus = state.meshStatus,
-                    trustedPeerLabel = state.trustedPeerLabel,
-                    taskType = AlphaTaskType.SHARE_COORDINATES.name
-                )
-            )
-            return
-        }
-
-        val peerKeyMaterial = outboundPeerKeyMaterial()
-
-        if (peerKeyMaterial.isNullOrBlank()) {
-            appendDebug("coordinate share result blocked: peer-key unavailable")
-            logEvent("Coordinate share result blocked: peer-key unavailable")
-            return
-        }
-
-        val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
-        val localLabel = "${identity.displayName} · ${identity.nodeId.takeLast(4)}"
-        val snapshot = locationProvider.getLastKnownLocation()
-
-        if (snapshot == null) {
-            appendDebug("coordinate share unavailable: no local location snapshot · task=$requestTaskId")
-            logEvent("COORDINATE_SHARE_UNAVAILABLE: requester=$requester · task=$requestTaskId · reason=no_last_known_fix")
-        }
-
-        val shareResult = MeshPacket(
-            type = MeshPacketType.TASK_RESULT,
-            fromNodeId = identity.nodeId,
-            taskId = requestTaskId,
-            taskType = AlphaTaskType.SHARE_COORDINATES.name,
-            senderLabel = localLabel,
-            payload = snapshot?.toDisplayString()
-                ?: "Coordinates unavailable: permission missing or no last known fix",
-            success = snapshot != null
-        ).encryptPayload(peerKeyMaterial)
-
-        if (!shareResult.usesPeerKey()) {
-            appendDebug("coordinate share result blocked: result was not peer-key encrypted")
-            logEvent("Coordinate share result blocked: result was not peer-key encrypted")
-            return
-        }
-
-        viewModelScope.launch {
-            val sent = sdk.sendMeshPacketToBestPeer(shareResult.toJson())
-
-            if (sent) {
-                appendDebug("coordinate share result sent: task=$requestTaskId · requester=$requester · type=SHARE_COORDINATES")
-                logEvent("COORDINATE_SHARE_SENT: requester=$requester · task=$requestTaskId · type=SHARE_COORDINATES")
-            } else {
-                appendDebug("coordinate share result failed: task=$requestTaskId · requester=$requester · no peer route")
-                logEvent("COORDINATE_SHARE_FAILED: requester=$requester · task=$requestTaskId · reason=no_peer_route")
-            }
-        }
-    }
-
-    fun shareCoordinatesForPendingRequest() {
-        val requester = state.pendingCoordinateRequestLabel
-        val requestTaskId = state.pendingCoordinateRequestTaskId
-
-        if (requester.isBlank()) {
-            appendDebug("share coordinates blocked: no pending coordinate request")
-            logEvent("Share coordinates blocked: no pending request")
-            return
-        }
-
-        if (!isValidCoordinateRequestTaskId(requestTaskId)) {
-            appendDebug("coordinate share blocked: invalid coordinate request task id")
-            logEvent("Coordinate share blocked: invalid coordinate request task id")
-            markInvalidCoordinateConsent(requester, requestTaskId, "approve_pre_gate")
-            return
-        }
-
-        appendDebug("coordinate request approved for: $requester")
-        logEvent("Coordinate request approved: $requester")
-
-        sendCoordinateShareResult(
-            requester = requester,
-            requestTaskId = requestTaskId
-        )
-
-        state = state.copy(
-            pendingCoordinateRequestLabel = "",
-            pendingCoordinateRequestTaskId = "",
-            pendingCoordinateRequestAt = null,
-            missionSummary = "Coordinate request approved and share attempted"
-        )
-        refreshMissionState()
-        hapticCoordinateSuccess()
-    }
-
-    fun denyPendingCoordinateRequest() {
-        val requester = state.pendingCoordinateRequestLabel
-        val requestTaskId = state.pendingCoordinateRequestTaskId
-
-        if (requester.isBlank()) {
-            appendDebug("coordinate denial blocked: no pending coordinate requester")
-            logEvent("Coordinate denial blocked: no pending requester")
-            return
-        }
-
-        if (!isValidCoordinateRequestTaskId(requestTaskId)) {
-            appendDebug("coordinate denial blocked: invalid coordinate request task id")
-            logEvent("Coordinate denial blocked: invalid coordinate request task id")
-            markInvalidCoordinateConsent(requester, requestTaskId, "deny_pre_gate")
-            return
-        }
-
-        appendDebug("coordinate request denied: $requester")
-        logEvent("Coordinate request denied: $requester")
-
-        sendCoordinateDenialResult(
-            requester = requester,
-            requestTaskId = requestTaskId
-        )
-
-        state = state.copy(
-            pendingCoordinateRequestLabel = "",
-            pendingCoordinateRequestTaskId = "",
-            pendingCoordinateRequestAt = null,
-            missionSummary = "Coordinate request denied and response attempted"
-        )
-        refreshMissionState()
-        hapticWarning()
-
-        runAi(
-            AiSignal(
-                type = AiSignalType.SENSITIVE_TASK_NOTICE,
-                message = "Coordinate request denied",
-                peerCount = state.peerCount,
-                meshStatus = state.meshStatus,
-                trustedPeerLabel = state.trustedPeerLabel,
-                taskType = AlphaTaskType.REQUEST_COORDINATES.name
-            )
-        )
     }
 
     private fun createBroadcastMissionPacket(taskType: AlphaTaskType): MeshPacket {
@@ -2319,7 +1969,7 @@ fun brainServiceStarted() {
             appendDebug("NFC tag ignored: not a POLLEN_TAG payload")
             logEvent("NFC_TAG_IGNORED: unsupported or blank payload")
             state = state.copy(
-                missionSummary = "NFC tag ignored: not a POLLEN mission tag"
+                missionSummary = "NFC tag ignored: expected a StormOS mission tag"
             )
             return
         }
@@ -2393,23 +2043,30 @@ fun brainServiceStarted() {
             return
         }
 
+        val target = mesh.fieldPeers().fieldPeer(state.selectedPeerLabel) ?: return
+        if (!sensitiveTaskPolicy.isApproved(target)) return
         val basePacket = createTaskPacket(AlphaTaskType.FIELD_NOTE)
-        val missionMessageId = basePacket.taskId
+        val missionMessageId = basePacket.taskId ?: return
+        missionReceipts.start(missionMessageId, target.sessionId)
         val packet = basePacket.copy(
             payload = "MISSION_MESSAGE|id=$missionMessageId|priority=$safePriority|body=$safeMessage",
             encryptionMode = "none"
         ).encryptPayload(outboundPeerKeyMaterial())
 
+        val targetLabel = state.selectedPeerLabel
         viewModelScope.launch {
             appendDebug("mission message send attempt: task=$missionMessageId priority=$safePriority body=$safeMessage")
             logEvent("MISSION_MESSAGE_SEND_ATTEMPT: task=$missionMessageId · priority=$safePriority · body=$safeMessage")
 
-            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
-
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson(), targetLabel, target.id)
+            missionReceipts.transfer(missionMessageId, sent)
+            if (!missionReceipts.confirmed(missionMessageId) && state.tasks.none { it.taskId == missionMessageId && it.status == TaskStatus.FAILED }) {
+                state = state.copy(fieldExchangeStatus = if (sent) appContext.getString(R.string.fx_message_sent, targetLabel) else appContext.getString(R.string.fx_message_retry))
+            }
             appendDebug("mission message sent=$sent task=$missionMessageId body=$safeMessage")
             logEvent("MISSION_MESSAGE_SENT: task=$missionMessageId · body=$safeMessage · sent=$sent")
 
-            if (sent) {
+            if (sent && !missionReceipts.confirmed(missionMessageId) && state.tasks.none { it.taskId == missionMessageId && it.status == TaskStatus.FAILED }) {
                 val ackPendingAt = System.currentTimeMillis()
                 val ackDeadlineAt = ackPendingAt + missionAckTimeoutMs
                 state = state.copy(
@@ -3048,11 +2705,12 @@ fun brainServiceStarted() {
             trustedRerouteStatusLabel = "Trusted re-route queued · attempt $nextAttempt/$retryLimit · band=$relayBand"
         )
 
+        val targetLabel = state.selectedPeerLabel
         viewModelScope.launch {
             appendDebug("trusted mission re-route send attempt: attempt=$nextAttempt/$retryLimit band=$relayBand")
             logEvent("TRUSTED_REROUTE_ALLOWED: payload=MISSION · attempt=$nextAttempt · limit=$retryLimit · band=$relayBand · session=${state.currentSessionKeyLabel}")
 
-            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson(), targetLabel)
 
             state = state.copy(
                 trustedRerouteStatusLabel = if (sent) {
@@ -3237,11 +2895,12 @@ fun brainServiceStarted() {
             missionAckRetryStatusLabel = "Hardened retry $nextAttempt/$retryLimit queued"
         )
 
+        val targetLabel = state.selectedPeerLabel
         viewModelScope.launch {
             appendDebug("hardened mission ACK retry send attempt: $nextAttempt/$retryLimit")
             logEvent("MISSION_ACK_RETRY_HARDENED_READY: attempt=$nextAttempt · limit=$retryLimit · tier=${tier.name}")
 
-            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson(), targetLabel)
 
             state = state.copy(
                 missionAckRetryStatusLabel = if (sent) {
@@ -3310,9 +2969,10 @@ fun brainServiceStarted() {
             return
         }
 
-        val ackTargetId = latestReceivedMissionMessageId()
+        val request = receivedMission
+        val ackTargetId = request?.taskId.orEmpty()
 
-        if (ackTargetId.isBlank()) {
+        if (request == null || !approvedSource(request)) {
             appendDebug("mission ACK blocked: no received mission message")
             logEvent("MISSION_ACK_BLOCKED_NO_RECEIVED_MESSAGE: tap ACK LAST MESSAGE only after a mission message arrives")
             runAi(
@@ -3338,7 +2998,11 @@ fun brainServiceStarted() {
             appendDebug("mission ACK send attempt: id=$ackTargetId packet=${basePacket.taskId} body=$safeMessage")
             logEvent("MISSION_ACK_SEND_ATTEMPT: id=$ackTargetId · packet=${basePacket.taskId} · body=$safeMessage")
 
-            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson(), request.sender, request.endpointId)
+            if (state.tasks.none { it.taskId == basePacket.taskId && it.status == TaskStatus.FAILED }) {
+                state = state.copy(fieldExchangeStatus = if (sent) appContext.getString(R.string.fx_reply_sent, request.sender)
+                    else appContext.getString(R.string.fx_reply_retry))
+            }
 
             appendDebug("mission ACK sent=$sent id=$ackTargetId packet=${basePacket.taskId} body=$safeMessage")
             logEvent("MISSION_ACK_SENT: id=$ackTargetId · packet=${basePacket.taskId} · body=$safeMessage · sent=$sent")
@@ -3362,7 +3026,23 @@ fun brainServiceStarted() {
     }
 
 
-    fun sendAlphaTask(taskType: AlphaTaskType) {
+    private fun updateProbeEvidence(probe: RangeProbeEvidence) {
+        if (currentProbe === probe) state = state.copy(
+            rangeProbeSubmitted = probe.submittedCount, rangeProbeReturnedIds = probe.returnedIds
+        )
+    }
+
+    fun sendAlphaTask(taskType: AlphaTaskType) = sendAlphaTask(taskType, null)
+
+    private fun sendAlphaTask(taskType: AlphaTaskType, probe: RangeProbeEvidence?) {
+        if (taskType == AlphaTaskType.LOCATION_SNAPSHOT) {
+            sendAlphaTask(AlphaTaskType.REQUEST_COORDINATES, probe)
+            return
+        }
+        if (taskType == AlphaTaskType.SHARE_COORDINATES) {
+            state = state.copy(fieldExchangeStatus = appContext.getString(R.string.fx_need_request))
+            return
+        }
         appendDebug("ALPHA TASK BUTTON HIT: ${taskType.name}")
         logEvent("ALPHA TASK BUTTON HIT: ${taskType.name}")
 
@@ -3449,7 +3129,8 @@ fun brainServiceStarted() {
             return
         }
 
-        val packet = createTaskPacket(outboundTaskType)
+        val packet = if (probe == null) createTaskPacket(outboundTaskType)
+            else createTaskPacket(outboundTaskType, null, UUID.randomUUID().toString())
 
         if (requiresPeerKeyOnly(taskType) && !packet.usesPeerKey()) {
             appendDebug("blocked sensitive task: ${taskType.name} packet was not peer-key encrypted")
@@ -3459,11 +3140,20 @@ fun brainServiceStarted() {
 
         val taskId = packet.taskId
 
+        val targetLabel = state.selectedPeerLabel
         viewModelScope.launch {
             appendDebug("mesh send attempt: ${taskType.name} routeReady=${state.taskRouteReady} peer=${state.selectedPeerLabel.ifBlank { "none" }} trust=${state.trustedPeerLabel.ifBlank { "none" }} encryption=${packet.encryptionMode}")
             logEvent("Mesh send attempt: ${taskType.name} · route=${state.taskRouteReady} · trust=${state.trustedPeerLabel.ifBlank { "none" }} · encryption=${packet.encryptionMode}")
 
-            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson())
+            if (probe != null && taskId != null) probe.begin(taskId, outboundTaskType.name, SystemClock.elapsedRealtime())
+            val sent = sdk.sendMeshPacketToBestPeer(packet.toJson(), targetLabel)
+            if (taskType == AlphaTaskType.REQUEST_COORDINATES && state.tasks.any { it.taskId == taskId && it.status == TaskStatus.PENDING }) {
+                state = state.copy(fieldExchangeStatus = if (sent) appContext.getString(R.string.fx_request_sent, targetLabel) else appContext.getString(R.string.fx_request_retry))
+            }
+            if (probe != null && taskId != null) {
+                probe.submission(taskId, sent)
+                updateProbeEvidence(probe)
+            }
 
             appendDebug("mesh send result: ${taskType.name} sent=$sent")
             logEvent("Mesh send result: ${taskType.name} · sent=$sent")
@@ -3504,88 +3194,8 @@ fun brainServiceStarted() {
 
 
     private fun hasUsablePeerForTask(taskType: AlphaTaskType): Boolean {
-        val now = System.currentTimeMillis()
-        val lastSeen = state.selectedPeerLastSeenMs
-        val fresh = lastSeen != null && now - lastSeen <= peerFreshMs
-
-        val trustedPeerVisible = state.trustedPeerLabel.isNotBlank()
-        val selectedPeerVisible = state.selectedPeerLabel.isNotBlank()
-        val lastPeerVisible = state.lastPeerLabel.isNotBlank()
-        val hasAnyPeer = state.peerCount > 0 || trustedPeerVisible || selectedPeerVisible || lastPeerVisible
-
-        val coreFieldTestTask = when (taskType) {
-            AlphaTaskType.PING,
-            AlphaTaskType.MESH_ECHO,
-            AlphaTaskType.NODE_CHECKIN,
-            AlphaTaskType.DEVICE_STATUS,
-            AlphaTaskType.DEVICE_VITALS,
-            AlphaTaskType.FIELD_NOTE,
-            AlphaTaskType.REQUEST_COORDINATES,
-            AlphaTaskType.PROTOCOL_VERSION,
-            AlphaTaskType.SUPPORTED_TASKS -> true
-            else -> false
-        }
-
-        if (state.peerCount > 0 && fresh) {
-            state = state.copy(
-                peerFreshnessLabel = "Fresh",
-                taskRouteReady = true
-            )
-            return true
-        }
-
-        if (coreFieldTestTask && trustedPeerVisible && state.taskRouteReady) {
-            state = state.copy(
-                selectedPeerLabel = state.selectedPeerLabel.ifBlank { state.trustedPeerLabel },
-                peerFreshnessLabel = if (fresh) "Fresh" else "TEST ALLOWANCE — trusted route visible, route aging",
-                taskRouteReady = true
-            )
-            appendDebug("task gate allowed by trusted route visibility: ${taskType.name} peer=${state.trustedPeerLabel}")
-            logEvent("TASK_GATE_ALLOWED_TRUSTED_ROUTE: task=${taskType.name} · peer=${state.trustedPeerLabel} · freshness=${state.peerFreshnessLabel}")
-            return true
-        }
-
-        if (coreFieldTestTask && trustedPeerVisible && !state.taskRouteReady) {
-            state = state.copy(
-                selectedPeerLabel = state.selectedPeerLabel.ifBlank { state.trustedPeerLabel },
-                peerFreshnessLabel = "TEST ALLOWANCE — trusted peer visible, route aging",
-                taskRouteReady = true
-            )
-            appendDebug("task gate allowed core test task with trusted peer visible: ${taskType.name}")
-            logEvent("TASK_GATE_ALLOWED_CORE_TEST: task=${taskType.name} · trustedPeer=${state.trustedPeerLabel}")
-            return true
-        }
-
-        if (state.peerCount > 0 && !fresh) {
-            state = state.copy(
-                peerFreshnessLabel = "Stale",
-                taskRouteReady = false
-            )
-            appendDebug("blocked task: ${taskType.name} / peer stale")
-            logEvent("Task paused: ${taskType.name} · trusted peer visible but send freshness stale")
-            return false
-        }
-
-        if (lastPeerVisible && fresh) {
-            appendDebug("peer fallback available for ${taskType.name}: ${state.lastPeerLabel}")
-            state = state.copy(
-                selectedPeerLabel = state.lastPeerLabel,
-                peerFreshnessLabel = "Fresh",
-                taskRouteReady = true
-            )
-            return true
-        }
-
-        state = state.copy(
-            peerFreshnessLabel = if (hasAnyPeer) "Peer visible · send channel unavailable" else "No peer",
-            taskRouteReady = false
-        )
-
-        if (hasAnyPeer) {
-            appendDebug("blocked task: ${taskType.name} / peer visible but send channel unavailable")
-            logEvent("TASK_GATE_BLOCKED_SEND_CHANNEL: task=${taskType.name} · peerCount=${state.peerCount} · trusted=${state.trustedPeerLabel.ifBlank { "none" }}")
-        }
-
+        if (mesh.fieldPeers().fieldPeer(state.selectedPeerLabel) != null) return true
+        logEvent("TASK_GATE_BLOCKED_SEND_CHANNEL: task=${taskType.name} · no live selected endpoint")
         return false
     }
 
@@ -3668,7 +3278,8 @@ fun brainServiceStarted() {
                 }
             }
 
-            state = state.copy(tasks = updatedTasks)
+            state = state.copy(tasks = updatedTasks,
+                fieldExchangeStatus = if (taskType == AlphaTaskType.REQUEST_COORDINATES) appContext.getString(R.string.fx_timeout) else state.fieldExchangeStatus)
 
             appendDebug("task timeout: ${targetTask.taskType}")
             logEvent("Task timeout: ${targetTask.taskType}")
@@ -3821,8 +3432,9 @@ fun brainServiceStarted() {
         }
     }
 
-    fun trustSelectedPeer() {
-        val label = state.selectedPeerLabel.ifBlank { state.lastPeerLabel }
+    fun trustSelectedPeer() = trustSelectedPeer(state.selectedPeerLabel, state.selectedPeerVerificationCode)
+
+    fun trustSelectedPeer(label: String, expectedVerificationCode: String) {
 
         if (label.isBlank()) {
             appendDebug("trust peer blocked: no selected peer")
@@ -3830,7 +3442,9 @@ fun brainServiceStarted() {
             return
         }
 
-        if (!state.taskRouteReady || state.peerFreshnessLabel != "Fresh") {
+        val peer = mesh.fieldPeers().fieldPeer(label)
+        if (peer == null || label != state.selectedPeerLabel || !sensitiveTaskPolicy.approve(peer, label, expectedVerificationCode)) {
+            state = state.copy(fieldExchangeStatus = appContext.getString(R.string.fx_code_changed))
             appendDebug("trust peer blocked: route not ready for $label")
             logEvent("Trust blocked: $label is not fresh/route-ready")
             return
@@ -3839,7 +3453,6 @@ fun brainServiceStarted() {
         state = state.copy(
             trustedPeerLabel = label
         )
-        sensitiveTaskPolicy.trustPeerLabel(label)
         refreshSecurityModeLabels()
         refreshMissionState()
 
@@ -3864,6 +3477,9 @@ fun brainServiceStarted() {
             trustedPeerLabel = ""
         )
         sensitiveTaskPolicy.clearTrustedPeerLabel()
+        receivedMission = null
+        state = state.copy(receivedMissionMessageId = "", receivedMissionSenderLabel = "", receivedMissionMessageBody = "")
+        if (pendingCoordinates != null) clearCoordinateRequest(appContext.getString(R.string.fx_forgotten))
         refreshSecurityModeLabels()
         refreshMissionState()
 
@@ -4090,14 +3706,7 @@ fun brainServiceStarted() {
 
     fun markFieldDistanceCheck() {
         val nextCheck = state.fieldTestCheckCount + 1
-        val label = when (nextCheck) {
-            1 -> "50 ft"
-            2 -> "100 ft"
-            3 -> "250 ft"
-            4 -> "500 ft"
-            5 -> "750 ft"
-            else -> "Extended range"
-        }
+        val label = "Checkpoint $nextCheck · separation not measured"
 
         state = state.copy(
             fieldTestCheckCount = nextCheck,
@@ -4138,33 +3747,13 @@ fun brainServiceStarted() {
             .trim()
     }
 
-    private fun latestSentMissionMessageId(): String {
-        return state.eventLog.asReversed()
-            .firstOrNull {
-                it.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) ||
-                    it.contains("MISSION_MESSAGE_SEND_ATTEMPT:", ignoreCase = true)
-            }
-            ?.substringAfter("task=", "")
-            ?.substringBefore(" ·")
-            ?.substringBefore(" ")
-            ?.trim()
-            .orEmpty()
-    }
+    private fun latestSentMissionMessageId(): String = missionReceipts.latestSentId
 
-    private fun latestReceivedMissionMessageId(): String {
-        val fromState = latestReceivedMissionMessageIdState.orEmpty()
-        if (fromState.isNotBlank()) {
-            appendDebug("ACK TARGET FROM RECEIVE STATE: $fromState")
-            return fromState
-        }
-
-        appendDebug("ACK TARGET NOT FOUND")
-        return ""
-    }
+    private fun latestReceivedMissionMessageId(): String = receivedMission?.taskId.orEmpty()
 
     private fun latestPendingMissionMessageId(): String {
-        return state.eventLog.asReversed()
-            .firstOrNull { it.contains("MISSION_ACK_PENDING:", ignoreCase = true) }
+        return state.eventLog
+            .firstOrNull { it.contains("MISSION_ACK_PENDING: task=${missionReceipts.latestSentId} ·") }
             ?.substringAfter("task=", "")
             ?.substringBefore(" ·")
             ?.substringBefore(" ")
@@ -4172,15 +3761,7 @@ fun brainServiceStarted() {
             .orEmpty()
     }
 
-    private fun hasMissionAckReceivedFor(messageId: String): Boolean {
-        if (messageId.isBlank()) return false
-
-        return state.tasks.any { task ->
-            task.result?.contains("MISSION_ACK_RECEIVED: id=$messageId", ignoreCase = true) == true
-        } || state.eventLog.any { event ->
-            event.contains("MISSION_ACK_RECEIVED: id=$messageId", ignoreCase = true)
-        }
-    }
+    private fun hasMissionAckReceivedFor(messageId: String): Boolean = missionReceipts.confirmed(messageId)
 
     private fun missionMessageCount(): Int {
         return state.tasks.count { task ->
@@ -4199,36 +3780,9 @@ fun brainServiceStarted() {
         }
     }
 
-    private fun missionMessageSentCount(): Int {
-        return state.eventLog.count { event ->
-            event.contains("MISSION_MESSAGE_SENT:", ignoreCase = true) ||
-                event.contains("MISSION_ACK_PENDING:", ignoreCase = true) ||
-                event.contains("MISSION_MESSAGE_SEND_ATTEMPT:", ignoreCase = true)
-        }
-    }
+    private fun missionMessageSentCount(): Int = missionReceipts.sentCount
 
-    private fun isConfirmedMissionAckProof(line: String): Boolean {
-        return line.contains("MISSION_ACK_RECEIVED", ignoreCase = true) ||
-            line.contains("DIRECT_MESSAGE_ACK_CONFIRMED", ignoreCase = true) ||
-            line.contains("FIELD_REPORT_ACK", ignoreCase = true) ||
-            line.contains("CHECKIN_OK", ignoreCase = true)
-    }
-
-    private fun missionAckCount(): Int {
-        val taskAckProofs = state.tasks.count { task ->
-            isConfirmedMissionAckProof(task.result.orEmpty())
-        }
-
-        val eventAckProofs = state.eventLog.count { event ->
-            isConfirmedMissionAckProof(event) &&
-                !event.contains("MISSION_ACK_SEND_ATTEMPT", ignoreCase = true) &&
-                !event.contains("MISSION_ACK_SENT", ignoreCase = true) &&
-                !event.contains("ACK_TIMEOUT", ignoreCase = true) &&
-                !event.contains("PENDING_ACK", ignoreCase = true)
-        }
-
-        return taskAckProofs + eventAckProofs
-    }
+    private fun missionAckCount(): Int = missionReceipts.replyCount
 
     private fun coordinateDeniedCount(): Int {
         return state.tasks.count { task ->
@@ -4280,8 +3834,8 @@ fun brainServiceStarted() {
     }
 
     private fun latestMissionAckPendingDeadline(): Long? {
-        return state.eventLog.asReversed()
-            .firstOrNull { it.contains("MISSION_ACK_PENDING:", ignoreCase = true) }
+        return state.eventLog
+            .firstOrNull { it.contains("MISSION_ACK_PENDING: task=${missionReceipts.latestSentId} ·") }
             ?.substringAfter("deadline=", "")
             ?.substringBefore(" ")
             ?.substringBefore("·")
@@ -4290,8 +3844,8 @@ fun brainServiceStarted() {
     }
 
     private fun latestMissionAckPendingBody(): String {
-        return state.eventLog.asReversed()
-            .firstOrNull { it.contains("MISSION_ACK_PENDING:", ignoreCase = true) }
+        return state.eventLog
+            .firstOrNull { it.contains("MISSION_ACK_PENDING: task=${missionReceipts.latestSentId} ·") }
             ?.substringAfter("body=", "")
             ?.substringBefore(" ·")
             ?.trim()
@@ -4301,14 +3855,14 @@ fun brainServiceStarted() {
 
     private fun missionAckTimeoutCount(): Int {
         val deadline = latestMissionAckPendingDeadline() ?: return 0
-        val hasAck = missionAckCount() > 0
+        val hasAck = missionReceipts.confirmed(missionReceipts.latestSentId)
 
         return if (!hasAck && System.currentTimeMillis() > deadline) 1 else 0
     }
 
     private fun missionAckNextActionLine(): String {
         val deadline = latestMissionAckPendingDeadline()
-        val hasAck = missionAckCount() > 0
+        val hasAck = missionReceipts.confirmed(missionReceipts.latestSentId)
 
         return when {
             hasAck ->
@@ -4334,7 +3888,7 @@ fun brainServiceStarted() {
 
     private fun missionAckPolicyStatusLine(): String {
         val deadline = latestMissionAckPendingDeadline()
-        val hasAck = missionAckCount() > 0
+        val hasAck = missionReceipts.confirmed(missionReceipts.latestSentId)
 
         return when {
             hasAck -> "ACK_CONFIRMED - mission ACK observed"
@@ -4499,7 +4053,7 @@ Last ACK peer: $lastAckPeer
     private fun missionAssistantWhatHappenedLines(): List<String> {
         val lines = mutableListOf<String>()
 
-        lines += if (state.taskRouteReady && state.trustedPeerLabel.isNotBlank()) {
+        lines += if (liveTrustedRoute()) {
             "Trusted peer route is active: ${state.trustedPeerLabel}"
         } else {
             "Trusted peer route is not fully ready yet"
@@ -4547,12 +4101,12 @@ Last ACK peer: $lastAckPeer
         val navProof = coordinateNavigationProofLine()
         val ackConfirmed = missionAckCount() > 0
 
-        if (!state.taskRouteReady || state.trustedPeerLabel.isBlank()) {
-            actions += "Start Brain on both phones and wait for trusted route readiness"
+        if (!liveTrustedRoute()) {
+            actions += "Open Field on both phones, compare the code, then approve the phone on each screen"
         }
 
         if (decryptProof.startsWith("FAILED", ignoreCase = true)) {
-            actions += "Restart Brain on both phones, refresh trusted route, then retry coordinate request"
+            actions += "Check Nearby discovery on both phones, refresh the trusted route, then retry the coordinate request"
         } else if (!navProof.startsWith("PASS", ignoreCase = true)) {
             actions += "Request peer coordinates, approve on receiving phone, then confirm distance + bearing"
         }
@@ -4581,7 +4135,7 @@ Last ACK peer: $lastAckPeer
     private fun missionAssistantConfidenceLabel(): String {
         val failures = failedTaskCount()
         val timeouts = state.tasks.count { it.result?.contains("Timed out", ignoreCase = true) == true }
-        val hasRoute = state.taskRouteReady && state.trustedPeerLabel.isNotBlank()
+        val hasRoute = liveTrustedRoute()
         val hasNav = coordinateNavigationProofLine().startsWith("PASS", ignoreCase = true)
         val hasAck = missionAckCount() > 0 ||
             missionAckPolicyStatusLine().contains("ACK_CONFIRMED", ignoreCase = true)
@@ -4620,12 +4174,7 @@ Mode: Advisory only — human remains in control
         }
     }
 
-    private fun androidNearbyMeshLine(): String {
-        return when {
-            state.peerCount > 0 || state.taskRouteReady -> "Active"
-            else -> "Waiting"
-        }
-    }
+    private fun androidNearbyMeshLine(): String = nearbyRadioStatus.value.description()
 
     private fun androidLocationConsentLine(): String {
         return when {
@@ -4651,7 +4200,7 @@ TRANSPORT CAPABILITY READINESS
 Summary: ${state.transportCapabilitySummary}
 Preferred transport: ${state.preferredTransportLabel}
 Upgrade policy: ${state.transportUpgradePolicyLabel}
-Nearby Mesh: Active default fabric
+${androidNearbyMeshLine()}
 Wi-Fi Aware: Readiness probed where supported
 Wi-Fi Direct: Readiness probed where supported
 BLE SEEK: Low-power presence readiness
@@ -4666,7 +4215,7 @@ Mode: Readiness only — no automatic transport switching in this build
 ANDROID CAPABILITY READINESS
 ----------------------------
 Background service: ${androidBackgroundServiceLine()}
-Nearby mesh: ${androidNearbyMeshLine()}
+${androidNearbyMeshLine()}
 Location consent: ${androidLocationConsentLine()}
 Notification access: Not enabled
 Call screening: Not enabled
@@ -4696,7 +4245,7 @@ Safety: Readiness only — no personal data captured
 
     private fun operatingLayerDashboardBlock(): String {
         val coreMesh = when {
-            state.taskRouteReady && state.trustedPeerLabel.isNotBlank() -> "Active — trusted route ready"
+            liveTrustedRoute() -> "Active — trusted route ready"
             state.peerCount > 0 -> "Active — peer visible"
             state.trustedPeerLabel.isNotBlank() -> "Waiting — trusted peer remembered, live route needed"
             else -> "Waiting — no active peer contact"
@@ -4726,7 +4275,7 @@ Operating layer: Mission Assistant + Android readiness + Local AI/Memory readine
 Future layers: Spatial Mesh + Drone/Robotics Bridge
 Demo safety: Alpha software — advisory only, not emergency/life-safety
 Best demo flow:
-1. Start Brain on two phones
+1. Open the field console on two phones and allow Nearby access
 2. Confirm trusted peer route
 3. Request/approve coordinates
 4. Confirm NAV distance + bearing
@@ -4759,7 +4308,7 @@ Required before Alpha 8:
 
 Recommended Alpha 8 demo script:
 1. Install same APK on two Android phones
-2. Start Brain on both phones
+2. Open the field console on both phones and allow Nearby access
 3. Confirm trusted peer route and peer-to-peer encryption
 4. Request coordinates from Phone A
 5. Approve coordinate share on Phone B
@@ -4792,19 +4341,22 @@ Demo status: Ready to package for Alpha 8 field/demo review
 Safety: Alpha software — advisory only, human remains in control
 
 Investor framing:
-POLLEN-OS turns ordinary Android devices into a private, trusted, off-grid operating layer. The current demo proves the core coordination substrate and shows the roadmap toward Android-native AI, private memory, Spatial Mesh, and human-approved drone/robotics participation.
+StormOS turns ordinary Android devices into a private, trusted, off-grid operating layer. The current demo proves the core coordination substrate and shows the roadmap toward Android-native AI, private memory, Spatial Mesh, and human-approved drone/robotics participation.
 """.trim()
     }
 
+
+    private fun liveTrustedRoute() = state.taskRouteReady && approvedSelectedPeer() &&
+        state.keyModeLabel == "Key Active"
 
     private fun routeConfidenceLabel(): String {
         val label = state.peerFreshnessLabel
 
         return when {
-            state.taskRouteReady && label.contains("Fresh", ignoreCase = true) ->
-                "HIGH — writable trusted route stable"
+            liveTrustedRoute() && label == "Fresh" ->
+                "HIGH — approved peer connected"
 
-            state.taskRouteReady && label.contains("Aging", ignoreCase = true) ->
+            liveTrustedRoute() && label.contains("Aging", ignoreCase = true) ->
                 "MEDIUM — trusted route active but aging"
 
             label.contains("send channel unavailable", ignoreCase = true) ->
@@ -4828,7 +4380,7 @@ POLLEN-OS turns ordinary Android devices into a private, trusted, off-grid opera
         val peerDiscovery = if (state.peerCount > 0) "Active — ${state.peerCount} peer(s) visible" else "No active peer contact"
         val sendChannel = when {
             state.taskRouteReady -> "Available"
-            state.peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) -> "Unavailable — trusted peer remembered but live channel is stale"
+            state.peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) -> "Unavailable — no live selected endpoint"
             state.eventLog.any {
             it.contains("SEND_CHANNEL_STALE_TRUSTED_PEER", ignoreCase = true)
         } ->
@@ -4836,7 +4388,8 @@ POLLEN-OS turns ordinary Android devices into a private, trusted, off-grid opera
             else -> "Unknown / waiting"
         }
         val routeState = when {
-            state.taskRouteReady -> "PASS — live trusted route available"
+            liveTrustedRoute() -> "PASS — live trusted route available"
+            state.taskRouteReady -> "WAIT — connected phone needs local approval"
             trustedPeer != "None" && state.peerCount == 0 -> "WAIT — trusted peer remembered, live route not active"
             trustedPeer != "None" -> "PARTIAL — trusted peer known, route still forming"
             else -> "WAIT — no trusted peer route yet"
@@ -4857,15 +4410,15 @@ Route trend: ${routeTrendLabel()}
 Route ready: ${state.taskRouteReady}
 
 Recommended recovery:
-1. Start Brain on both phones
+1. Open the field console on both phones and allow Nearby access
 2. Keep devices within 1–3 meters for 30–60 seconds
 3. Confirm Bluetooth, Location, and nearby permissions are enabled
 4. Wait for peer count > 0 and route ready = true before sending tasks
-5. If route stays stale, stop/start Brain on both phones
+5. If Nearby reports a startup failure, retry discovery from Field actions
 6. Retry coordinate request only after peer freshness becomes Fresh
 
 Tester note:
-A remembered trusted peer is not the same as a live route. POLLEN-OS may remember the peer and key, but tasks still need an active Nearby send channel.
+A remembered trusted peer is not the same as a live route. StormOS may remember the peer and key, but tasks still need an active Nearby send channel.
 """.trim()
     }
 
@@ -4877,7 +4430,7 @@ A remembered trusted peer is not the same as a live route. POLLEN-OS may remembe
         val action = missionAssistantRecommendedActionLines()
             .take(3)
             .joinToString(" · ")
-            .ifBlank { "Start Brain and connect a trusted peer" }
+            .ifBlank { "Open the field console and connect a trusted peer" }
 
         state = state.copy(
             missionAssistantStatusLabel = "Advisory only — human remains in control",
@@ -4944,8 +4497,8 @@ A remembered trusted peer is not the same as a live route. POLLEN-OS may remembe
     private fun peerRadarExportStatus(state: PollenUiState): String {
         val hasNav = state.lastPeerCoordinateNavigationSummary.startsWith("NAV:")
         return when {
-            state.trustedPeerLabel.isNotBlank() && state.taskRouteReady && hasNav -> "RADAR PREVIEW ACTIVE"
-            state.trustedPeerLabel.isNotBlank() && state.taskRouteReady -> "TRUSTED ROUTE READY"
+            liveTrustedRoute() && hasNav -> "RADAR PREVIEW ACTIVE"
+            liveTrustedRoute() -> "TRUSTED ROUTE READY"
             state.peerCount > 0 -> "PEER FIELD DETECTED"
             state.seekBleContactCount > 0 -> "BLE CONTACT OBSERVED"
             else -> "WAITING FOR PEERS"
@@ -4983,15 +4536,10 @@ A remembered trusted peer is not the same as a live route. POLLEN-OS may remembe
                 it.contains("sent=true", ignoreCase = true)
         }
         val matchingAckReceived = hasMissionAckReceivedFor(proofMessageId)
-        val ackReceived = matchingAckReceived || missionAckCount() > 0
 
         return when {
             proofMessageId.isNotBlank() && matchingAckReceived ->
                 "PASS — DIRECT MESSAGE + MATCHING ACK CONFIRMED"
-            messageReceived && ackReceived ->
-                "PASS — DIRECT MESSAGE + ACK CONFIRMED"
-            messageSent && ackSent && ackReceived ->
-                "PASS — SENT MESSAGE + ACK CONFIRMED"
             messageSent && ackSent ->
                 "PARTIAL — MESSAGE + ACK SENT; VERIFY RECEIVING PHONE EXPORT"
             messageSent || messageReceived ->
@@ -5189,7 +4737,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
 
     private fun currentPeerTrustTier(): PeerTrustTier {
         val peerSeen = state.peerCount > 0
-        val trusted = state.trustedPeerLabel.isNotBlank()
+        val trusted = approvedSelectedPeer()
         val routeReady = state.taskRouteReady
         val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true) ||
             state.encryptionModeLabel.contains("Active", ignoreCase = true)
@@ -5328,7 +4876,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
 
     private fun testerReadinessVerdict(): String {
         val peerReady = state.peerCount > 0
-        val trustReady = state.trustedPeerLabel.isNotBlank()
+        val trustReady = approvedSelectedPeer()
         val routeReady = state.taskRouteReady
         val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true) ||
                 state.encryptionModeLabel.contains("Active", ignoreCase = true)
@@ -5347,8 +4895,12 @@ ACK policy: ${missionAckPolicyStatusLine()}
                 "PARTIAL — TRUST READY, ROUTE TEST NEEDED"
             peerReady ->
                 "PARTIAL — PEER SEEN, TRUST TEST NEEDED"
+            nearbyRadioStatus.value.fieldServiceError != null ->
+                "FAIL — FIELD SERVICE STARTUP"
+            nearbyRadioStatus.value.failureReason != null ->
+                "FAIL — NEARBY RADIO STARTUP"
             else ->
-                "FAIL — NO PEER CONTACT YET"
+                "WAIT — NO PEER CONTACT YET"
         }
     }
 
@@ -5356,7 +4908,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
         val missing = mutableListOf<String>()
 
         val peerReady = state.peerCount > 0
-        val trustReady = state.trustedPeerLabel.isNotBlank()
+        val trustReady = approvedSelectedPeer()
         val routeReady = state.taskRouteReady
         val keyReady = state.keyModeLabel.contains("Active", ignoreCase = true) ||
                 state.encryptionModeLabel.contains("Active", ignoreCase = true)
@@ -5364,7 +4916,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
         val messageReady = missionMessageCount() > 0 || missionMessageSentCount() > 0
         val ackReady = missionAckCount() > 0
 
-        if (!peerReady) missing += "peer discovery"
+        if (!peerReady) missing += "connected peer"
         if (!trustReady) missing += "trusted peer"
         if (!routeReady) missing += "task route"
         if (!keyReady) missing += "active encryption"
@@ -5402,14 +4954,14 @@ ACK policy: ${missionAckPolicyStatusLine()}
 
     private fun testerTrustReadinessLine(): String {
         return when {
-            state.trustedPeerLabel.isNotBlank() && state.taskRouteReady ->
+            liveTrustedRoute() ->
                 "PASS — trusted route active for ${state.trustedPeerLabel}"
             state.trustedPeerLabel.isNotBlank() ->
                 "PARTIAL — trusted peer known, route not confirmed"
             state.peerCount > 0 ->
                 "WAIT — peer discovered, confirm trust on receiving device"
             else ->
-                "WAIT — start Brain on both phones and wait for peer discovery"
+                "WAIT — no live connection to a nearby phone"
         }
     }
 
@@ -5446,8 +4998,10 @@ ACK policy: ${missionAckPolicyStatusLine()}
 
     private fun testerActionLine(): String {
         return when {
+            nearbyRadioStatus.value.failureReason != null ->
+                "Review the Nearby SDK status, then retry discovery from Field actions."
             state.peerCount <= 0 ->
-                "Start Brain on both devices and keep them nearby until peer discovery appears."
+                "Open the field console on both phones, allow Nearby access and keep the phones close."
             state.trustedPeerLabel.isBlank() ->
                 "Use the receiving phone to confirm/deny trust, then rerun the checklist."
             !state.taskRouteReady ->
@@ -5478,6 +5032,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
 
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
 
+        val radioSnapshot = nearbyRadioStatus.value
         val recentTasks = state.tasks.take(12).joinToString("\n") { task ->
             "- ${task.taskType} · ${task.status} · latency=${task.latencyMs ?: "n/a"}ms · result=${task.result ?: "pending"}"
         }.ifBlank {
@@ -5509,12 +5064,13 @@ ACK policy: ${missionAckPolicyStatusLine()}
         }
 
         return """
-POLLEN-OS TESTER LOG
+StormOS TESTER LOG
 ====================
 
 BUILD
 -----
 Build: ${state.buildLabel}
+Application: ${BuildConfig.APPLICATION_ID} (${BuildConfig.BUILD_TYPE})
 Protocol: ${state.protocolLabel}
 Generated: ${System.currentTimeMillis()}
 
@@ -5524,6 +5080,14 @@ Name: ${identity.displayName}
 Node ID: ${identity.nodeId}
 Model: ${identity.modelName}
 Role: ${identity.role}
+
+NEARBY
+------
+${radioSnapshot.description()}
+Discovery sightings this session (includes repeats): ${radioSnapshot.sightings}
+Latest connection event: ${radioSnapshot.lastConnectionEvent ?: "None this session"}
+Field service startup error: ${radioSnapshot.fieldServiceError ?: "None reported"}
+Connected Field phones: ${state.peerCount}
 
 TEST VERDICT
 ------------
@@ -5564,8 +5128,9 @@ ${staleRouteRecoveryGuidanceBlock()}
 
 ALPHA ROADMAP
 -------------
-Current base: Alpha 6.4b coordinate proof audit
-Next checkpoint: Alpha 6.5 proof dashboard polish
+Historical Alpha milestones:
+Alpha 6.4b: Coordinate proof audit
+Alpha 6.5: Proof dashboard polish
 Alpha 7.0: Mission Assistant foundation
 Alpha 7.1: Android capability readiness
 Alpha 8.0: Investor/demo operating layer
@@ -5587,7 +5152,7 @@ Mission use: Future — indoor search, peer positioning, obstacle/hazard notes
 Transport: Future reports will ride on existing trusted mesh / mission layer
 Safety: Not active in this build
 
-POLLEN-OS Spatial Mesh is planned as an additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It will eventually allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
+StormOS Spatial Mesh is planned as an additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It will eventually allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
 
 DRONE / ROBOTICS BRIDGE
 -----------------------
@@ -5740,6 +5305,14 @@ Ended: ${state.fieldTestEndedAt ?: "Not ended"}
 Checklist: ${if (state.fieldTestChecklistRunning) "${state.fieldTestChecklistStep}/${state.fieldTestChecklistTotal} running" else "Ready"}
 Checks: ${state.fieldTestCheckCount}
 Distance marker: ${state.fieldTestDistanceLabel}
+Range probe: ${if (state.rangeProbeRunning) "running" else if (state.rangeProbeSent > 0) "ended" else "not run"}
+Checks attempted: ${state.rangeProbeSent}/${state.rangeProbeTotal}
+Transport submissions: ${state.rangeProbeSubmitted}
+Matching successful replies: ${state.rangeProbeReturnedIds.size}
+Returned task IDs: ${state.rangeProbeReturnedIds.joinToString().ifEmpty { "None" }}
+Replying node: ${currentProbe?.responder ?: "None"}
+Expected peer label: ${currentProbe?.expectedLabel ?: "Unavailable"}
+Physical separation: not measured by the probe
 Environment: ${state.fieldTestEnvironment}
 Mission messages: ${missionMessageCount()}
 Mission ACKs: ${missionAckCount()}
@@ -5832,7 +5405,6 @@ $recentDebug
     }
 
     private fun appendDebug(line: String) {
-        markCoordinateRequestPendingFromMeshStatus(line)
         val updated = (state.debugLines + line).takeLast(30)
         state = state.copy(debugLines = updated)
     }

@@ -1,0 +1,20 @@
+<resources>
+    <string name="field_phone_ready">%1$s is approved here. Approve code %2$s on the other phone too.</string>
+    <string name="field_phone_approve_hint">%1$s is connected. Compare %2$s on both phones. Approve only if the codes match.</string>
+    <string name="field_phone_approve">Approve %1$s</string>
+    <string name="field_phone_identifying">Connected. Waiting to identify a single phone.</string>
+    <string name="field_phone_offline">%1$s is offline. Looking for it nearby…</string>
+    <string name="field_phone_searching">Looking for a phone. Open Field on the other phone nearby.</string>
+    <string name="field_phone_from">Message from %1$s</string>
+    <string name="field_phone_reply">Confirm received</string>
+    <string name="field_phone_message">Ask for a check-in</string>
+    <string name="field_phone_message_body">Can you check in?</string>
+    <string name="field_phone_location_request">%1$s is asking for your location</string>
+    <string name="field_phone_share_once">Share my location</string>
+    <string name="field_phone_decline">Decline</string>
+    <string name="field_phone_last_location">Last location received</string>
+    <string name="field_phone_hide_tools">Hide diagnostics and tests</string>
+    <string name="field_phone_show_tools">Show diagnostics and tests</string>
+    <string name="field_phone_compose">Write a message</string>
+    <string name="field_phone_send">Send message</string>
+</resources>

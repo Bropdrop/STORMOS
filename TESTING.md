@@ -1,43 +1,59 @@
-# POLLEN-OS Alpha 3.0 — Field Tester RC
+# StormOS Field console testing
 
-Public testing phase for the trusted offline Android mesh layer.
+Use the Field console to check peer approval, encrypted mission messages, coordinate consent, NAV and tester-log export. For the resident water-request and family check-in exercise, follow the [community hall drill](docs/STORM_HALL_DRILL.md).
 
-POLLEN-OS is experimental alpha software. The goal is to collect real-world feedback on peer discovery, trusted connection flow, encrypted payload exchange, consent-gated coordinates, mission messages, ACKs, and basic relay behavior.
-
-## Download
-
-Latest release: Alpha 2.25.1
-APK: POLLEN-OS-Alpha-2.25.1-debug.apk
+For this drill, install the same **StormOS Test** APK (5.1.4-alpha, build 55) on both phones. It updates the shared build 54 test app in place, keeping its saved items. Open **StormOS Test** on each device. The original StormOS and the test app search different Nearby channels. [Connection-test build instructions](README.md#build-and-verification)
 
 ## Tester Requirements
 
 - Minimum 2 Android devices
 - 3 Android devices recommended for relay testing
 - Android 10+ recommended
-- Bluetooth enabled
+- Bluetooth and Wi-Fi enabled on both phones, with Google Play services available
 - Location services enabled when testing coordinates
-- APK downloaded from official GitHub Releases
+- Same StormOS pilot APK on all participating phones
 - Willing to run alpha software and share logs/screenshots
 
 ## Core Two-Device Test
 
-1. Install the APK on both phones.
-2. Open POLLEN-OS on both phones.
-3. Tap Start Brain on both phones.
-4. Wait for peer discovery.
-5. Approve trust/connection when prompted.
-6. Send PING or DEVICE_STATUS.
-7. Request coordinates from the peer.
-8. Approve coordinate sharing on the other device.
-9. Confirm NAV distance + bearing appears.
-10. Send a mission message.
-11. Send an ACK.
-12. Export and share the tester log.
+1. Place both phones side by side. Open **StormOS Test → Field console** on each and grant Nearby permissions.
+2. Discovery starts automatically. Each phone’s first card shows the other phone and a comparison code. Compare that code in person and tap **Approve [phone]** on both. Reconnecting with a new code requires a fresh approval.
+3. If startup or permissions fail, record the status, check Bluetooth, Wi-Fi and permissions, then tap **Retry nearby sharing**. If a send reports that the other phone needs approval, approve the current code there and send again.
+4. On A, type “Water test from A” and tap **Send message**. On B, verify the sender and text, then tap **Confirm received**. Check A shows the matched acknowledgement. Repeat in the opposite direction.
+5. On A, tap **Request Location**. On B, first **Decline** and check A shows the denial. Ask again, choose **Share my location** on B, and check A receives either a matched unavailable response or NAV with distance and bearing from a usable fix.
+6. Repeat with the roles reversed. During one reply attempt, interrupt the connection. Check the screen shows a failure or the need for a new request instead of a success. A request from an old connection must not authorize a new one.
+7. Tap **Pause Field discovery**, close and reopen the app, and confirm the pause remains. Resume, approve the current codes and repeat one message/acknowledgement exchange.
+8. Use **Export Tester Log** on both phones immediately after the exchange. Compare the same message/request IDs and each phone’s send, receive and ACK evidence.
+
+The **Resident board** button returns to Storm Mode. **Show diagnostics and tests** opens the original tools, including PING and DEVICE_STATUS. **Jump to section** opens the selected diagnostic section. A transport completion means Nearby completed the hop; the separate matched acknowledgement records the receiving person’s confirmation. For durable replies across a carrier’s restart, use the resident [community hall drill](docs/STORM_HALL_DRILL.md).
+
+## Measure the two-phone range
+
+1. Use two phones with the same pilot APK. Choose a route with known distances. Keep the phones at roughly the same height and note any walls, trees, or buildings. Leave other mesh phones out of the test so a relay cannot account for a reply.
+2. Start close together. Confirm peer approval, then open **Jump to section → Range check**. Use **Check this phone** on both devices to see whether each Bluetooth controller reports LE Coded PHY and extended advertising support. These flags apply to the optional Coded trial. Continue the normal Nearby test even if either phone reports Coded PHY or extended advertising unavailable.
+3. After a close-range check, try 450 m (about 1,500 ft), 600 m, 800 m and 1,000 m. At each measured separation, keep both phones still and run one range probe. Record the number of matching replies out of the attempts and the measured distance. Repeat with the phones’ roles reversed. A visible peer or a queued send alone does not establish two-way delivery.
+4. Carry one short mission message and its matching ACK at the farthest repeatable distance. Export both tester logs. For a separately labelled relay trial, put a third volunteer between the endpoints or have them carry a saved Storm Mode item.
+
+### Compare the Coded Bluetooth trial
+
+Open **Coded Bluetooth trial** on both phones. On B choose **Listen on this phone**. On A choose **Find a practice phone**, enter B’s eight-character session code and select B. Tap **Send one test echo**. Record the matched replies and round-trip time. Android 8 or later and compatible Bluetooth LE hardware are required on both phones. At least the listening phone must support extended advertising.
+
+First compare the phones side by side. Then repeat at the same markers as the Nearby baseline. Keep the trial visible on both screens. Record whether the link stayed connected as you walked or was first established at that distance. Use the **last echo** result to see whether Android reported LE Coded for transmission and reception before and after the exchange. The hardware-support screen and the initial connection alone cannot establish that. Record the result before ending/resetting the trial. A useful target is ten matched replies out of ten attempts in each direction at 1 km, repeated on another walk.
+
+| Measured separation | Nearby replies / attempts | Coded trial replies / attempts | Last echo used LE Coded both ways? |
+| --- | --- | --- | --- |
+| Side by side | | | |
+| 450 m (about 1,500 ft) | | | |
+| 600 m | | | |
+| 800 m | | | |
+| 1,000 m | | | |
+
+Google Nearby manages radio selection for the normal mesh. The separate Bluetooth GATT trial requests LE Coded with an S=8 preference. It requests high advertising power for discovery. Android controls the effective settings. This trial exchanges synthetic test packets only. Resident messages, coordinates and family check-ins continue to use their existing paths. [Nearby strategies](https://developers.google.com/nearby/connections/strategies) · [Android Bluetooth PHY preferences](https://developer.android.com/reference/android/bluetooth/BluetoothGatt#setPreferredPhy(int,int,int))
 
 ## Three-Device Relay Test
 
 1. Install the APK on all three phones.
-2. Start Brain on all three devices.
+2. Open **Field console** on all three devices and confirm Nearby sharing is on.
 3. Verify each phone sees at least one peer.
 4. Put Phone B between Phone A and Phone C.
 5. Establish trusted routes.
@@ -74,28 +90,26 @@ APK: POLLEN-OS-Alpha-2.25.1-debug.apk
 
 ## How to Participate
 
-1. Download the latest APK from GitHub Releases.
+1. Install **StormOS Test** on both phones as described in the [StormOS README](README.md#try-it-with-two-phones).
 2. Run the two-device test.
 3. Export the tester log.
 4. Open a GitHub Issue with your results, screenshots, and tester log.
 
 Suggested issue title:
 
-Alpha 3 field test — [phone models] — [two-device or relay]
-
-Thank you for helping test the future of private, offline coordination on Android.
+StormOS Field console — [phone models] — [two-device or relay]
 
 ## Alpha 6.5+ Roadmap: Alpha 8 and Spatial Mesh Readiness
 
-Alpha 6.4b remains the tested proof-audit base for POLLEN-OS field testing. It added coordinate proof audit, ACK proof binding, peer role audit, and honest relay wording.
+Alpha 6.4b remains the tested proof-audit base for earlier field testing. It added coordinate proof audit, ACK proof binding, peer role audit, and honest relay wording.
 
 Alpha 6.5 through Alpha 8 are staged to add proof dashboard polish, Mission Assistant summaries, Android capability readiness, and an investor/demo operating layer.
 
-POLLEN-OS Spatial Mesh is planned as a future additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It is not active in this build. The future goal is to allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
+Spatial Mesh is planned as a future additive layer above trusted routes, coordinate consent, mission ACK, and relay proof. It is not active in this build. The future goal is to allow trusted devices to contribute local sensor observations into a private mission map without cloud infrastructure.
 
 Future camera, depth, ARCore, and sensor features will be capability-checked before activation. Depth support will depend on the specific Android device and supported APIs.
 
-Safety: POLLEN-OS alpha builds are not for emergency, medical, life-safety, or production operations.
+Safety: StormOS pilot builds are not for emergency, medical, life-safety, or production operations.
 
 ## Alpha 10.2 Local Spatial Scan Readiness Test
 
@@ -103,8 +117,8 @@ Alpha 10.2 adds Local Spatial Scan readiness to the main HUD and tester export. 
 
 Recommended test flow:
 
-1. Install the latest Alpha 10.2 APK on two Android phones.
-2. Tap Start Brain on both phones.
+1. Install the same pilot APK on two phones and open **Field console** on each.
+2. Confirm Nearby sharing is on in **Field actions** on both phones.
 3. Confirm Compact Proof Cards show Tricorder / Scan.
 4. Trust the phone you recognize.
 5. Request peer location only when safe and approved.
@@ -145,8 +159,8 @@ This is human-approved field coordination only. It is not emergency dispatch, me
 
 Recommended test flow:
 
-1. Install the latest Alpha 10.6 APK on two Android phones.
-2. Tap Start Brain on both phones.
+1. Install the same pilot APK on two phones and open **Field console** on each.
+2. Confirm Nearby sharing is on in **Field actions** on both phones.
 3. Confirm trusted peer route is active.
 4. Confirm peer-to-peer encryption is active.
 5. Open SEARCH / RESCUE PRESETS.

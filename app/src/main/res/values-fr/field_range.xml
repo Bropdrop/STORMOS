@@ -1,0 +1,26 @@
+<resources>
+    <string name="field_range_title">Vérification de la portée</string>
+    <string name="field_range_hardware">Matériel Bluetooth de ce téléphone</string>
+    <string name="field_range_hardware_hint">Android indique les fonctions prises en charge par ce téléphone. Le partage Nearby fonctionne sur les téléphones compatibles, même sans prise en charge de LE Coded.</string>
+    <string name="field_range_check_phone">Vérifier ce téléphone</string>
+    <string name="field_range_not_checked">Le matériel n’a pas encore été vérifié.</string>
+    <string name="field_range_checking">Vérification du téléphone…</string>
+    <string name="field_range_checked_at">Vérifié le %1$s</string>
+    <string name="field_range_old_android">La lecture de ces capacités nécessite Android 8 ou une version ultérieure.</string>
+    <string name="field_range_no_ble">Ce téléphone indique qu’il ne dispose pas de matériel Bluetooth à faible consommation.</string>
+    <string name="field_range_off">Le Bluetooth est désactivé. Activez-le, puis relancez la vérification.</string>
+    <string name="field_range_permission">Android a refusé l’accès aux informations Bluetooth. Vérifiez les autorisations de l’application et réessayez.</string>
+    <string name="field_range_unavailable">L’adaptateur Bluetooth est indisponible.</string>
+    <string name="field_range_read_error">Android n’a pas pu lire les capacités Bluetooth. Réessayez.</string>
+    <string name="field_range_coded">LE Coded PHY · %1$s</string>
+    <string name="field_range_advertising">Annonces étendues Bluetooth LE · %1$s</string>
+    <string name="field_range_supported">Fonction prise en charge</string>
+    <string name="field_range_unsupported">Fonction non prise en charge</string>
+    <string name="field_range_two_phones">Essai de portée entre deux téléphones</string>
+    <string name="field_range_probe_hint">Ouvrez la console de terrain sur les deux téléphones et confirmez la confiance. À chaque distance mesurée, lancez l’essai et vérifiez dans le journal des tâches si l’autre téléphone a répondu.</string>
+    <string name="field_range_probe">Lancer l’essai de portée</string>
+    <string name="field_range_running">Essai en cours · %1$d tentatives sur %2$d</string>
+    <string name="field_range_finished">Essai terminé · %1$d tentatives sur %2$d</string>
+    <string name="field_range_submissions">Requêtes soumises au transport local · %1$d</string>
+    <string name="field_range_replies">Réponses réussies correspondantes · %1$d sur %2$d tentatives</string>
+</resources>

@@ -4,49 +4,53 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.stackbleedctrl.pollen.R
+import com.stackbleedctrl.pollen.NEARBY_DISCOVERY_ACTION
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stackbleedctrl.pollen.identity.DeviceIdentity
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
 import com.stackbleedctrl.pollen.tasks.AlphaTaskType
-import com.stackbleedctrl.pollen.ui.PollenColors.DeepPanel
-import com.stackbleedctrl.pollen.ui.PollenColors.DeepPanel2
-import com.stackbleedctrl.pollen.ui.PollenColors.Gold
-import com.stackbleedctrl.pollen.ui.PollenColors.GoldBright
-import com.stackbleedctrl.pollen.ui.PollenColors.GoldSoft
-import com.stackbleedctrl.pollen.ui.PollenColors.TextMuted
-import com.stackbleedctrl.pollen.ui.PollenColors.TextPrimary
+import com.stackbleedctrl.pollen.storm.ui.StormNearbyStatus
+import com.stackbleedctrl.pollen.storm.ui.labelRes
 
 @Composable
 fun ExportReadyFieldReportCard(
@@ -74,7 +78,7 @@ fun ExportReadyFieldReportCard(
         else -> "NOT STARTED"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("EXPORT-READY TESTER REPORT")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -97,7 +101,7 @@ fun ExportReadyFieldReportCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Export Tester Log",
             modifier = Modifier.fillMaxWidth(),
             onClick = onExportLogs
@@ -126,7 +130,7 @@ fun PhaseFieldChecklistCard(
         taskRouteReady
     val phase4Pass = aiHealthScore > 0
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("PHASE 2–4 FIELD CHECKLIST")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -202,7 +206,7 @@ fun FieldPeerCard(
         else -> "No completed task yet"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("FIELD PEER CARD")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -239,21 +243,21 @@ fun TesterQuickStartCard(
     onExportLogs: () -> Unit
 ) {
     val currentStep = when {
-        !connected || peerCount <= 0 -> "1 · Start Brain on both phones and wait for peer count"
+        !connected || peerCount <= 0 -> "1 · Open the Field console on both phones and wait for a peer"
         trustedPeerLabel.isBlank() -> "2 · Tap Trust Selected Peer for the phone you recognize"
         completedCount <= 0 -> "3 · Send Message to Trusted Peer or Device Status"
         failedCount > 0 -> "4 · Review failed task and move devices closer"
         else -> "PASS · Export tester log or continue field tests"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("TESTER QUICK START")
 
         Spacer(modifier = Modifier.height(12.dp))
 
         InfoLine("Current step", currentStep)
-        InfoLine("1", "Open POLLEN-OS on two Android phones")
-        InfoLine("2", "Tap Start Brain on both devices")
+        InfoLine("1", stringResource(R.string.field_open_phones))
+        InfoLine("2", "Allow Nearby access and wait for the other phone to appear")
         InfoLine("3", "Confirm trust only for the phone you recognize")
         InfoLine("4", "Send Device Status")
         InfoLine("5", "Request coordinates only when safe")
@@ -261,15 +265,15 @@ fun TesterQuickStartCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        GoldButton(
-            text = "Start Brain",
+        FieldButton(
+            text = stringResource(R.string.storm_nearby_retry),
             modifier = Modifier.fillMaxWidth(),
             onClick = onStartBrain
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Trust Selected Peer",
             modifier = Modifier.fillMaxWidth(),
             onClick = onTrustSelectedPeer
@@ -277,7 +281,7 @@ fun TesterQuickStartCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Refresh Location",
             modifier = Modifier.fillMaxWidth(),
             onClick = onRefreshLocalLocationReadiness
@@ -285,7 +289,7 @@ fun TesterQuickStartCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Send Message to Trusted Peer",
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -294,7 +298,7 @@ fun TesterQuickStartCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Send Device Status",
             modifier = Modifier.fillMaxWidth(),
             onClick = onDeviceStatus
@@ -302,7 +306,7 @@ fun TesterQuickStartCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Request Peer Coordinates",
             modifier = Modifier.fillMaxWidth(),
             onClick = onRequestCoordinates
@@ -310,7 +314,7 @@ fun TesterQuickStartCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Export Tester Log",
             modifier = Modifier.fillMaxWidth(),
             onClick = onExportLogs
@@ -349,7 +353,7 @@ fun LocalSpatialScanReadinessCard(
         else -> "Local scan layer is planned but not active in this build"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("LOCAL SPATIAL SCAN")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -392,7 +396,7 @@ fun ExportVerificationSnapshotCard(
         else -> "READY · inactive state captured"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("EXPORT PROOF SNAPSHOT")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -455,10 +459,10 @@ fun PeerRadarPreviewCard(
         seekBleContactCount > 0 ->
             "$seekBleContactCount BLE/SEEK contact(s) observed"
         else ->
-            "Start Brain on nearby Android devices"
+            stringResource(R.string.field_open_phones)
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("PEER RADAR PREVIEW")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -510,7 +514,7 @@ fun TricorderReadinessPreviewCard(
         else -> "Mesh layer active · BLE/SEEK foundation detected · advanced sensors planned"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("TRICORDER READINESS")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -536,7 +540,7 @@ fun TransportReadinessCard(
     preferredTransportLabel: String,
     transportUpgradePolicyLabel: String
 ) {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("TRANSPORT READINESS")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -577,22 +581,22 @@ fun RouteHealthVisualizationCard(
 
     val movementGuidance = when {
         peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) ->
-            "Keep devices close while POLLEN rebuilds the live send channel"
+            stringResource(R.string.field_route_rebuild)
 
         peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
-            "Move devices closer to recover trusted route"
+            "Move the phones closer to reconnect"
 
         taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
-            "Stable trusted route available"
+            "A nearby phone is connected"
 
         taskRouteReady ->
             "Route exists, but keep devices close until stability improves"
 
         else ->
-            "Searching for nearby trusted mesh peers"
+            "Searching for nearby phones"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("ROUTE HEALTH / FIELD STABILITY")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -620,7 +624,7 @@ fun RouteHealthVisualizationCard(
                 "SEARCHING"
         })
         InfoLine("Peer freshness", peerFreshnessLabel)
-        InfoLine("Trusted route", if (taskRouteReady) "ACTIVE" else "NOT READY")
+        InfoLine("Nearby route", if (taskRouteReady) "ACTIVE" else "NOT READY")
         InfoLine("Relay quality", when {
             relayForwardCount >= 5 -> "STRONG"
             relayForwardCount >= 1 -> "ACTIVE"
@@ -654,10 +658,10 @@ fun ConvoyModePreviewCard(
         peerCount >= 2 && taskRouteReady -> "Multiple devices visible · convoy spacing preview can use trusted route state"
         peerCount > 0 && trustedPeerLabel.isNotBlank() -> "Trusted peer available · add another phone for convoy-style route proof"
         peerCount > 0 -> "Peer visible · trust route before convoy coordination"
-        else -> "Start Brain on vehicle-carried phones to preview convoy readiness"
+        else -> "Open the Field console on the phones in the convoy"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("CONVOY MODE PREVIEW")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -689,7 +693,7 @@ fun CarDisplayReadinessCard(
         else -> "PLANNED / INACTIVE"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("CAR DISPLAY READINESS")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -710,7 +714,7 @@ fun CarDisplayReadinessCard(
 
 @Composable
 fun VehicleLayerFoundationCard() {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("VEHICLE LAYER FOUNDATION")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -730,7 +734,7 @@ fun VehicleLayerFoundationCard() {
 
 @Composable
 fun AlphaSafetyNoticeCard() {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("ALPHA SAFETY NOTICE")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -751,7 +755,7 @@ fun SearchRescuePresetsCard(
     onActivateDistressBeacon: () -> Unit,
     onActivateRescueFlag: () -> Unit
 ) {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("SEARCH / RESCUE PRESETS")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -791,7 +795,7 @@ fun SearchRescuePresetsCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        GoldButton(
+        FieldButton(
             text = if (ackReady) "ACK LAST MESSAGE NOW" else "ACK LAST MESSAGE",
             modifier = Modifier.fillMaxWidth(),
             onClick = onSendMissionAck
@@ -800,10 +804,10 @@ fun SearchRescuePresetsCard(
         Spacer(modifier = Modifier.height(10.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GoldButton(text = "I AM OK", modifier = Modifier.weight(1f)) {
+            FieldButton(text = "I AM OK", modifier = Modifier.weight(1f)) {
                 onSendMissionMessage("SEARCH/RESCUE GREEN: I AM OK", "NORMAL")
             }
-            GoldButton(text = "NEED HELP", modifier = Modifier.weight(1f)) {
+            FieldButton(text = "NEED HELP", modifier = Modifier.weight(1f)) {
                 onSendMissionMessage("SEARCH/RESCUE YELLOW: NEED HELP", "HIGH")
             }
         }
@@ -811,10 +815,10 @@ fun SearchRescuePresetsCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GoldButton(text = "INJURED", modifier = Modifier.weight(1f)) {
+            FieldButton(text = "INJURED", modifier = Modifier.weight(1f)) {
                 onSendMissionMessage("SEARCH/RESCUE RED: INJURED", "URGENT")
             }
-            GoldButton(text = "NEED MEDIC", modifier = Modifier.weight(1f)) {
+            FieldButton(text = "NEED MEDIC", modifier = Modifier.weight(1f)) {
                 onSendMissionMessage("SEARCH/RESCUE RED: NEED MEDIC", "URGENT")
             }
         }
@@ -822,10 +826,10 @@ fun SearchRescuePresetsCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GoldButton(text = "CANNOT WALK", modifier = Modifier.weight(1f)) {
+            FieldButton(text = "CANNOT WALK", modifier = Modifier.weight(1f)) {
                 onSendMissionMessage("SEARCH/RESCUE RED: CANNOT WALK", "URGENT")
             }
-            GoldButton(text = "LOW BATTERY", modifier = Modifier.weight(1f)) {
+            FieldButton(text = "LOW BATTERY", modifier = Modifier.weight(1f)) {
                 onSendMissionMessage("SEARCH/RESCUE YELLOW: LOW BATTERY", "HIGH")
             }
         }
@@ -833,10 +837,10 @@ fun SearchRescuePresetsCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GoldButton(text = "LOST", modifier = Modifier.weight(1f)) {
+            FieldButton(text = "LOST", modifier = Modifier.weight(1f)) {
                 onSendMissionMessage("SEARCH/RESCUE YELLOW: LOST / DISORIENTED", "HIGH")
             }
-            GoldButton(text = "NEED WATER", modifier = Modifier.weight(1f)) {
+            FieldButton(text = "NEED WATER", modifier = Modifier.weight(1f)) {
                 onSendMissionMessage("SEARCH/RESCUE YELLOW: NEED WATER", "HIGH")
             }
         }
@@ -844,12 +848,12 @@ fun SearchRescuePresetsCard(
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GoldButton(
+            FieldButton(
                 text = "DISTRESS",
                 modifier = Modifier.weight(1f),
                 onClick = onActivateDistressBeacon
             )
-            GoldButton(
+            FieldButton(
                 text = "RESCUE FLAG",
                 modifier = Modifier.weight(1f),
                 onClick = onActivateRescueFlag
@@ -860,80 +864,82 @@ fun SearchRescuePresetsCard(
 
 
 @Composable
-fun PrimaryActionsCard(
-    connected: Boolean,
+private fun NearbyFieldPhone(
     peerCount: Int,
+    selectedPeerLabel: String,
     trustedPeerLabel: String,
     taskRouteReady: Boolean,
-    lastPeerCoordinateNavigationSummary: String,
-    onStartBrain: () -> Unit,
-    onTrustSelectedPeer: () -> Unit,
-    onRequestCoordinates: () -> Unit,
-    onSendMissionMessage: () -> Unit,
-    onExportLogs: () -> Unit
+    keyActive: Boolean,
+    verificationCode: String,
+    messageId: String?,
+    messageSender: String?,
+    messageBody: String?,
+    exchangeStatus: String,
+    discoveryRequested: Boolean,
+    nearbyStatus: StormNearbyStatus,
+    nearbyError: String?,
+    onStart: () -> Unit,
+    onApprove: () -> Unit,
+    onRequestLocation: () -> Unit,
+    onSendMessage: (String, String) -> Unit,
+    onReply: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val primaryStatus = when {
-        peerCount <= 0 -> "Start Brain on nearby phones"
-        trustedPeerLabel.isBlank() -> "Trust the phone you recognize"
-        !taskRouteReady -> "Refresh trust route if needed"
-        !lastPeerCoordinateNavigationSummary.startsWith("NAV:") -> "Request location proof"
-        else -> "Mission coordination proof path ready"
+    val selected = discoveryRequested && peerCount > 0 && taskRouteReady && selectedPeerLabel.isNotBlank()
+    val ready = selected && selectedPeerLabel == trustedPeerLabel && keyActive && verificationCode.isNotBlank()
+    val status = when {
+        !discoveryRequested -> stringResource(R.string.field_nearby_paused)
+        ready -> stringResource(R.string.field_phone_ready, selectedPeerLabel, verificationCode)
+        selected && verificationCode.isNotBlank() -> stringResource(R.string.field_phone_approve_hint, selectedPeerLabel, verificationCode)
+        peerCount > 0 -> stringResource(R.string.field_phone_identifying)
+        nearbyStatus.retryable -> stringResource(nearbyStatus.labelRes())
+        trustedPeerLabel.isNotBlank() -> stringResource(R.string.field_phone_offline, trustedPeerLabel)
+        else -> stringResource(R.string.field_phone_searching)
     }
-
-    PremiumPanel {
-        SectionTitle("PRIMARY ACTIONS")
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        InfoLine("Next", primaryStatus)
-        InfoLine("Peer", if (peerCount > 0) "$peerCount visible" else "No peer visible")
-        InfoLine("Trust", trustedPeerLabel.ifBlank { "Not confirmed" })
-        InfoLine("Route", if (taskRouteReady) "Ready" else "Waiting")
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        GoldButton(
-            text = "Start Brain",
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onStartBrain
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            GoldButton(
-                text = "Trust Peer",
-                modifier = Modifier.weight(1f),
-                onClick = onTrustSelectedPeer
-            )
-
-            GoldButton(
-                text = "Request Location",
-                modifier = Modifier.weight(1f),
-                onClick = onRequestCoordinates
+    FieldPanel(modifier) {
+        SectionTitle(stringResource(R.string.storm_nearby))
+        Spacer(Modifier.height(8.dp))
+        Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (discoveryRequested && nearbyStatus == StormNearbyStatus.FAILED && !nearbyError.isNullOrBlank()) {
+            Text(nearbyError)
+        }
+        if (!discoveryRequested || nearbyStatus.retryable) {
+            FieldButton(
+                stringResource(if (discoveryRequested) R.string.storm_nearby_retry else R.string.field_nearby_resume),
+                Modifier.fillMaxWidth(), onStart
             )
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            GoldButton(
-                text = "Mission Message",
-                modifier = Modifier.weight(1f),
-                onClick = onSendMissionMessage
+        if (selected && !ready && verificationCode.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            FieldButton(stringResource(R.string.field_phone_approve, selectedPeerLabel), Modifier.fillMaxWidth(), onApprove)
+        }
+        if (ready) {
+            Spacer(Modifier.height(8.dp))
+            if (!messageId.isNullOrBlank() && messageSender == selectedPeerLabel && !messageBody.isNullOrBlank()) {
+                InfoLine(stringResource(R.string.field_phone_from, selectedPeerLabel), messageBody)
+                FieldButton(stringResource(R.string.field_phone_reply), Modifier.fillMaxWidth(), onReply)
+                Spacer(Modifier.height(8.dp))
+            }
+            var draft by rememberSaveable(selectedPeerLabel, verificationCode) { mutableStateOf("") }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.field_phone_compose)) },
+                minLines = 1,
+                maxLines = 3
             )
-
-            GoldButton(
-                text = "Export Log",
-                modifier = Modifier.weight(1f),
-                onClick = onExportLogs
-            )
+            val checkIn = stringResource(R.string.field_phone_message_body)
+            val sendLabel = if (draft.isBlank()) R.string.field_phone_message else R.string.field_phone_send
+            FieldButton(stringResource(sendLabel), Modifier.fillMaxWidth()) {
+                onSendMessage(draft.trim().ifEmpty { checkIn }, "NORMAL")
+            }
+            TextButton(onClick = onRequestLocation, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.field_request_location))
+            }
+        }
+        if (exchangeStatus.isNotBlank()) {
+            Text(exchangeStatus, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
 }
@@ -957,7 +963,7 @@ fun PublicDemoProofCard(
         "DEMO PROOF PENDING"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("PUBLIC DEMO PROOF")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1019,7 +1025,7 @@ fun AiFieldReportCard(
         else -> "No completed field tasks yet"
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("AI FIELD REPORT")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1045,7 +1051,7 @@ fun AiFieldReportCard(
             if (connected && peerCount > 0 && trustedPeerLabel.isNotBlank() && completedCount > 0) {
                 "PASS: peer visible, trust confirmed, and at least one task completed"
             } else {
-                "CONTINUE: start brain, confirm trust, then run Device Status or PING"
+                "Open the Field console on both phones, confirm trust, then run Device Status or PING"
             }
         )
     }
@@ -1066,7 +1072,7 @@ fun MissionHardeningCard(
         encryptionModeLabel.contains("fallback", ignoreCase = true) ||
         encryptionModeLabel.contains("off", ignoreCase = true)
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("MISSION HARDENING STATUS")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1106,7 +1112,7 @@ fun NfcMissionTagCard(
     lastNfcTagScannedAt: Long?,
     onSimulateNfcMissionTag: () -> Unit = {}
 ) {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("NFC MISSION TAG")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1126,7 +1132,7 @@ fun NfcMissionTagCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        GoldButton("Simulate NFC Mission Tag") {
+        FieldButton("Simulate NFC Mission Tag") {
             onSimulateNfcMissionTag()
         }
     }
@@ -1139,10 +1145,10 @@ private fun routeConfidenceUiLabel(
 ): String {
     return when {
         taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
-            "HIGH — writable trusted route stable"
+            "HIGH — live Nearby route"
 
         taskRouteReady && peerFreshnessLabel.contains("Aging", ignoreCase = true) ->
-            "MEDIUM — trusted route active but aging"
+            "MEDIUM — last route update is aging"
 
         peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) ->
             "RECOVERING — peer visible but live channel stabilizing"
@@ -1151,7 +1157,7 @@ private fun routeConfidenceUiLabel(
             "LOW — stale or degraded route"
 
         peerFreshnessLabel.contains("Peer visible", ignoreCase = true) ->
-            "LIMITED — peer visible but route not trusted"
+            "LIMITED — waiting for a live route"
 
         else ->
             "NONE — no active route"
@@ -1200,7 +1206,8 @@ fun CompactProofCardsSection(
     taskRouteReady: Boolean,
     lastPeerCoordinateNavigationSummary: String,
     relayForwardCount: Int,
-    tasks: List<AlphaTaskState>
+    tasks: List<AlphaTaskState>,
+    modifier: Modifier = Modifier
 ) {
     val messageProofReady = tasks.any {
         it.result?.contains("MISSION_MESSAGE_RECEIVED", ignoreCase = true) == true ||
@@ -1256,8 +1263,8 @@ fun CompactProofCardsSection(
         "AI" to "ADVISORY"
     )
 
-    PremiumPanel {
-        SectionTitle("COMPACT PROOF CARDS")
+    FieldPanel(modifier) {
+        SectionTitle(stringResource(R.string.field_evidence))
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -1268,7 +1275,7 @@ fun CompactProofCardsSection(
             CompactProofCard(
                 title = "Peer Discovery",
                 status = peerDiscoveryStatus,
-                detail = if (peerCount > 0) "$peerCount peer(s) visible" else "Start Brain on nearby phones",
+                detail = if (peerCount > 0) "$peerCount peer(s) visible" else stringResource(R.string.field_open_phones),
                 modifier = Modifier.weight(1f)
             )
 
@@ -1337,16 +1344,16 @@ fun CompactProofCard(
 ) {
     val indicatorColor = when {
         status.equals("PASS", ignoreCase = true) ||
-            status.equals("READY", ignoreCase = true) -> Color(0xFF35D07F)
+            status.equals("READY", ignoreCase = true) -> MaterialTheme.colorScheme.primary
         status.equals("PARTIAL", ignoreCase = true) ||
-            status.equals("WAIT", ignoreCase = true) -> GoldBright
-        else -> TextMuted
+            status.equals("WAIT", ignoreCase = true) -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Column(
         modifier = modifier
-            .background(DeepPanel2, RoundedCornerShape(16.dp))
-            .border(1.dp, GoldSoft.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
             .padding(12.dp)
     ) {
         Row(
@@ -1371,7 +1378,7 @@ fun CompactProofCard(
 
         Text(
             text = title,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
@@ -1380,7 +1387,7 @@ fun CompactProofCard(
 
         Text(
             text = detail,
-            color = TextMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp,
             lineHeight = 16.sp
         )
@@ -1423,10 +1430,10 @@ fun FieldProofCard(
 
     when {
         !hasPeer -> {
-            step = "Step 1 of 8 · Start Mesh"
-            why = "Find nearby POLLEN devices without cloud infrastructure."
+            step = "Step 1 of 8 · Find a nearby phone"
+            why = stringResource(R.string.field_discovery)
             status = "Waiting for peer"
-            actionLabel = "Start Brain"
+            actionLabel = stringResource(R.string.storm_nearby_retry)
             action = onStartBrain
         }
         !hasTrust -> {
@@ -1473,14 +1480,14 @@ fun FieldProofCard(
         }
     }
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("FIELD PROOF")
 
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = "Run a trusted two-phone off-grid coordination proof in minutes.",
-            color = Color.LightGray,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp
         )
 
@@ -1502,16 +1509,16 @@ fun FieldProofCard(
         ) {
             missionTimeline.forEach { (label, complete) ->
                 val color = if (complete) {
-                    Color(0xFF35D07F)
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    GoldBright
+                    MaterialTheme.colorScheme.tertiary
                 }
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .background(
-                            DeepPanel2,
+                            MaterialTheme.colorScheme.surfaceVariant,
                             RoundedCornerShape(12.dp)
                         )
                         .border(
@@ -1557,7 +1564,7 @@ fun FieldProofCard(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        GoldButton(
+        FieldButton(
             text = actionLabel,
             modifier = Modifier.fillMaxWidth(),
             onClick = action
@@ -1567,7 +1574,7 @@ fun FieldProofCard(
 
         Text(
             text = "Advanced tools are available in Engineering Console.",
-            color = Color.Gray,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 12.sp
         )
     }
@@ -1600,11 +1607,11 @@ fun MissionControlHeroCard(
         "TRUSTED PEER READY" -> "Send Device Status or PING"
         "PEER DISCOVERED" -> "Confirm trust for your test phone"
         "REVIEW NEEDED" -> "Check failed task, move closer, refresh mesh"
-        else -> "Start Brain on both phones"
+        else -> stringResource(R.string.field_open_phones)
     }
 
-    PremiumPanel {
-        SectionTitle("POLLEN-OS MISSION CONTROL")
+    FieldPanel {
+        SectionTitle(stringResource(R.string.field_mission))
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -1637,7 +1644,7 @@ fun TesterSafetyCard(
         encryptionModeLabel.contains("fallback", ignoreCase = true) ||
         encryptionModeLabel.contains("off", ignoreCase = true)
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("TESTER SAFETY CHECK")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1662,7 +1669,7 @@ fun TesterSafetyCard(
 
 @Composable
 fun PhaseRoadmapCard() {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("PHASE 2–4 ROADMAP")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1684,13 +1691,13 @@ fun Phase2FieldTestCard(
     onStartSeekScan: () -> Unit,
     onNodeCheckIn: () -> Unit
 ) {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("PHASE 2 FIELD TEST")
 
         Spacer(modifier = Modifier.height(12.dp))
 
         InfoLine("Goal", "Prove useful phone-to-phone off-grid coordination")
-        InfoLine("Step 1", "Start Brain on both phones")
+        InfoLine("Step 1", stringResource(R.string.field_open_phones))
         InfoLine("Step 2", "Confirm trusted peer")
         InfoLine("Step 3", "Send Device Status")
         InfoLine("Step 4", "Request Peer Coordinates")
@@ -1699,7 +1706,7 @@ fun Phase2FieldTestCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        GoldButton(
+        FieldButton(
             text = "1 · Send Device Status",
             modifier = Modifier.fillMaxWidth(),
             onClick = onDeviceStatus
@@ -1707,7 +1714,7 @@ fun Phase2FieldTestCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "2 · Request Peer Coordinates",
             modifier = Modifier.fillMaxWidth(),
             onClick = onRequestCoordinates
@@ -1715,7 +1722,7 @@ fun Phase2FieldTestCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "3 · Send Node Check-In",
             modifier = Modifier.fillMaxWidth(),
             onClick = onNodeCheckIn
@@ -1723,7 +1730,7 @@ fun Phase2FieldTestCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "4 · Activate Distress Beacon",
             modifier = Modifier.fillMaxWidth(),
             onClick = onActivateDistressBeacon
@@ -1731,7 +1738,7 @@ fun Phase2FieldTestCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "5 · Activate Rescue Flag",
             modifier = Modifier.fillMaxWidth(),
             onClick = onActivateRescueFlag
@@ -1739,7 +1746,7 @@ fun Phase2FieldTestCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "6 · Start SEEK Scan",
             modifier = Modifier.fillMaxWidth(),
             onClick = onStartSeekScan
@@ -1760,7 +1767,7 @@ fun Phase3MissionLayerCard(
     onClearEphemeralMissionGroup: () -> Unit,
     onRunMissionDemoSequence: () -> Unit
 ) {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("PHASE 3 MISSION LAYER")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1776,7 +1783,7 @@ fun Phase3MissionLayerCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Start Mission Group",
             modifier = Modifier.fillMaxWidth(),
             onClick = onStartEphemeralMissionGroup
@@ -1784,7 +1791,7 @@ fun Phase3MissionLayerCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Run Guided Mission Demo",
             modifier = Modifier.fillMaxWidth(),
             onClick = onRunMissionDemoSequence
@@ -1792,7 +1799,7 @@ fun Phase3MissionLayerCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        GoldButton(
+        FieldButton(
             text = "Clear Mission Group",
             modifier = Modifier.fillMaxWidth(),
             onClick = onClearEphemeralMissionGroup
@@ -1811,7 +1818,7 @@ fun Phase4AiFieldLayerCard(
     peerFreshnessLabel: String,
     trustedPeerLabel: String
 ) {
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("PHASE 4 AI FIELD LAYER")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1837,7 +1844,7 @@ fun MissionMessagesCard(tasks: List<AlphaTaskState>) {
         }
         .take(10)
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("MISSION MESSAGE HISTORY")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1893,7 +1900,7 @@ fun MissionMessagesCard(tasks: List<AlphaTaskState>) {
 fun TesterTaskResultsCard(tasks: List<AlphaTaskState>) {
     val recent = tasks.takeLast(5).reversed()
 
-    PremiumPanel {
+    FieldPanel {
         SectionTitle("TESTER EVENT FEED")
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -2050,7 +2057,7 @@ fun PollenConsoleScreen(
     missionReadinessScore: Int = 25,
     missionReadinessLabel: String = "Offline ready",
     missionReadinessBreakdown: String = "Peer=no · Route=no · Trust=no · Key=no · Nav=no",
-    missionRecommendedAction: String = "Start brain and scan for peers",
+    missionRecommendedAction: String = NEARBY_DISCOVERY_ACTION,
     missionGroupLabel: String = "No active mission group",
     missionGroupActive: Boolean = false,
     relayForwardCount: Int = 0,
@@ -2226,27 +2233,90 @@ fun PollenConsoleScreen(
     onMarkFieldDistanceCheck: () -> Unit = {},
     onEndFieldTest: () -> Unit = {},
     onRunFieldTestChecklist: () -> Unit = {},
-    onRunRelayFoundationTest: () -> Unit = {}
+    onRunRelayFoundationTest: () -> Unit = {},
+    onStormMode: () -> Unit = {},
+    onEmergency: () -> Unit = {},
+    rangeProbeSubmitted: Int = 0,
+    rangeProbeReturned: Int = 0,
+    fieldDiscoveryRequested: Boolean = false,
+    fieldNearbyStatus: StormNearbyStatus = StormNearbyStatus.OFF,
+    fieldNearbyError: String? = null,
+    onPauseNearby: () -> Unit = {},
+    receivedMissionMessageId: String? = null,
+    receivedMissionSenderLabel: String? = null,
+    receivedMissionMessageBody: String? = null,
+    fieldExchangeStatus: String = "",
+    selectedPeerVerificationCode: String = "",
+    onApprovePhone: (String, String) -> Unit = { _, _ -> onTrustSelectedPeer() }
 ) {
     val visibleIntent = lastIntent.ifBlank { "Mesh Health Check" }
     val visibleDecision = lastDecision.ifBlank { "Waiting" }
     val visibleStatus = meshStatus.ifBlank { "Idle" }
 
     PollenTheme {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(PollenBackgroundBrush)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Header(
-                connected = connected,
+        FieldLayout(onStormMode, onEmergency) { positions, diagnosticsOpen, toggleDiagnostics, showPhone ->
+            SectionTitle(stringResource(R.string.field_title))
+
+            if (pendingCoordinateRequestLabel.isNotBlank() && pendingCoordinateRequestTaskId.isNotBlank() &&
+                !pendingCoordinateRequestTaskId.equals("unknown", ignoreCase = true)
+            ) {
+                FieldPanel {
+                    SectionTitle(stringResource(R.string.field_phone_location_request, pendingCoordinateRequestLabel))
+                    Spacer(Modifier.height(8.dp))
+                    FieldButtonPair(
+                        stringResource(R.string.field_phone_share_once), onSharePendingCoordinates,
+                        stringResource(R.string.field_phone_decline), onDenyCoordinateRequest
+                    )
+                }
+            }
+
+            NearbyFieldPhone(
                 peerCount = peerCount,
-                buildLabel = buildLabel
+                selectedPeerLabel = selectedPeerLabel,
+                trustedPeerLabel = trustedPeerLabel,
+                taskRouteReady = taskRouteReady,
+                keyActive = keyModeLabel == "Key Active",
+                verificationCode = selectedPeerVerificationCode,
+                messageId = receivedMissionMessageId,
+                messageSender = receivedMissionSenderLabel,
+                messageBody = receivedMissionMessageBody,
+                exchangeStatus = fieldExchangeStatus,
+                discoveryRequested = fieldDiscoveryRequested,
+                nearbyStatus = fieldNearbyStatus,
+                nearbyError = fieldNearbyError,
+                onStart = onStartBrain,
+                onApprove = { onApprovePhone(selectedPeerLabel, selectedPeerVerificationCode) },
+                onRequestLocation = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
+                onSendMessage = onSendMissionMessage,
+                onReply = onSendMissionAck,
+                modifier = Modifier.fieldAnchor(FieldSection.ACTIONS, positions)
+            )
+            if (coordinateConsentDiagnosticLabel.isNotBlank() && coordinateConsentDiagnosticLabel != fieldExchangeStatus) {
+                Text(coordinateConsentDiagnosticLabel, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            if (lastPeerCoordinateReceivedAt != null && lastPeerCoordinateNavigationSummary.startsWith("NAV:")) {
+                FieldPanel {
+                    SectionTitle(stringResource(R.string.field_phone_last_location))
+                    Text(lastPeerCoordinateLabel)
+                    Text(lastPeerCoordinateNavigationSummary)
+                    Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastPeerCoordinateReceivedAt)))
+                }
+            }
+            FieldPanel {
+                if (fieldDiscoveryRequested) {
+                    TextButton(onClick = onPauseNearby) { Text(stringResource(R.string.field_nearby_pause)) }
+                }
+                TextButton(onClick = onExportLogs) { Text(stringResource(R.string.field_export_log)) }
+                TextButton(onClick = toggleDiagnostics) {
+                    Text(stringResource(if (diagnosticsOpen) R.string.field_phone_hide_tools else R.string.field_phone_show_tools))
+                }
+            }
+            if (!diagnosticsOpen) return@FieldLayout
+
+            FieldRangeCheck(
+                running = rangeProbeRunning, attempts = rangeProbeSent, total = rangeProbeTotal,
+                submitted = rangeProbeSubmitted, returned = rangeProbeReturned,
+                onRunProbe = onRunRangeProbe, modifier = Modifier.fieldAnchor(FieldSection.RANGE, positions)
             )
 
             MissionControlHeroCard(
@@ -2263,6 +2333,7 @@ fun PollenConsoleScreen(
             )
 
             CompactProofCardsSection(
+                modifier = Modifier.fieldAnchor(FieldSection.EVIDENCE, positions),
                 connected = connected,
                 peerCount = peerCount,
                 trustedPeerLabel = trustedPeerLabel,
@@ -2276,19 +2347,6 @@ fun PollenConsoleScreen(
                 transportCapabilitySummary = transportCapabilitySummary,
                 preferredTransportLabel = preferredTransportLabel,
                 transportUpgradePolicyLabel = transportUpgradePolicyLabel
-            )
-
-            PrimaryActionsCard(
-                connected = connected,
-                peerCount = peerCount,
-                trustedPeerLabel = trustedPeerLabel,
-                taskRouteReady = taskRouteReady,
-                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
-                onStartBrain = onStartBrain,
-                onTrustSelectedPeer = onTrustSelectedPeer,
-                onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
-                onSendMissionMessage = { onSendMissionMessage("Two-phone direct message test", "NORMAL") },
-                onExportLogs = onExportLogs
             )
 
             AlphaSafetyNoticeCard()
@@ -2369,7 +2427,7 @@ fun PollenConsoleScreen(
                             it.result?.contains("CHECKIN_OK", ignoreCase = true) == true
                     },
                     onStartBrain = onStartBrain,
-                    onTrustSelectedPeer = onTrustSelectedPeer,
+                    onTrustSelectedPeer = showPhone,
                     onSendMissionMessage = { onSendMissionMessage("Two-phone direct message test", "NORMAL") },
                     onSendMissionAck = onSendMissionAck,
                     onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
@@ -2379,7 +2437,8 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "TESTER WALKTHROUGH",
+                title = stringResource(R.string.field_guide),
+                modifier = Modifier.fieldAnchor(FieldSection.GUIDE, positions),
                 initiallyExpanded = false
             ) {
                 TesterQuickStartCard(
@@ -2389,7 +2448,7 @@ fun PollenConsoleScreen(
                     completedCount = completedCount,
                     failedCount = failedCount,
                     onStartBrain = onStartBrain,
-                    onTrustSelectedPeer = onTrustSelectedPeer,
+                    onTrustSelectedPeer = showPhone,
                     onRefreshLocalLocationReadiness = onRefreshLocalLocationReadiness,
                     onSendMissionMessage = onSendMissionMessage,
                     onSendMissionAck = onSendMissionAck,
@@ -2420,7 +2479,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                InfoLine("Peer", if (peerCount > 0) "PASS · peer detected" else "WAIT · start brain / move closer")
+                InfoLine("Peer", if (peerCount > 0) "PASS · peer detected" else "WAIT · open the Field console on both phones and move them closer")
                 InfoLine("Trust", if (trustedPeerLabel.isNotBlank()) "PASS · $trustedPeerLabel" else "WAIT · trust selected peer")
                 InfoLine("Route", if (taskRouteReady) "PASS · task route ready" else "WAIT · refresh trusted route")
                 InfoLine("Pairing", if (keyModeLabel.contains("Active", ignoreCase = true)) "PASS · key active" else "WAIT · pairing/key inactive")
@@ -2440,7 +2499,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                InfoLine("1", "Start Brain on both phones")
+                InfoLine("1", stringResource(R.string.field_open_phones))
                 InfoLine("2", "Confirm peer appears")
                 InfoLine("3", "Approve trust on receiving phone")
                 InfoLine("4", "Send PING or DEVICE_STATUS")
@@ -2480,26 +2539,26 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                GoldButton(
-                    text = "Start Brain",
+                FieldButton(
+                    text = stringResource(R.string.storm_nearby_retry),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStartBrain
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Run Suggested Action",
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     when {
-                        missionRecommendedAction.contains("Start brain", ignoreCase = true) -> {
+                        missionRecommendedAction == NEARBY_DISCOVERY_ACTION -> {
                             onStartBrain()
                         }
 
                         missionRecommendedAction.contains("Trust", ignoreCase = true) ||
                             missionRecommendedAction.contains("Re-trust", ignoreCase = true) -> {
-                            onTrustSelectedPeer()
+                            showPhone()
                         }
 
                         missionRecommendedAction.contains("Request peer coordinates", ignoreCase = true) ||
@@ -2534,7 +2593,7 @@ fun PollenConsoleScreen(
             if (coordinateConsentDiagnosticLabel.isNotBlank()) {
                 Text(
                     text = "Coordinate Consent Diagnostic",
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 InfoLine("Status", coordinateConsentDiagnosticLabel)
@@ -2542,44 +2601,11 @@ fun PollenConsoleScreen(
                 Spacer(Modifier.height(8.dp))
             }
 
-            if (pendingCoordinateRequestLabel.isNotBlank() && pendingCoordinateRequestTaskId.isNotBlank() && !pendingCoordinateRequestTaskId.equals("unknown", ignoreCase = true)) {
-                PremiumPanel {
-                    SectionTitle("PEER IS ASKING FOR YOUR LOCATION")
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    InfoLine("Requester", pendingCoordinateRequestLabel)
-                    InfoLine("Request task", pendingCoordinateRequestTaskId.ifBlank { "Unknown" })
-                    InfoLine("Received", displayTimestamp(pendingCoordinateRequestAt))
-                    InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
-                    InfoLine("Encryption", encryptionModeLabel)
-                    InfoLine("Policy", "Only share if you trust this peer and it is safe.")
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    GoldButton(
-                        text = "SHARE COORDINATES",
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        onSharePendingCoordinates()
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    GoldButton(
-                        text = "DENY",
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        onDenyCoordinateRequest()
-                    }
-                }
-            }
-
             if (
                 missionModeLabel == "ROUTE_STALE" ||
                 (trustedPeerLabel.isNotBlank() && encryptionModeLabel == "Peer-to-peer" && (!taskRouteReady || peerFreshnessLabel != "Fresh"))
             ) {
-                PremiumPanel {
+                FieldPanel {
                     SectionTitle("ROUTE STALE — REFRESH TRUSTED MESH")
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -2593,7 +2619,7 @@ fun PollenConsoleScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    GoldButton(
+                    FieldButton(
                         text = "Refresh Trusted Route",
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2604,18 +2630,18 @@ fun PollenConsoleScreen(
 
 
             CollapsiblePanel(
-                title = "ENGINEERING CONSOLE — INTERNAL",
+                title = stringResource(R.string.field_advanced),
+                modifier = Modifier.fieldAnchor(FieldSection.ADVANCED, positions),
                 initiallyExpanded = false
             ) {
                 InfoLine("Mode", "Advanced controls and logs")
-                InfoLine("Status", "Collapsed by default for clean field proof flow")
 
-            PremiumPanel {
+            FieldPanel {
                 SectionTitle("ADVANCED FIELD ACTIONS")
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Request Peer Coordinates",
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2624,7 +2650,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Send Node Check-In",
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2633,7 +2659,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Activate Distress Beacon",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onActivateDistressBeacon
@@ -2641,7 +2667,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Activate Rescue Flag",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onActivateRescueFlag
@@ -2649,7 +2675,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Start BLE SEEK Scan",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStartBleSeekScan
@@ -2657,7 +2683,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Stop BLE SEEK Scan",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStopBleSeekScan
@@ -2666,7 +2692,7 @@ fun PollenConsoleScreen(
 
             }
 
-            PremiumPanel {
+            FieldPanel {
                 SectionTitle("ADVANCED LAST RESULT")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2679,7 +2705,7 @@ fun PollenConsoleScreen(
                 InfoLine("Last decision", lastDecision)
             }
 
-            PremiumPanel {
+            FieldPanel {
                 SectionTitle("ADVANCED MISSION DETAILS")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2696,7 +2722,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Run Relay Foundation Test",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunRelayFoundationTest
@@ -2707,7 +2733,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = if (missionGroupActive) "Mission Group Active" else "Start Ephemeral Mission Group",
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2716,7 +2742,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Clear Mission Group",
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -2725,18 +2751,18 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Run Suggested Action",
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     when {
-                        missionRecommendedAction.contains("Start brain", ignoreCase = true) -> {
+                        missionRecommendedAction == NEARBY_DISCOVERY_ACTION -> {
                             onStartBrain()
                         }
 
                         missionRecommendedAction.contains("Trust", ignoreCase = true) ||
                             missionRecommendedAction.contains("Re-trust", ignoreCase = true) -> {
-                            onTrustSelectedPeer()
+                            showPhone()
                         }
 
                         missionRecommendedAction.contains("Request peer coordinates", ignoreCase = true) ||
@@ -2786,7 +2812,7 @@ fun PollenConsoleScreen(
                 }
             }
 
-            PremiumPanel {
+            FieldPanel {
                 SectionTitle("ADVANCED SEEK / RESCUE DETAILS")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2809,7 +2835,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Activate SEEK Mode",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onActivateSeekMode
@@ -2817,7 +2843,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Activate Distress Beacon",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onActivateDistressBeacon
@@ -2825,7 +2851,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Activate Rescue Flag",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onActivateRescueFlag
@@ -2833,7 +2859,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Simulate SEEK Contact",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onSimulateSeekContact
@@ -2841,7 +2867,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Start BLE SEEK Scan",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStartBleSeekScan
@@ -2849,7 +2875,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Stop BLE SEEK Scan",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStopBleSeekScan
@@ -2857,14 +2883,14 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Clear SEEK / Distress State",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onClearSeekState
                 )
             }
 
-            PremiumPanel {
+            FieldPanel {
                 SectionTitle("ADVANCED FIELD TEST METRICS")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2879,7 +2905,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Start Field Metrics",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStartFieldMetricsSession
@@ -2887,14 +2913,14 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Refresh Field Metrics",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRefreshFieldMetrics
                 )
             }
 
-            PremiumPanel {
+            FieldPanel {
                 SectionTitle("ADVANCED LOCAL LOCATION READINESS")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2906,14 +2932,14 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Refresh My Location Readiness",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRefreshLocalLocationReadiness
                 )
             }
 
-            PremiumPanel {
+            FieldPanel {
                 SectionTitle("COORDINATE CONSENT · SHARE OR DENY")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2930,7 +2956,7 @@ fun PollenConsoleScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    GoldButton(
+                    FieldButton(
                         text = "Share Coordinates",
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2939,7 +2965,7 @@ fun PollenConsoleScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    GoldButton(
+                    FieldButton(
                         text = "Deny",
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2948,7 +2974,7 @@ fun PollenConsoleScreen(
                 }
             }
 
-            PremiumPanel {
+            FieldPanel {
                 SectionTitle("ADVANCED MESH TEST SUMMARY")
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -2982,7 +3008,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = if (fieldTestRunning) "Field Test Running" else "Start Field Test",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStartFieldTest
@@ -2990,7 +3016,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = if (fieldTestChecklistRunning) "Checklist Running" else "Run Field Test Checklist",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunFieldTestChecklist
@@ -2998,7 +3024,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Mark Distance Check",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onMarkFieldDistanceCheck
@@ -3006,7 +3032,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "End Field Test",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onEndFieldTest
@@ -3028,7 +3054,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Run Relay Foundation Test",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunRelayFoundationTest
@@ -3066,7 +3092,7 @@ fun PollenConsoleScreen(
                 initiallyExpanded = false
             ) {
 
-                InfoLine("Name", identity?.displayName ?: "POLLEN Node")
+                InfoLine("Name", identity?.displayName ?: stringResource(R.string.field_node))
                 InfoLine("Node ID", identity?.nodeId ?: "Creating identity")
                 InfoLine("Model", identity?.modelName ?: "Unknown")
                 InfoLine("Role", identity?.role?.name ?: "WORKER")
@@ -3098,7 +3124,7 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "ENGINEERING · PEER COMPATIBILITY",
+                title = stringResource(R.string.field_compatibility),
                 initiallyExpanded = false
             ) {
 
@@ -3117,7 +3143,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton(
+                FieldButton(
                     text = "Run Compatibility Audit",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunCompatibilityCheck
@@ -3128,7 +3154,7 @@ fun PollenConsoleScreen(
 
 
             CollapsiblePanel(
-                title = "ENGINEERING · INTERNAL TEST CONTROLS",
+                title = stringResource(R.string.field_test_controls),
                 initiallyExpanded = false
             ) {
 
@@ -3138,38 +3164,38 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                GoldButton(
+                FieldButton(
                     text = if (fullTestRunning) "Full Mesh Test Running" else "Run Internal Mesh Test",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunFullMeshTest
                 )
 
-                GoldButton(
+                FieldButton(
                     text = if (demoSequenceRunning) "Demo Sequence $demoSequenceStep/$demoSequenceTotal" else "Run Internal Demo Sequence",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunDemoSequence
                 )
 
-                GoldButton(
+                FieldButton(
                     text = if (missionDemoRunning) "Mission Demo $missionDemoStep/$missionDemoTotal" else "Run Guided Mission Demo",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunMissionDemoSequence
                 )
 
-                GoldButton(
+                FieldButton(
                     text = if (alphaVerifyRunning) "Alpha Verification $alphaVerifyStep/$alphaVerifyTotal" else "Run Alpha Verification",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunAlphaVerification
                 )
 
-                GoldButton(
+                FieldButton(
                     text = if (rangeProbeRunning) "Range Probe $rangeProbeSent/$rangeProbeTotal" else "Run Range Probe",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onRunRangeProbe
                 )
             }
 
-            GoldButton(
+            FieldButton(
                 text = "Export Tester Log",
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onExportLogs
@@ -3188,233 +3214,233 @@ fun PollenConsoleScreen(
             }
 
             CollapsiblePanel(
-                title = "DEVELOPER DIAGNOSTICS — INTERNAL",
+                title = stringResource(R.string.field_diagnostics),
                 initiallyExpanded = false
             ) {
 
-                GoldButton("Device Status") {
+                FieldButton("Device Status") {
                     onAlphaTask(AlphaTaskType.DEVICE_STATUS)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Battery Status") {
+                FieldButton("Battery Status") {
                     onAlphaTask(AlphaTaskType.BATTERY_STATUS)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Device Vitals") {
+                FieldButton("Device Vitals") {
                     onAlphaTask(AlphaTaskType.DEVICE_VITALS)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Beacon Peer · Vibration") {
+                FieldButton("Beacon Peer · Vibration") {
                     onAlphaTask(AlphaTaskType.BEACON_PEER)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Trust Selected Peer") {
-                    onTrustSelectedPeer()
+                FieldButton("Trust Selected Peer") {
+                    showPhone()
                 }
 
-                GoldButton("Clear Trust") {
+                FieldButton("Clear Trust") {
                     onClearTrustedPeer()
                 }
 
-                GoldButton("Location Snapshot · Trusted Only") {
+                FieldButton("Location Snapshot · Trusted Only") {
                     onAlphaTask(AlphaTaskType.LOCATION_SNAPSHOT)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Mission Status") {
+                FieldButton("Mission Status") {
                     onAlphaTask(AlphaTaskType.MISSION_STATUS)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Node Check-In") {
+                FieldButton("Node Check-In") {
                     onAlphaTask(AlphaTaskType.NODE_CHECKIN)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Request Peer Coordinates") {
+                FieldButton("Request Peer Coordinates") {
                     onAlphaTask(AlphaTaskType.REQUEST_COORDINATES)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Share My Coordinates · Explicit") {
+                FieldButton("Share My Coordinates · Explicit") {
                     onAlphaTask(AlphaTaskType.SHARE_COORDINATES)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Resource Status") {
+                FieldButton("Resource Status") {
                     onAlphaTask(AlphaTaskType.RESOURCE_STATUS)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Evac Marker") {
+                FieldButton("Evac Marker") {
                     onAlphaTask(AlphaTaskType.EVAC_MARKER)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("SEEK Scan Foundation") {
+                FieldButton("SEEK Scan Foundation") {
                     onAlphaTask(AlphaTaskType.SEEK_SCAN)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Device Presence Report") {
+                FieldButton("Device Presence Report") {
                     onAlphaTask(AlphaTaskType.DEVICE_PRESENCE_REPORT)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Drone Relay Contact") {
+                FieldButton("Drone Relay Contact") {
                     onAlphaTask(AlphaTaskType.DRONE_RELAY_CONTACT)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Airspace Watch") {
+                FieldButton("Airspace Watch") {
                     onAlphaTask(AlphaTaskType.AIRSPACE_WATCH)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Send Field Note") {
+                FieldButton("Send Field Note") {
                     onAlphaTask(AlphaTaskType.FIELD_NOTE)
                 }
 
                 
-                GoldButton("Evaluate ACK Retry Path") {
+                FieldButton("Evaluate ACK Retry Path") {
                     onEvaluateMissionAckRetryPath()
                 }
 
 
                 Text(
                     text = "Controlled ACK Retry",
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Policy: mission ACK only · trusted route required · no unsafe autonomous re-route",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Retry count: $missionAckRetryCount / $missionAckRetryLimit",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Status: $missionAckRetryStatusLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Cooldown: ${missionAckRetryCooldownMs}ms",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Pending ACK at: ${missionAckLastPendingAt ?: "None"}",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Mission send session: $missionAckLastSendSessionKeyLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Spacer(Modifier.height(6.dp))
-                GoldButton("Run Controlled ACK Retry") {
+                FieldButton("Run Controlled ACK Retry") {
                     onRunControlledMissionAckRetry()
                 }
 
 
                 Text(
                     text = "Path Attestation / Key Rotation Plan",
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Path attestation: $pathAttestationStatusLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Session keys: $sessionKeyRotationStatusLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Path receipts: $pathReceiptPolicyLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Relay hop proof: $relayHopAttestationPolicyLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Spacer(Modifier.height(6.dp))
-                GoldButton("Evaluate Path Attestation Plan") {
+                FieldButton("Evaluate Path Attestation Plan") {
                     onEvaluatePathAttestationPlan()
                 }
 
 
                 Text(
                     text = "Session Key Rotation",
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Current session key: $currentSessionKeyLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Rotation count: $sessionKeyRotationCount",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Status: $sessionKeyRotationStatusLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Spacer(Modifier.height(6.dp))
-                GoldButton("Rotate Session Key") {
+                FieldButton("Rotate Session Key") {
                     onRotateSessionScopedKey()
                 }
 
 
                 Text(
                     text = "Path Attestation Receipts",
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Receipt count: $pathAttestationReceiptCount",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Last receipt: $lastPathAttestationReceiptLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 if (pathAttestationReceiptHistory.isNotEmpty()) {
@@ -3422,97 +3448,97 @@ fun PollenConsoleScreen(
                     pathAttestationReceiptHistory.take(5).forEach { receipt ->
                         Text(
                             text = receipt,
-                            color = Color.LightGray,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                GoldButton("Generate Path Receipt") {
+                FieldButton("Generate Path Receipt") {
                     onGeneratePathAttestationReceipt()
                 }
 
 
                 Text(
                     text = "Trusted Re-route After ACK Timeout",
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Policy: mission only · ACK timeout required · path receipt + session key + GOOD/STRONG relay score",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Status: $trustedRerouteStatusLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Attempts: $trustedRerouteAttemptCount",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Last relay band: $trustedRerouteLastBandLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Last route decision: $trustedRerouteLastDecisionLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Spacer(Modifier.height(6.dp))
-                GoldButton("Evaluate Trusted Re-route") {
+                FieldButton("Evaluate Trusted Re-route") {
                     onEvaluateTrustedRerouteAfterAckTimeout()
                 }
 
 
                 Text(
                     text = "Battery / Connection Stability",
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Stability: $connectionStabilityLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Battery drain: $fieldMetricsBatteryDrainLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Session duration: $fieldMetricsSessionDurationLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Reconnects: $reconnectCount",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Disconnect duration: $longestDisconnectLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Text(
                     text = "Peer freshness: $peerFreshnessStatusLabel",
-                    color = Color.LightGray,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
                 Spacer(Modifier.height(6.dp))
-                GoldButton("Sample Stability") {
+                FieldButton("Sample Stability") {
                     onSampleBatteryAndConnectionStability()
                 }
 
 
-                GoldButton("Generate Analytics Export v2") {
+                FieldButton("Generate Analytics Export v2") {
                     onGenerateFieldAnalyticsExportV2()
                 }
                 Spacer(Modifier.height(12.dp))
@@ -3538,28 +3564,28 @@ fun PollenConsoleScreen(
 
 
                 
-                GoldButton("Run Trust Policy Stress Test") {
+                FieldButton("Run Trust Policy Stress Test") {
                     onRunTrustPolicyStressTest()
                 }
 
 
                 Text(
                     text = "Route Decision History",
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(6.dp))
                 if (routeDecisionHistory.isEmpty()) {
                     Text(
                         text = "No route decisions recorded yet. Run Trust Policy Stress Test.",
-                        color = Color.LightGray,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp
                     )
                 } else {
                     routeDecisionHistory.take(10).forEach { decisionLine ->
                         Text(
                             text = decisionLine,
-                            color = Color.LightGray,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
                         )
                     }
@@ -3570,37 +3596,37 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Sim Help Signal · Test Only") {
+                FieldButton("Sim Help Signal · Test Only") {
                     onAlphaTask(AlphaTaskType.SIMULATED_HELP_SIGNAL)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Mesh Echo") {
+                FieldButton("Mesh Echo") {
                     onAlphaTask(AlphaTaskType.MESH_ECHO)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Ping Peer") {
+                FieldButton("Ping Peer") {
                     onAlphaTask(AlphaTaskType.PING)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Protocol Version") {
+                FieldButton("Protocol Version") {
                     onAlphaTask(AlphaTaskType.PROTOCOL_VERSION)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Supported Tasks") {
+                FieldButton("Supported Tasks") {
                     onAlphaTask(AlphaTaskType.SUPPORTED_TASKS)
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                GoldButton("Node Health") {
+                FieldButton("Node Health") {
                     onAlphaTask(AlphaTaskType.NODE_HEALTH)
                 }
             }
@@ -3695,93 +3721,26 @@ private fun displayTimestamp(value: Long?): String {
 }
 
 @Composable
-private fun Header(
-    connected: Boolean,
-    peerCount: Int,
-    buildLabel: String
-) {
-    Column {
-        Text(
-            text = "POLLEN OS",
-            color = Color(0xFF15171C),
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Light
-        )
-
-        Text(
-            text = "$buildLabel · LIVE MESH TASK LAYER",
-            color = Color(0xFF55514A),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier
-                .shadow(8.dp, RoundedCornerShape(50))
-                .background(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFF252A31), Color(0xFF111418))
-                    ),
-                    shape = RoundedCornerShape(50)
-                )
-                .border(1.dp, GoldSoft, RoundedCornerShape(50))
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .background(if (connected) GoldBright else Color.Gray, CircleShape)
-            )
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Text(
-                text = if (connected) {
-                    "Peer Visible • $peerCount"
-                } else {
-                    "Searching"
-                },
-                color = TextPrimary,
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-    }
-}
-
-@Composable
 private fun CollapsiblePanel(
     title: String,
     initiallyExpanded: Boolean = false,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    var expanded by remember { mutableStateOf(initiallyExpanded) }
-
-    PremiumPanel {
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    val action = stringResource(if (expanded) R.string.field_hide else R.string.field_show, title)
+    FieldPanel(modifier) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = action) { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SectionTitle(title)
-
-            Button(
-                onClick = { expanded = !expanded },
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFE7E3DA),
-                    contentColor = Color(0xFF101318)
-                )
-            ) {
-                Text(
-                    text = if (expanded) "Hide" else "Show",
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Box(Modifier.weight(1f)) { SectionTitle(title) }
+            Icon(
+                if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                contentDescription = null, tint = MaterialTheme.colorScheme.primary
+            )
         }
-
         if (expanded) {
             Spacer(modifier = Modifier.height(12.dp))
             content()
@@ -3790,19 +3749,11 @@ private fun CollapsiblePanel(
 }
 
 @Composable
-private fun PremiumPanel(content: @Composable ColumnScope.() -> Unit) {
+internal fun FieldPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(12.dp, RoundedCornerShape(22.dp))
-            .background(
-                brush = Brush.verticalGradient(
-                    listOf(DeepPanel2, DeepPanel)
-                ),
-                shape = RoundedCornerShape(22.dp)
-            )
-            .border(1.dp, Gold.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
-            .padding(16.dp),
+        modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape).padding(16.dp),
         content = content
     )
 }
@@ -3810,10 +3761,8 @@ private fun PremiumPanel(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun SectionTitle(text: String) {
     Text(
-        text = text,
-        color = GoldSoft,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold
+        text, modifier = Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.titleLarge
     )
 }
 
@@ -3821,15 +3770,15 @@ private fun SectionTitle(text: String) {
 private fun InfoLine(label: String, value: String) {
     Column(modifier = Modifier.padding(vertical = 5.dp)) {
         Text(
-            text = label.uppercase(),
-            color = TextMuted,
-            style = MaterialTheme.typography.labelSmall,
+            text = label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold
         )
 
         Text(
             text = value,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium
         )
@@ -3841,20 +3790,20 @@ private fun TaskLine(task: AlphaTaskState) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF111418), RoundedCornerShape(14.dp))
-            .border(1.dp, Gold.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
             .padding(12.dp)
     ) {
         Text(
             text = task.taskType,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Bold
         )
 
         Text(
             text = "Status: ${task.status}",
-            color = GoldSoft,
+            color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold
         )
@@ -3862,7 +3811,7 @@ private fun TaskLine(task: AlphaTaskState) {
         task.latencyMs?.let { latency ->
             Text(
                 text = "Latency: ${latency}ms",
-                color = GoldSoft,
+                color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -3871,7 +3820,7 @@ private fun TaskLine(task: AlphaTaskState) {
         task.result?.let { result ->
             Text(
                 text = "Result: $result",
-                color = TextMuted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium
             )
@@ -3880,18 +3829,35 @@ private fun TaskLine(task: AlphaTaskState) {
 }
 
 @Composable
-private fun GoldButton(
+private fun FieldButtonPair(first: String, firstClick: () -> Unit, second: String, secondClick: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 304.dp || LocalDensity.current.fontScale >= 1.3f) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FieldButton(first, Modifier.fillMaxWidth(), firstClick)
+                FieldButton(second, Modifier.fillMaxWidth(), secondClick)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FieldButton(first, Modifier.weight(1f), firstClick)
+                FieldButton(second, Modifier.weight(1f), secondClick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FieldButton(
     text: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.height(64.dp),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.heightIn(min = 52.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFFE7E3DA),
-            contentColor = Color(0xFF101318)
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         )
     ) {
         Text(

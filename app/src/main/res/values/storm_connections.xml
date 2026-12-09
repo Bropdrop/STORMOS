@@ -1,0 +1,10 @@
+<resources>
+    <string name="storm_waiting_approval">Approved here. Ask the other person to approve on their phone.</string>
+    <string name="storm_send_to">Send to %1$s</string>
+    <string name="storm_send_reply_to">Send reply to %1$s</string>
+    <string name="storm_save_for_later">Save on this phone for later</string>
+    <string name="storm_offline_post_hint">Saved items stay on this phone until you send them to an approved nearby phone.</string>
+    <string name="storm_saved_send_failed">Saved on this phone. The transfer did not finish. Send this saved item again when the phone is connected.</string>
+    <string name="storm_approve_to_send">Approve the nearby phone to send now.</string>
+    <string name="storm_connections_more">Manage nearby phones</string>
+</resources>

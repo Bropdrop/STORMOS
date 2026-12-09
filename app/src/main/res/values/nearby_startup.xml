@@ -1,0 +1,3 @@
+<resources>
+    <string name="nearby_preference_failed">Could not save the nearby connection setting. Try again.</string>
+</resources>

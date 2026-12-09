@@ -1,0 +1,19 @@
+<resources>
+    <string name="storm_entry">Mode tempête · entraide locale</string>
+    <string name="storm_waiting_relay">En attente de la sauvegarde sur le téléphone à proximité.</string>
+    <string name="storm_gateway_failed">Échange incomplet. Vérifiez la connexion à la passerelle de test, puis réessayez.</string>
+    <string name="storm_no_updates">Aucun nouvel élément pour cet échange.</string>
+    <string name="storm_imported">Nouvelles mises à jour enregistrées sur ce téléphone.</string>
+    <string name="storm_gateway_stored">Élément enregistré à la passerelle de test.</string>
+    <string name="storm_contact_saved">Contact enregistré sur ce téléphone.</string>
+    <string name="storm_contacts_updated">Liste des contacts mise à jour.</string>
+    <string name="storm_send_failed">Transfert incomplet. Reconnectez les téléphones et réessayez.</string>
+    <string name="storm_radio_failed">Le partage à proximité n’a pas pu démarrer complètement. Vérifiez que le Bluetooth et le Wi-Fi sont activés.</string>
+    <string name="storm_nearby_permission">Autorisez l’accès aux appareils à proximité dans Android. Les anciennes versions d’Android exigent aussi l’autorisation de localisation pour la recherche.</string>
+    <string name="storm_nearby_off">Le partage à proximité est désactivé.</string>
+    <string name="storm_nearby_starting">Démarrage du partage à proximité…</string>
+    <string name="storm_nearby_ready">Le partage à proximité est activé. Ce téléphone est visible et recherche d’autres téléphones.</string>
+    <string name="storm_nearby_retry">Réessayer le partage à proximité</string>
+    <string name="storm_opt_out_failed">Partage arrêté. Le réglage n’a pas pu être enregistré. Vérifiez le mode tempête après le redémarrage.</string>
+    <string name="storm_nearby_opt_in">Quand le mode tempête est activé, ce téléphone recherche d’autres téléphones à l’ouverture de StormOS. Vous choisissez les téléphones à approuver et les éléments à envoyer.</string>
+</resources>

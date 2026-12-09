@@ -1,0 +1,28 @@
+<resources>
+    <string name="fx_reply_received">%1$s replied: %2$s</string>
+    <string name="fx_reply_for">Reply received for %1$s</string>
+    <string name="fx_expired">Request expired. Ask for a new request.</string>
+    <string name="fx_changed">Connection changed. Ask for a new request.</string>
+    <string name="fx_denied">The other phone declined to share its location.</string>
+    <string name="fx_unavailable">The other phone replied that its location is unavailable.</string>
+    <string name="fx_fix">Location received from the other phone.</string>
+    <string name="fx_failed">Location request failed or expired.</string>
+    <string name="fx_answered">Location reply received.</string>
+    <string name="fx_unreachable">Reconnect to the requesting phone and ask for a new request.</string>
+    <string name="fx_sending">Sending reply…</string>
+    <string name="fx_retry">Nearby could not confirm the reply. Try again while the request is open.</string>
+    <string name="fx_denial_sent">Refusal sent to %1$s.</string>
+    <string name="fx_no_fix_sent">Your phone replied that its location is unavailable.</string>
+    <string name="fx_fix_sent">Approved location sent to %1$s.</string>
+    <string name="fx_message_sent">Message sent to %1$s. Awaiting reply.</string>
+    <string name="fx_message_retry">Nearby could not confirm the message. Try again.</string>
+    <string name="fx_reply_sent">Reply sent to %1$s.</string>
+    <string name="fx_reply_retry">Nearby could not confirm the reply. Try again.</string>
+    <string name="fx_need_request">Open a location request and choose whether to share.</string>
+    <string name="fx_request_sent">Location requested from %1$s.</string>
+    <string name="fx_request_retry">Nearby could not confirm the request. Try again.</string>
+    <string name="fx_code_changed">The connection changed. Compare the current code on both phones.</string>
+    <string name="fx_forgotten">Phone approval cleared.</string>
+    <string name="fx_approve_both">Compare the code and approve the connection on both phones, then send again.</string>
+    <string name="fx_timeout">The other phone did not reply before the request expired.</string>
+</resources>

@@ -2,10 +2,26 @@ package com.stackbleedctrl.pollen
 
 import android.Manifest
 import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.widget.Toast
+import android.content.pm.PackageManager
 import android.nfc.NdefMessage
 import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
+import com.stackbleedctrl.pollen.storm.StormViewModel
+import com.stackbleedctrl.pollen.storm.ui.StormAction
+import com.stackbleedctrl.pollen.storm.ui.StormScreen
+import com.stackbleedctrl.pollen.storm.ui.StormNearbyStatus
+import com.stackbleedctrl.pollen.storm.ui.toStormNearbyStatus
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,32 +33,89 @@ import com.stackbleedctrl.pollen.tasks.TaskStatus
 import com.stackbleedctrl.pollen.ui.PollenConsoleScreen
 import dagger.hilt.android.AndroidEntryPoint
 
+internal fun emergencyDialIntent(): Intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "911", null))
+
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+    private val storm: StormViewModel by viewModels()
+    private var foreground by mutableStateOf(false)
+    private var fieldRequested by mutableStateOf(false)
+    private var fieldPermissionMissing by mutableStateOf(false)
+    private var fieldStartupError by mutableStateOf<String?>(null)
+    private var fieldStartRequested = false
+    private var residentPaused = false
+    private var permissionPrompted = false
+    private var permissionPending = false
 
-    private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-        val denied = results.filterValues { granted -> !granted }.keys
+    private val nearbyPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionPending = false
+        startRequestedNearby(prompt = false)
+    }
 
-        if (denied.isEmpty()) {
-            vm.permissionsReady()
-        } else {
-            vm.permissionsDenied(denied.joinToString())
+    private fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun residentAction(action: StormAction) {
+        when (action) {
+            StormAction.StartDiscovery -> {
+                residentPaused = false
+                startRequestedNearby(prompt = true, retry = true)
+            }
+            StormAction.StopDiscovery, StormAction.Disable -> {
+                residentPaused = true
+                storm.act(action)
+            }
+            StormAction.Enable -> {
+                residentPaused = false
+                permissionPrompted = false
+                storm.act(action)
+            }
+            else -> storm.act(action)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        fieldRequested = NearbyStartup.fieldEnabled(this)
+        residentPaused = savedInstanceState?.getBoolean("nearby_resident_paused") ?: false
+        permissionPrompted = savedInstanceState?.getBoolean("nearby_permission_prompted") ?: false
 
-    vm.dashboardInitialized()
-    handleNfcIntent(intent)
-
-    requestPollenPermissions()
+        vm.dashboardInitialized()
+        handleNfcIntent(intent)
 
         setContent {
+            var inStorm by rememberSaveable {
+                mutableStateOf(intent?.action !in setOf(NfcAdapter.ACTION_NDEF_DISCOVERED, NfcAdapter.ACTION_TAG_DISCOVERED))
+            }
+            var emergencyFromField by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(foreground, storm.state.enabled, fieldRequested) {
+                if (foreground) startRequestedNearby(prompt = !permissionPrompted)
+            }
+            LaunchedEffect(foreground, inStorm) {
+                if (foreground && !inStorm && !getSharedPreferences("field_nearby", MODE_PRIVATE).contains("enabled")) {
+                    enableFieldDiscovery()
+                }
+            }
+            if (inStorm || emergencyFromField) {
+                StormScreen(storm.state, ::residentAction,
+                    onBack = { if (emergencyFromField) emergencyFromField = false else finish() },
+                    onFieldConsole = {
+                        emergencyFromField = false
+                        inStorm = false
+                        // First entry opts into automatic Field startup. A saved pause is respected.
+                        if (!getSharedPreferences("field_nearby", MODE_PRIVATE).contains("enabled")) {
+                            enableFieldDiscovery()
+                        }
+                    },
+                    onDial911 = ::open911Dialler,
+                    openEmergencyInitially = emergencyFromField
+                )
+                return@setContent
+            }
+            BackHandler { inStorm = true }
+            val radioStatus by vm.nearbyRadioStatus.collectAsState()
             val uiState = vm.state
             val completedCount = uiState.tasks.count { it.status == TaskStatus.COMPLETED }
             val failedCount = uiState.tasks.count { it.status == TaskStatus.FAILED }
@@ -55,6 +128,24 @@ class MainActivity : ComponentActivity() {
                 ?.toLong()
 
             PollenConsoleScreen(
+                onApprovePhone = vm::trustSelectedPeer,
+                selectedPeerVerificationCode = uiState.selectedPeerVerificationCode,
+                receivedMissionMessageId = uiState.receivedMissionMessageId,
+                receivedMissionSenderLabel = uiState.receivedMissionSenderLabel,
+                receivedMissionMessageBody = uiState.receivedMissionMessageBody,
+                fieldExchangeStatus = uiState.fieldExchangeStatus,
+                onStormMode = { inStorm = true },
+                onEmergency = { emergencyFromField = true },
+                fieldDiscoveryRequested = fieldRequested,
+                fieldNearbyStatus = when {
+                    !fieldRequested -> StormNearbyStatus.OFF
+                    fieldPermissionMissing -> StormNearbyStatus.PERMISSION_REQUIRED
+                    fieldStartupError != null || radioStatus.fieldServiceError != null -> StormNearbyStatus.FAILED
+                    else -> radioStatus.toStormNearbyStatus()
+                },
+                fieldNearbyError = fieldStartupError ?: radioStatus.fieldServiceError
+                    ?: radioStatus.takeIf { it.failureReason != null }?.description(),
+                onPauseNearby = ::pauseFieldDiscovery,
                 connected = uiState.peerCount > 0,
                 peerCount = uiState.peerCount,
                 selectedPeerLabel = uiState.selectedPeerLabel,
@@ -137,6 +228,8 @@ class MainActivity : ComponentActivity() {
                 rangeProbeRunning = uiState.rangeProbeRunning,
                 rangeProbeSent = uiState.rangeProbeSent,
                 rangeProbeTotal = uiState.rangeProbeTotal,
+                rangeProbeSubmitted = uiState.rangeProbeSubmitted,
+                rangeProbeReturned = uiState.rangeProbeReturnedIds.size,
                 averageLatencyMs = averageLatencyMs,
                 completedCount = completedCount,
                 failedCount = failedCount,
@@ -166,14 +259,7 @@ class MainActivity : ComponentActivity() {
                 lastDisconnectedAt = uiState.lastDisconnectedAt,
                 lastReconnectedAt = uiState.lastReconnectedAt,
                 reconnectCount = uiState.reconnectCount,
-                onStartBrain = {
-    vm.startBrain()
-    ContextCompat.startForegroundService(
-        this,
-        Intent(this, PollenBrainService::class.java)
-    )
-    vm.brainServiceStarted()
-},
+                onStartBrain = ::enableFieldDiscovery,
                 onRunIntent = {
                     vm.submitIntent("Mesh Health Check")
                 },
@@ -205,8 +291,8 @@ class MainActivity : ComponentActivity() {
                 onRunFieldTestChecklist = vm::runFieldTestChecklist,
                 onRunRelayFoundationTest = vm::runRelayFoundationTest,
                 onRunRangeProbe = vm::runRangeProbe,
-                onSharePendingCoordinates = vm::shareCoordinatesForPendingRequest,
-                onDenyCoordinateRequest = vm::denyPendingCoordinateRequest,
+                onSharePendingCoordinates = { vm.shareCoordinatesForPendingRequest(uiState.pendingCoordinateRequestTaskId) },
+                onDenyCoordinateRequest = { vm.denyPendingCoordinateRequest(uiState.pendingCoordinateRequestTaskId) },
                 onRefreshLocalLocationReadiness = vm::refreshLocalLocationReadiness,
                 onStartFieldMetricsSession = vm::startFieldMetricsSession,
                 onRefreshFieldMetrics = vm::refreshFieldMetrics,
@@ -223,19 +309,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun open911Dialler() {
+        try {
+            startActivity(emergencyDialIntent())
+        } catch (_: ActivityNotFoundException) {
+            showDiallerUnavailable()
+        } catch (_: SecurityException) {
+            showDiallerUnavailable()
+        }
+    }
+
+    private fun showDiallerUnavailable() {
+        Toast.makeText(this, R.string.sos_dialler_unavailable, Toast.LENGTH_LONG).show()
+    }
+
     private fun shareTesterLog() {
         val logText = vm.buildTesterLog()
 
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "POLLEN-OS Alpha Tester Log")
+            putExtra(Intent.EXTRA_SUBJECT, getString(R.string.field_log_subject))
             putExtra(Intent.EXTRA_TEXT, logText)
         }
 
         startActivity(
             Intent.createChooser(
                 sendIntent,
-                "Export POLLEN-OS Tester Log"
+                getString(R.string.field_log_chooser)
             )
         )
     }
@@ -288,23 +388,80 @@ class MainActivity : ComponentActivity() {
             .firstOrNull { it.isNotBlank() }
     }
 
-    private fun requestPollenPermissions() {
-        val permissions = mutableListOf<String>()
+    override fun onResume() {
+        super.onResume()
+        foreground = true
+    }
 
-        permissions += Manifest.permission.ACCESS_FINE_LOCATION
-        permissions += Manifest.permission.ACCESS_COARSE_LOCATION
+    override fun onPause() {
+        foreground = false
+        super.onPause()
+    }
 
-        if (Build.VERSION.SDK_INT >= 31) {
-            permissions += Manifest.permission.BLUETOOTH_SCAN
-            permissions += Manifest.permission.BLUETOOTH_CONNECT
-            permissions += Manifest.permission.BLUETOOTH_ADVERTISE
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("nearby_resident_paused", residentPaused)
+        outState.putBoolean("nearby_permission_prompted", permissionPrompted)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun enableFieldDiscovery() {
+        if (!NearbyStartup.setFieldEnabled(this, true)) {
+            fieldStartupError = getString(R.string.nearby_preference_failed)
+            return
         }
+        fieldRequested = true
+        startRequestedNearby(prompt = true, retry = true, fieldExtras = true)
+    }
 
-        if (Build.VERSION.SDK_INT >= 33) {
-            permissions += Manifest.permission.POST_NOTIFICATIONS
-            permissions += Manifest.permission.NEARBY_WIFI_DEVICES
+    private fun pauseFieldDiscovery() {
+        if (!NearbyStartup.setFieldEnabled(this, false)) {
+            fieldStartupError = getString(R.string.nearby_preference_failed)
+            return
         }
+        fieldRequested = false
+        fieldStartRequested = false
+        fieldStartupError = null
+        stopService(Intent(this, PollenBrainService::class.java))
+    }
 
-        permissionLauncher.launch(permissions.toTypedArray())
+    private fun startRequestedNearby(prompt: Boolean, retry: Boolean = false, fieldExtras: Boolean = false) {
+        if (!foreground) return
+        val residentWanted = storm.state.enabled && !residentPaused
+        if (!residentWanted && !fieldRequested) return
+        val missing = NearbyStartup.permissions().filterNot(::granted)
+        fieldPermissionMissing = fieldRequested && missing.isNotEmpty()
+        if (missing.isNotEmpty()) {
+            if (residentWanted) storm.radioPermissionDenied()
+            if (fieldRequested) {
+                fieldStartRequested = false
+                vm.permissionsDenied(missing.joinToString())
+                stopService(Intent(this, PollenBrainService::class.java))
+            }
+        } else {
+            if (residentWanted && (retry || !storm.state.sharingRequested)) storm.act(StormAction.StartDiscovery)
+            if (fieldRequested && (retry || !fieldStartRequested)) {
+                try {
+                    vm.permissionsReady()
+                    vm.startBrain()
+                    ContextCompat.startForegroundService(this, Intent(this, PollenBrainService::class.java))
+                    fieldStartRequested = true
+                    fieldStartupError = null
+                    vm.brainServiceStarted()
+                } catch (error: RuntimeException) {
+                    fieldStartupError = "${error.javaClass.simpleName}: ${error.message.orEmpty().take(160)}"
+                }
+            }
+        }
+        if (!prompt || permissionPending) return
+        val permissions = NearbyStartup.permissions().toMutableList()
+        if (fieldExtras) {
+            permissions += Manifest.permission.ACCESS_COARSE_LOCATION
+            permissions += Manifest.permission.ACCESS_FINE_LOCATION
+            if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.POST_NOTIFICATIONS
+        }
+        if (permissions.all(::granted)) return
+        permissionPrompted = true
+        permissionPending = true
+        nearbyPermissions.launch(permissions.distinct().toTypedArray())
     }
 }

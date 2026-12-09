@@ -1,0 +1,28 @@
+<resources>
+    <string name="fx_reply_received">Réponse de %1$s : %2$s</string>
+    <string name="fx_reply_for">Réponse reçue pour %1$s</string>
+    <string name="fx_expired">La demande a expiré. Demandez un nouvel envoi.</string>
+    <string name="fx_changed">La connexion a changé. Demandez un nouvel envoi.</string>
+    <string name="fx_denied">L’autre téléphone a refusé de partager sa position.</string>
+    <string name="fx_unavailable">L’autre téléphone indique que sa position est indisponible.</string>
+    <string name="fx_fix">Position reçue de l’autre téléphone.</string>
+    <string name="fx_failed">La demande de position a échoué ou a expiré.</string>
+    <string name="fx_answered">Réponse à la demande de position reçue.</string>
+    <string name="fx_unreachable">Reconnectez les téléphones et demandez un nouvel envoi.</string>
+    <string name="fx_sending">Envoi de la réponse…</string>
+    <string name="fx_retry">Partage à proximité n’a pas confirmé la réponse. Réessayez tant que la demande est ouverte.</string>
+    <string name="fx_denial_sent">Refus envoyé à %1$s.</string>
+    <string name="fx_no_fix_sent">Votre téléphone a répondu que sa position est indisponible.</string>
+    <string name="fx_fix_sent">Position approuvée envoyée à %1$s.</string>
+    <string name="fx_message_sent">Message envoyé à %1$s. En attente d’une réponse.</string>
+    <string name="fx_message_retry">Partage à proximité n’a pas confirmé le message. Réessayez.</string>
+    <string name="fx_reply_sent">Réponse envoyée à %1$s.</string>
+    <string name="fx_reply_retry">Partage à proximité n’a pas confirmé la réponse. Réessayez.</string>
+    <string name="fx_need_request">Ouvrez une demande de position et choisissez de la partager ou non.</string>
+    <string name="fx_request_sent">Position demandée à %1$s.</string>
+    <string name="fx_request_retry">Partage à proximité n’a pas confirmé la demande. Réessayez.</string>
+    <string name="fx_code_changed">La connexion a changé. Comparez le code affiché sur les deux téléphones.</string>
+    <string name="fx_forgotten">L’approbation du téléphone a été retirée.</string>
+    <string name="fx_approve_both">Comparez le code et approuvez la connexion sur les deux téléphones, puis renvoyez votre demande.</string>
+    <string name="fx_timeout">L’autre téléphone n’a pas répondu avant l’expiration de la demande.</string>
+</resources>

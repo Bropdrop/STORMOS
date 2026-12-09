@@ -13,6 +13,7 @@ class SwarmCoordinator @Inject constructor(
 ) {
     fun start() = mesh.start()
     fun stop() = mesh.stop()
+    fun fieldServiceFailed(reason: String) = mesh.fieldServiceFailed(reason)
 
     fun meshPing() {
         val message = MeshMessage(
@@ -48,8 +49,9 @@ class SwarmCoordinator @Inject constructor(
         mesh.broadcast(message.encode())
     }
 
-    fun sendMeshPacketToBestPeer(packetJson: String): Boolean {
-        val peer = routes.choosePeer(mesh.peers())
+    suspend fun sendMeshPacketToBestPeer(packetJson: String, label: String?, endpointId: String?): Boolean {
+        val peers = mesh.fieldPeers()
+        val peer = if (label == null) routes.choosePeer(peers) else peers.fieldPeer(label, endpointId)
 
         if (peer == null) {
             tracer.trace("swarm", "no peer available for targeted mesh packet")

@@ -1,12 +1,15 @@
 package com.stackbleedctrl.pollen.swarm
 
 import android.content.Context
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.tasks.Task
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback
 import com.google.android.gms.nearby.connection.ConnectionResolution
 import com.google.android.gms.nearby.connection.ConnectionsClient
+import com.google.android.gms.nearby.connection.ConnectionsStatusCodes
 import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo
 import com.google.android.gms.nearby.connection.DiscoveryOptions
 import com.google.android.gms.nearby.connection.EndpointDiscoveryCallback
@@ -14,6 +17,7 @@ import com.google.android.gms.nearby.connection.Payload
 import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.google.android.gms.nearby.connection.Strategy
+import com.stackbleedctrl.pollen.storm.StormNearbyLink
 import com.stackbleedctrl.pollen.identity.DeviceIdProvider
 import com.stackbleedctrl.pollen.mesh.MeshCrypto
 import com.stackbleedctrl.pollen.mesh.MeshPacket
@@ -28,6 +32,13 @@ import com.stackbleedctrl.pollen.tracing.PollenTracer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Singleton
 class NearbyMeshCoordinator @Inject constructor(
@@ -63,79 +74,117 @@ class NearbyMeshCoordinator @Inject constructor(
     private val recentRelayMessageIds: LinkedHashMap<String, Long> = linkedMapOf()
     private val maxRecentRelayMessageIds = 200
 
+    val stormLink = StormNearbyLink { endpointId, frame, failed ->
+        runCatching { client.sendPayload(endpointId, Payload.fromBytes(frame.toByteArray(Charsets.UTF_8))) }
+            .onSuccess { task -> task.addOnFailureListener { failed() } }
+            .onFailure { failed() }
+    }
+    private val radios = NearbyRadioSession()
+    val radioStatus = radios.status
+    private val fieldActive get() = radios.hasOwner(NearbyOwner.FIELD)
+    private val stormActive get() = radios.hasOwner(NearbyOwner.RESIDENT)
+
+    fun openStormLink(listener: StormNearbyLink.Listener) {
+        stormLink.attach(listener)
+        ensureRadios(NearbyOwner.RESIDENT)
+    }
+
+    fun closeStormLink() {
+        stormLink.detach()
+        if (radios.release(NearbyOwner.RESIDENT)) stopRadios()
+    }
+
+    fun disconnectStormPeer(id: String) {
+        stormLink.disconnected(id)
+        client.disconnectFromEndpoint(id)
+    }
+
+    fun fieldServiceFailed(reason: String) {
+        radios.fieldServiceFailed(reason)
+        bus.tryEmit(BrainEvent.MeshStatus(reason))
+    }
+
     fun start() {
-        tracer.trace("mesh", "start advertise + discover")
-        emitMeshStatus("Starting advertise + discover")
+        val joining = !fieldActive
+        ensureRadios(NearbyOwner.FIELD)
+        if (joining) peers.values.filter { it.connected }.forEach { peer ->
+            trustManager.notePeer(peer.id)
+            emitMeshStatus("POLLEN_PEER_LABEL|${peer.name}")
+        }
+    }
 
-        val advertisingTask = client.startAdvertising(
-            localName,
-            serviceId,
-            lifecycle,
-            AdvertisingOptions.Builder()
-                .setStrategy(Strategy.P2P_CLUSTER)
-                .build()
-        )
-
-        emitMeshStatus("Advertising request submitted")
-
-        advertisingTask
-            .addOnSuccessListener {
-                emitMeshStatus("Advertising started")
-            }
-            .addOnFailureListener { error ->
-                emitMeshStatus("Advertising failed: ${error.message ?: error.javaClass.simpleName}")
-            }
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    emitMeshStatus("Advertising complete: success")
-                } else {
-                    val message = task.exception?.message
-                        ?: task.exception?.javaClass?.simpleName
-                        ?: "unknown"
-                    emitMeshStatus("Advertising complete: failed $message")
+    private fun ensureRadios(owner: NearbyOwner) {
+        val previous = radioStatus.value
+        val attempts = radios.acquire(owner)
+        if (previous.failureReason != null) emitMeshStatus("Previous startup · ${previous.description()}")
+        emitMeshStatus(radioStatus.value.description())
+        for (attempt in attempts) {
+            val task = try {
+                when (attempt.role) {
+                    NearbyRole.ADVERTISING -> client.startAdvertising(
+                        localName, serviceId, lifecycle(attempt),
+                        AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()
+                    )
+                    NearbyRole.DISCOVERY -> client.startDiscovery(
+                        serviceId, discovery(attempt),
+                        DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()
+                    )
                 }
+            } catch (error: RuntimeException) {
+                finishStartup(attempt, sdkReason(error))
+                continue
             }
-
-        val discoveryTask = client.startDiscovery(
-            serviceId,
-            discovery,
-            DiscoveryOptions.Builder()
-                .setStrategy(Strategy.P2P_CLUSTER)
-                .build()
-        )
-
-        emitMeshStatus("Discovery request submitted")
-
-        discoveryTask
-            .addOnSuccessListener {
-                emitMeshStatus("Discovery started")
-            }
-            .addOnFailureListener { error ->
-                emitMeshStatus("Discovery failed: ${error.message ?: error.javaClass.simpleName}")
-            }
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    emitMeshStatus("Discovery complete: success")
-                } else {
-                    val message = task.exception?.message
-                        ?: task.exception?.javaClass?.simpleName
-                        ?: "unknown"
-                    emitMeshStatus("Discovery complete: failed $message")
+            task.addOnCompleteListener { result ->
+                val failure = when {
+                    result.isSuccessful -> null
+                    result.isCanceled -> "cancelled"
+                    else -> sdkReason(result.exception)
                 }
+                finishStartup(attempt, failure)
             }
+        }
+    }
+
+    private fun finishStartup(attempt: NearbyRadioSession.Attempt, failure: String?) {
+        if (!radios.complete(attempt, failure)) return
+        if (failure != null) stormLink.radioFailure()
+        emitMeshStatus(radioStatus.value.description())
+    }
+
+    private fun sdkReason(error: Exception?): String = when (error) {
+        is ApiException -> "${ConnectionsStatusCodes.getStatusCodeString(error.statusCode)} (${error.statusCode})"
+        null -> "unknown SDK failure"
+        else -> error.javaClass.simpleName
     }
 
     fun stop() {
+        if (!fieldActive) return
+        if (radios.release(NearbyOwner.FIELD)) {
+            stopRadios()
+        } else {
+            // A resident session may keep its approved links after Field is paused.
+            bus.tryEmit(BrainEvent.MeshStatus("Field discovery paused"))
+            bus.tryEmit(BrainEvent.PeerCountChanged(0))
+        }
+    }
+
+    private fun stopRadios() {
+        stormLink.reset()
         client.stopAllEndpoints()
         client.stopAdvertising()
         client.stopDiscovery()
+        outgoingTransfers.values.toList().forEach { it.complete(false) }
         peers.clear()
         emitMeshStatus("Mesh stopped")
     }
 
+    // Field and resident ownership are independent even when they share a physical link.
+    internal fun fieldPeers(): List<PeerNode> = if (fieldActive) peers.values.toList() else emptyList()
+
     fun peers(): List<PeerNode> = peers.values.toList()
 
     fun broadcast(text: String) {
+        if (stormActive && !fieldActive) return
         val connectedPeers = peers.filterValues { it.connected }
 
         if (connectedPeers.isEmpty()) {
@@ -150,19 +199,38 @@ class NearbyMeshCoordinator @Inject constructor(
         emitMeshStatus("Payload sent to ${connectedPeers.size} peer(s)")
     }
 
-    fun sendToPeer(endpointId: String, text: String): Boolean {
-        val peer = peers[endpointId]
+    private val fieldEvents = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val outgoingTransfers = mutableMapOf<Pair<String, Long>, CompletableDeferred<Boolean>>()
 
-        if (peer?.connected != true) {
+    private fun emitFieldEvent(event: BrainEvent) {
+        fieldEvents.launch { bus.emit(event) }
+    }
+
+    suspend fun sendToPeer(endpointId: String, text: String): Boolean {
+        if (!fieldActive || peers[endpointId]?.connected != true) {
             emitMeshStatus("Target peer unavailable: ${peerLabel(endpointId)}")
             return false
         }
 
-        client.sendPayload(endpointId, Payload.fromBytes(text.toByteArray()))
-        emitMeshStatus("Payload sent directly to ${peerLabel(endpointId)}")
-        return true
+        val payload = Payload.fromBytes(text.toByteArray(Charsets.UTF_8))
+        val key = endpointId to payload.id
+        val transfer = CompletableDeferred<Boolean>()
+        outgoingTransfers[key] = transfer
+        val delivered = try {
+            client.sendPayload(endpointId, payload).addOnCompleteListener { submission ->
+                if (!submission.isSuccessful) transfer.complete(false)
+            }
+            withTimeoutOrNull(15_000L) { transfer.await() } ?: false
+        } catch (error: RuntimeException) {
+            if (error is CancellationException) throw error
+            false
+        } finally {
+            outgoingTransfers.remove(key)
+        }
+        if (delivered) emitMeshStatus("Payload sent directly to ${peerLabel(endpointId)}")
+        else emitMeshStatus("Nearby transfer unconfirmed: ${peerLabel(endpointId)}")
+        return delivered
     }
-
 
     private fun relayFingerprintFor(packetId: String, taskName: String): String {
         return "$packetId:$taskName"
@@ -421,6 +489,18 @@ class NearbyMeshCoordinator @Inject constructor(
         return peerName ?: endpointId
     }
 
+    private fun submitTaskResult(endpointId: String, destination: String, result: MeshPacket) {
+        val response = MeshMessage(type = MeshMessageType.ROUTE, fromNodeId = localIdentity.nodeId,
+            toNodeId = destination, payload = result.toJson())
+        runCatching {
+            client.sendPayload(endpointId, Payload.fromBytes(response.encode().toByteArray(Charsets.UTF_8)))
+        }.onSuccess { submission ->
+            submission.addOnCompleteListener {
+                emitMeshStatus(if (it.isSuccessful) "TASK_RESULT submitted: ${result.taskType}" else "TASK_RESULT submission failed: ${result.taskType}")
+            }
+        }.onFailure { emitMeshStatus("TASK_RESULT submission failed: ${result.taskType}") }
+    }
+
     private fun isSensitiveTask(packet: MeshPacket): Boolean {
         return packet.taskType == AlphaTaskType.LOCATION_SNAPSHOT.name ||
             packet.taskType == AlphaTaskType.REQUEST_COORDINATES.name ||
@@ -451,7 +531,7 @@ class NearbyMeshCoordinator @Inject constructor(
             return "Sensitive task rejected: $taskName peer not trusted · from=$peerName"
         }
 
-        if (!sensitiveTaskPolicy.isTrustedPeerLabel(packet.senderLabel)) {
+        if (!sensitiveTaskPolicy.isApproved(peers.values.fieldPeer(packet.senderLabel, endpointId))) {
             val expected = sensitiveTaskPolicy.currentTrustedPeerLabel().ifBlank { "none" }
             return "Sensitive task rejected: $taskName sender not locally trusted · expected=$expected · got=${packet.senderLabel ?: "none"}"
         }
@@ -460,37 +540,48 @@ class NearbyMeshCoordinator @Inject constructor(
     }
 
     private fun emitMeshStatus(text: String) {
+        if (stormActive && !fieldActive) return
         tracer.trace("mesh", text)
         bus.tryEmit(BrainEvent.MeshStatus(text))
         bus.tryEmit(BrainEvent.PeerCountChanged(connectedPeerCount()))
     }
 
-    private val lifecycle = object : ConnectionLifecycleCallback() {
+    private fun lifecycle(attempt: NearbyRadioSession.Attempt): ConnectionLifecycleCallback = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
+            if (!radios.isCurrent(attempt)) return
             peers[endpointId] = PeerNode(
                 id = endpointId,
                 name = info.endpointName,
+                verificationCode = info.authenticationDigits.orEmpty(),
+                sessionId = java.util.UUID.randomUUID().toString(),
                 connected = false
             )
 
+            radios.recordConnectionEvent("Connection initiated; acceptance requested")
+            stormLink.initiated(endpointId, info.endpointName, info.authenticationDigits.orEmpty())
             emitMeshStatus("Connection initiated: ${info.endpointName}")
             emitMeshStatus("POLLEN_PEER_LABEL|${info.endpointName}")
-            client.acceptConnection(endpointId, payloads)
+            submitConnectionStep(attempt, "Accept connection") {
+                client.acceptConnection(endpointId, payloads(attempt))
+            }
         }
 
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
+            if (!radios.isCurrent(attempt)) return
             val connected = result.status.isSuccess
 
             peers[endpointId] =
-                peers[endpointId]?.copy(connected = connected)
+                peers[endpointId]?.connectionResult(connected)
                     ?: PeerNode(
                         id = endpointId,
                         name = endpointId,
                         connected = connected
                     )
 
+            radios.recordConnectionEvent(if (connected) "Connected" else "Connection failed: ${result.status.statusCode}")
+            if (connected) stormLink.connected(endpointId) else stormLink.disconnected(endpointId)
             if (connected) {
-                trustManager.notePeer(endpointId)
+                if (fieldActive) trustManager.notePeer(endpointId)
                 emitMeshStatus("Connected node: ${peerLabel(endpointId)}")
             } else {
                 emitMeshStatus("Connection failed: ${result.status.statusCode}")
@@ -498,8 +589,12 @@ class NearbyMeshCoordinator @Inject constructor(
         }
 
         override fun onDisconnected(endpointId: String) {
+            if (!radios.isCurrent(attempt)) return
+            outgoingTransfers.filterKeys { it.first == endpointId }.values.forEach { it.complete(false) }
+            radios.recordConnectionEvent("Disconnected")
+            stormLink.disconnected(endpointId)
             peers[endpointId] =
-                peers[endpointId]?.copy(connected = false)
+                peers[endpointId]?.connectionResult(false)
                     ?: PeerNode(
                         id = endpointId,
                         name = endpointId,
@@ -510,28 +605,49 @@ class NearbyMeshCoordinator @Inject constructor(
         }
     }
 
-    private val discovery = object : EndpointDiscoveryCallback() {
-        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
-            peers[endpointId] = PeerNode(
-                id = endpointId,
-                name = info.endpointName,
-                connected = false
-            )
-
-            emitMeshStatus("Found node: ${info.endpointName}")
-            emitMeshStatus("POLLEN_PEER_LABEL|${info.endpointName}")
-            client.requestConnection(localName, endpointId, lifecycle)
+    private fun submitConnectionStep(
+        attempt: NearbyRadioSession.Attempt, operation: String, submit: () -> Task<Void>
+    ) {
+        fun failed(error: Exception) {
+            if (!radios.isCurrent(attempt)) return
+            val event = "$operation failed: ${sdkReason(error)}"
+            radios.recordConnectionEvent(event)
+            emitMeshStatus(event)
         }
-
-        override fun onEndpointLost(endpointId: String) {
-            peers.remove(endpointId)
-            emitMeshStatus("Lost node: ${peerLabel(endpointId)}")
+        try {
+            submit().addOnFailureListener { failed(it) }
+        } catch (error: RuntimeException) {
+            failed(error)
         }
     }
 
-    private val payloads = object : PayloadCallback() {
+    private fun discovery(attempt: NearbyRadioSession.Attempt): EndpointDiscoveryCallback = object : EndpointDiscoveryCallback() {
+        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
+            if (!radios.isCurrent(attempt)) return
+            radios.recordSighting()
+            if (!peers.recordSighting(endpointId, info.endpointName)) return
+            emitMeshStatus("Found node: ${info.endpointName}")
+            emitMeshStatus("POLLEN_PEER_LABEL|${info.endpointName}")
+            radios.recordConnectionEvent("Connection requested")
+            submitConnectionStep(attempt, "Request connection") {
+                client.requestConnection(localName, endpointId, lifecycle(attempt))
+            }
+        }
+
+        override fun onEndpointLost(endpointId: String) {
+            if (!radios.isCurrent(attempt)) return
+            val label = peerLabel(endpointId)
+            peers.loseSighting(endpointId)
+            emitMeshStatus("No longer advertising: $label")
+        }
+    }
+
+    private fun payloads(attempt: NearbyRadioSession.Attempt): PayloadCallback = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
+            if (!radios.isCurrent(attempt)) return
             val text = payload.asBytes()?.decodeToString() ?: return
+
+            if (stormLink.handle(endpointId, text, fieldActive)) return
 
             tracer.trace("mesh", "received from=$endpointId msg=$text")
             trustManager.notePeer(endpointId)
@@ -572,11 +688,9 @@ class NearbyMeshCoordinator @Inject constructor(
                         return
                     }
 
-                    relayRouteOnce(
-                        sourceEndpointId = endpointId,
-                        message = message,
-                        packet = packet
-                    )
+                    if (packet.taskType != AlphaTaskType.FIELD_NOTE.name || !packet.usesPeerKey()) {
+                        relayRouteOnce(sourceEndpointId = endpointId, message = message, packet = packet)
+                    }
 
                     if (packet.usesPeerKey() && packet.senderLabel.isNullOrBlank()) {
                         emitMeshStatus(
@@ -593,6 +707,10 @@ class NearbyMeshCoordinator @Inject constructor(
                         null
                     }
 
+                    if (!packet.integrityValid()) {
+                        emitMeshStatus("Packet rejected: invalid integrity ${packet.taskType ?: packet.type.name}")
+                        return
+                    }
                     val decryptedPacket = packet.decryptPayload(inboundPeerKeyMaterial)
 
                     if (decryptedPacket == null) {
@@ -635,8 +753,8 @@ class NearbyMeshCoordinator @Inject constructor(
 
                     val packetAgeMs = decryptedPacket.ageMs()
                     val integrityState = when {
-                        !decryptedPacket.hasIntegrityTag() -> "missing"
-                        decryptedPacket.integrityValid() -> "valid"
+                        !packet.hasIntegrityTag() -> "missing"
+                        packet.integrityValid() -> "valid"
                         else -> "invalid"
                     }
 
@@ -656,13 +774,6 @@ class NearbyMeshCoordinator @Inject constructor(
                     emitMeshStatus(
                         "Packet security: ${decryptedPacket.taskType ?: decryptedPacket.type.name} from $packetSender · age=${packetAgeMs}ms · integrity=$integrityState · encryption=$encryptionState$missionGroupState"
                     )
-
-                    if (!decryptedPacket.integrityValid()) {
-                        emitMeshStatus(
-                            "Packet rejected: invalid integrity ${decryptedPacket.taskType ?: decryptedPacket.type.name}"
-                        )
-                        return
-                    }
 
                     if (isReplayPacket(decryptedPacket.packetNonce)) {
                         emitMeshStatus(
@@ -691,29 +802,6 @@ class NearbyMeshCoordinator @Inject constructor(
                         MeshPacketType.TASK_REQUEST -> {
                             emitMeshStatus("TASK_REQUEST ${decryptedPacket.taskType} from ${decryptedPacket.fromNodeId}")
 
-                            if (decryptedPacket.taskType == "REQUEST_COORDINATES") {
-                                emitMeshStatus(
-                                    "REQUEST_COORDINATES received; preparing consent prompt · " +
-                                        "from=${decryptedPacket.senderLabel?.ifBlank { decryptedPacket.fromNodeId } ?: decryptedPacket.fromNodeId} · " +
-                                        "taskId=${decryptedPacket.taskId}"
-                                )
-                                val requester = decryptedPacket.senderLabel
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?: decryptedPacket.fromNodeId.ifBlank { "Unknown peer" }
-                                val requestTaskId = decryptedPacket.taskId
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?: decryptedPacket.packetId
-
-                                bus.tryEmit(
-                                    BrainEvent.MeshStatus(
-                                        "POLLEN_COORDINATE_REQUEST|$requester|$requestTaskId"
-                                    )
-                                )
-
-                                emitMeshStatus("COORDINATE_REQUEST pending approval from $requester")
-                                return
-                            }
-
                             when (decryptedPacket.taskType) {
                                 AlphaTaskType.DISTRESS_BEACON.name,
                                 AlphaTaskType.RESCUE_FLAG.name,
@@ -736,7 +824,10 @@ class NearbyMeshCoordinator @Inject constructor(
                                 }
                             }
 
-                            if (isSensitiveTask(decryptedPacket)) {
+                            val missionBody = decryptedPacket.payload.orEmpty()
+                            val isMissionNote = decryptedPacket.taskType == AlphaTaskType.FIELD_NOTE.name &&
+                                (missionBody.startsWith("MISSION_MESSAGE|") || missionBody.startsWith("MISSION_ACK|"))
+                            if (isSensitiveTask(decryptedPacket) || isMissionNote) {
                                 val failure = sensitiveTaskSecurityFailure(
                                     packet = packet,
                                     endpointId = endpointId
@@ -744,6 +835,14 @@ class NearbyMeshCoordinator @Inject constructor(
 
                                 if (failure != null) {
                                     emitMeshStatus(failure)
+                                    val sender = packet.senderLabel
+                                    if (inboundPeerKeyMaterial != null && sender != null &&
+                                        peers.values.fieldPeer(sender, endpointId) != null && !sensitiveTaskPolicy.isApproved(peers[endpointId])) {
+                                        val blocked = MeshPacket(type = MeshPacketType.TASK_RESULT, fromNodeId = localIdentity.nodeId,
+                                            senderLabel = localName, taskId = packet.taskId, taskType = packet.taskType,
+                                            payload = "FIELD_APPROVAL_REQUIRED", success = false).encryptPayload(inboundPeerKeyMaterial)
+                                        submitTaskResult(endpointId, decryptedPacket.fromNodeId, blocked)
+                                    }
                                     return
                                 }
 
@@ -751,14 +850,29 @@ class NearbyMeshCoordinator @Inject constructor(
                                     "Sensitive task approved: ${decryptedPacket.taskType} · peer-key · trusted · fresh route"
                                 )
 
+                                val requester = packet.senderLabel ?: return
+                                val session = peers[endpointId]?.sessionId ?: return
                                 if (decryptedPacket.taskType == AlphaTaskType.REQUEST_COORDINATES.name) {
-                                    val requester = decryptedPacket.senderLabel ?: decryptedPacket.fromNodeId
-                                    val requestTaskId = decryptedPacket.taskId
-                                        ?.takeIf { it.isNotBlank() }
-                                        ?: decryptedPacket.packetId
-                                    emitMeshStatus("POLLEN_COORDINATE_REQUEST|$requester|$requestTaskId")
+                                    val taskId = packet.taskId?.takeIf { it.isNotBlank() } ?: return
+                                    emitFieldEvent(BrainEvent.FieldRequest(endpointId, requester, taskId, packet.createdAt, session))
                                     emitMeshStatus("Coordinate request awaiting explicit local approval")
                                     return
+                                }
+                                if (decryptedPacket.taskType == AlphaTaskType.LOCATION_SNAPSHOT.name ||
+                                    decryptedPacket.taskType == AlphaTaskType.SHARE_COORDINATES.name) {
+                                    emitMeshStatus("Use REQUEST_COORDINATES for per-request location approval")
+                                    return
+                                }
+                                if (isMissionNote && missionBody.startsWith("MISSION_MESSAGE|")) {
+                                    val taskId = packet.taskId ?: return
+                                    if (missionBody.substringAfter("MISSION_MESSAGE|id=", "").substringBefore('|') != taskId) return
+                                    emitFieldEvent(BrainEvent.FieldRequest(endpointId, requester, taskId, packet.createdAt, session,
+                                        missionBody.substringAfter("|body=", "")))
+                                } else if (isMissionNote) {
+                                    val id = missionBody.substringAfter("MISSION_ACK|id=", "").substringBefore('|')
+                                    if (id.isBlank()) return
+                                    emitFieldEvent(BrainEvent.FieldRequest(endpointId, requester, id, packet.createdAt, session,
+                                        missionBody.substringAfter("|body=", ""), acknowledgement = true))
                                 }
                             }
 
@@ -769,51 +883,28 @@ class NearbyMeshCoordinator @Inject constructor(
                             val rawResult = alphaTaskEngine.handleTask(decryptedPacket)
                                 .copy(senderLabel = localName)
 
-                            rawResult.payload?.let { localResultPayload ->
-                                if (
-                                    localResultPayload.contains("MISSION_MESSAGE_RECEIVED:", ignoreCase = true) ||
-                                    localResultPayload.contains("MISSION_ACK_RECEIVED:", ignoreCase = true)
-                                ) {
-                                    emitMeshStatus(localResultPayload)
-                                }
-                            }
-
                             val result = rawResult.encryptPayload(responsePeerKeyMaterial)
 
-                            val response = MeshMessage(
-                                type = MeshMessageType.ROUTE,
-                                fromNodeId = result.fromNodeId,
-                                toNodeId = decryptedPacket.fromNodeId,
-                                payload = result.toJson()
-                            )
-
-                            broadcast(response.encode())
-                            emitMeshStatus("TASK_RESULT sent: ${result.taskType}")
+                            submitTaskResult(endpointId, decryptedPacket.fromNodeId, result)
                         }
 
                         MeshPacketType.TASK_RESULT -> {
-                            if (isSensitiveTask(decryptedPacket) && !packet.usesPeerKey()) {
-                                emitMeshStatus(
-                                    "Sensitive result rejected: ${decryptedPacket.taskType} requires peer-key encryption"
-                                )
-                                return
-                            }
-
-                            if (isSensitiveTask(decryptedPacket) && decryptedPacket.senderLabel.isNullOrBlank()) {
-                                emitMeshStatus(
-                                    "Sensitive result rejected: ${decryptedPacket.taskType} missing sender label"
-                                )
-                                return
-                            }
-
-                            if (isSensitiveTask(decryptedPacket)) {
+                            val privateMissionResult = decryptedPacket.taskType == AlphaTaskType.FIELD_NOTE.name &&
+                                (packet.usesPeerKey() || decryptedPacket.payload == "FIELD_APPROVAL_REQUIRED" ||
+                                    decryptedPacket.payload.orEmpty().startsWith("MISSION_"))
+                            if (isSensitiveTask(decryptedPacket) || privateMissionResult) {
+                                val failure = sensitiveTaskSecurityFailure(packet, endpointId)
+                                if (failure != null) {
+                                    emitMeshStatus(failure)
+                                    return
+                                }
                                 emitMeshStatus(
                                     "Sensitive result accepted: ${decryptedPacket.taskType ?: decryptedPacket.type.name} · encryption=$encryptionState · integrity=$integrityState"
                                 )
                             }
 
-                            bus.tryEmit(BrainEvent.MeshStatus("POLLEN_TASK_RESULT|${decryptedPacket.toJson()}"))
-                            emitMeshStatus("TASK_RESULT from ${decryptedPacket.fromNodeId}: ${decryptedPacket.payload}")
+                            emitFieldEvent(BrainEvent.FieldResult(decryptedPacket, peers[endpointId]?.sessionId))
+                            emitMeshStatus("TASK_RESULT from ${decryptedPacket.fromNodeId}: ${decryptedPacket.taskType}")
                         }
 
                         else -> {
@@ -827,6 +918,13 @@ class NearbyMeshCoordinator @Inject constructor(
         override fun onPayloadTransferUpdate(
             endpointId: String,
             update: PayloadTransferUpdate
-        ) = Unit
+        ) {
+            if (!radios.isCurrent(attempt)) return
+            val transfer = outgoingTransfers[endpointId to update.payloadId] ?: return
+            when (update.status) {
+                PayloadTransferUpdate.Status.SUCCESS -> transfer.complete(true)
+                PayloadTransferUpdate.Status.FAILURE, PayloadTransferUpdate.Status.CANCELED -> transfer.complete(false)
+            }
+        }
     }
 }

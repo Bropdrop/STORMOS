@@ -2,6 +2,9 @@ package com.stackbleedctrl.pollen
 
 import com.stackbleedctrl.pollen.identity.DeviceIdentity
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
+import com.stackbleedctrl.pollen.version.PollenBuildInfo
+
+internal const val NEARBY_DISCOVERY_ACTION = "Check Nearby discovery on both phones"
 
 enum class HudMode {
     COMMAND,
@@ -24,6 +27,7 @@ data class PollenUiState(
     val trustedPeerLabel: String = "",
 
     val selectedPeerLabel: String = "",
+    val selectedPeerVerificationCode: String = "",
     val selectedPeerLastSeenMs: Long? = null,
     val peerFreshnessLabel: String = "No peer",
     val taskRouteReady: Boolean = false,
@@ -37,7 +41,7 @@ data class PollenUiState(
     val missionReadinessScore: Int = 25,
     val missionReadinessLabel: String = "Offline ready",
     val missionReadinessBreakdown: String = "Peer=no · Route=no · Trust=no · Key=no · Nav=no",
-    val missionRecommendedAction: String = "Start brain and scan for peers",
+    val missionRecommendedAction: String = NEARBY_DISCOVERY_ACTION,
 
     val missionGroupId: String = "",
     val missionGroupLabel: String = "No active mission group",
@@ -63,6 +67,10 @@ data class PollenUiState(
     val seekContactBroadcastCount: Int = 0,
     val lastSeekBroadcastLabel: String = "No SEEK reports broadcast",
 
+    val receivedMissionMessageId: String = "",
+    val receivedMissionSenderLabel: String = "",
+    val receivedMissionMessageBody: String = "",
+    val fieldExchangeStatus: String = "",
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",
     val pendingCoordinateRequestAt: Long? = null,
@@ -167,11 +175,11 @@ data class PollenUiState(
     val trustedRerouteLastBandLabel: String = "No relay score",
     val trustedRerouteLastDecisionLabel: String = "Not evaluated",
 
-    val buildLabel: String = "Alpha 10.12-ack-proof-hud-polish",
+    val buildLabel: String = PollenBuildInfo.APP_VERSION_LABEL,
     val missionAssistantStatusLabel: String = "Advisory only — human remains in control",
     val missionAssistantConfidenceLabel: String = "Low",
     val missionAssistantSummaryLabel: String = "Waiting for field data",
-    val missionAssistantActionLabel: String = "Start Brain and connect a trusted peer",
+    val missionAssistantActionLabel: String = "Open the Field console on both phones and confirm the peer you trust",
     val droneRoboticsBridgeLabel: String = "Planned / inactive",
 
     val transportCapabilitySummary: String = "No transport capability scan yet",
@@ -184,7 +192,7 @@ data class PollenUiState(
     val lastNfcTagMission: String = "None",
     val lastNfcTagRaw: String = "",
     val lastNfcTagScannedAt: Long? = null,
-    val protocolLabel: String = "0.5",
+    val protocolLabel: String = PollenBuildInfo.PROTOCOL_VERSION,
 
     val identity: DeviceIdentity? = null,
     val tasks: List<AlphaTaskState> = emptyList(),
@@ -196,5 +204,7 @@ data class PollenUiState(
 
     val rangeProbeRunning: Boolean = false,
     val rangeProbeSent: Int = 0,
-    val rangeProbeTotal: Int = 12
+    val rangeProbeTotal: Int = 12,
+    val rangeProbeSubmitted: Int = 0,
+    val rangeProbeReturnedIds: List<String> = emptyList()
 )
