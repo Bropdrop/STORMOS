@@ -56,7 +56,7 @@ cd STORMOS
 
 To build **StormOS Test**, run `./gradlew assembleDebug -PstormConnectionTest=true`. Both commands write to `app/build/outputs/apk/debug/app-debug.apk`. Copy the desired APK before running the other command. The default package is `com.stackbleedctrl.pollen`. The test package adds `.connectiontest` and keeps its own contacts, permissions and saved items. The earlier pilot’s signing key is unavailable, so the connection test uses a separate install to preserve that pilot and its data.
 
-Build 55 passed all 34 debug and 33 release JVM tests and `assembleDebug`. Its new checks cover request/reply routing, current-session approval, failed transfers and the simpler screens. The earlier automatic-startup repair also passed 16 Android 14 emulator checks. The supplied Motorola build 54 log then showed an active connection to the Samsung SM-A115W; that log did not yet establish approved message or location delivery. [Build and test history][ci]
+Build 55 passed all 34 debug and 33 release JVM tests, `assembleDebug`, and all 20 Android 14 emulator checks. These cover request/reply routing, current-session approval, failed transfers, the simpler screens, automatic startup and remembered Pause. The supplied Motorola build 54 log showed an active connection to the Samsung SM-A115W; that log did not yet establish approved message or location delivery. [Build and test results][ci]
 
 The automated hall drill covers a restarted carrier, a pickup reply, duplicate deliveries, a signed family receipt through the test gateway and a corrected closure. Physical phones still need to verify the repaired return path, the full hall drill, TalkBack and the one-kilometre goal. [Current change and verification record][pr]
 
@@ -68,7 +68,7 @@ StormOS grew out of POLLEN-OS. The capability map and version history document t
 [gateway]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/tools/storm_gateway/README.md
 [language]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/docs/STORM_LANGUAGE.md
 [capabilities]: https://github.com/Bropdrop/STORMOS/blob/pilot/storm-mode/docs/CAPABILITY_MAP.md
-[ci]: https://github.com/Bropdrop/STORMOS/actions/runs/48423507560
+[ci]: https://github.com/Bropdrop/STORMOS/actions/runs/48430956727
 
 [field-test]: https://github.com/Bropdrop/STORMOS/blob/pilot/storm-mode/TESTING.md#measure-the-two-phone-range
 [emergency]: https://www.novascotia.ca/911-emergency-when-call
