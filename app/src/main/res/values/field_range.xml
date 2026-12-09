@@ -1,7 +1,7 @@
 <resources>
     <string name="field_range_title">Range check</string>
     <string name="field_range_hardware">This phone’s Bluetooth hardware</string>
-    <string name="field_range_hardware_hint">Android reports the features this phone supports. The current Nearby connection chooses its own radio settings.</string>
+    <string name="field_range_hardware_hint">Android reports the features this phone supports. Regular Nearby sharing works on compatible phones even when LE Coded is unsupported.</string>
     <string name="field_range_check_phone">Check this phone</string>
     <string name="field_range_not_checked">Hardware has not been checked.</string>
     <string name="field_range_checking">Checking this phone…</string>
@@ -17,7 +17,7 @@
     <string name="field_range_supported">Supported</string>
     <string name="field_range_unsupported">Unsupported</string>
     <string name="field_range_two_phones">Two-phone range probe</string>
-    <string name="field_range_probe_hint">Use Start Brain on both phones and confirm trust. At each measured separation, run the probe and check the task log for a reply from the other phone.</string>
+    <string name="field_range_probe_hint">Open the Field console on both phones and confirm trust. At each measured separation, run the probe and check the task log for a reply from the other phone.</string>
     <string name="field_range_probe">Start range probe</string>
     <string name="field_range_running">Probe running · %1$d of %2$d attempts made</string>
     <string name="field_range_finished">Probe ended · %1$d of %2$d attempts made</string>

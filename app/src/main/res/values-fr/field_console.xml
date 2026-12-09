@@ -21,13 +21,11 @@
     <string name="field_diagnostics">Diagnostic</string>
     <string name="field_test_controls">Commandes des essais de terrain</string>
     <string name="field_compatibility">Compatibilité des appareils</string>
-    <string name="field_start_brain">Démarrer le service de terrain</string>
     <string name="field_trust_peer">Approuver le téléphone</string>
     <string name="field_request_location">Demander la position</string>
     <string name="field_mission_message">Message de mission</string>
     <string name="field_export_log">Exporter le journal</string>
     <string name="field_next">Prochaine étape</string>
-    <string name="field_next_start">Démarrer le service de terrain sur les téléphones à proximité</string>
     <string name="field_next_trust">Approuver le téléphone que vous reconnaissez</string>
     <string name="field_next_route">Actualiser au besoin la liaison avec le téléphone approuvé</string>
     <string name="field_next_location">Demander la confirmation de position</string>
@@ -40,4 +38,8 @@
     <string name="field_route">Liaison</string>
     <string name="field_ready">Prête</string>
     <string name="field_waiting">En attente</string>
+    <string name="field_nearby_auto">La recherche sur le terrain démarre à l’ouverture de StormOS.</string>
+    <string name="field_nearby_paused">La recherche automatique sur le terrain est en pause.</string>
+    <string name="field_nearby_pause">Mettre la recherche sur le terrain en pause</string>
+    <string name="field_nearby_resume">Reprendre la recherche sur le terrain</string>
 </resources>

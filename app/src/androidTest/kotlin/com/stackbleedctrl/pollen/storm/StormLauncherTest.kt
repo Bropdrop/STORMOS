@@ -1,7 +1,6 @@
 package com.stackbleedctrl.pollen.storm
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -26,19 +25,16 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class StormLauncherTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val nearby = NearbyStartupFixture()
 
     @Test fun residentCanOpenOptInAndSaveWaterRequest() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val options = context.getSharedPreferences("storm_options", Context.MODE_PRIVATE)
         val language = context.getSharedPreferences("storm_ui", Context.MODE_PRIVATE)
-        val previousOptIn = if (options.contains("enabled")) options.getBoolean("enabled", false) else null
         val previousLanguage = language.getString("language", null)
-        check(options.edit().putBoolean("enabled", false).commit())
         check(language.edit().putString("language", "en").commit())
-        val launcher = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
         try {
-            ActivityScenario.launch<MainActivity>(launcher).use {
+            ActivityScenario.launch<MainActivity>(nearby.launcher).use {
                 compose.onNodeWithText("StormOS").assertExists()
                 assertFalse(options.getBoolean("enabled", false))
                 // Navigate through the real launcher with Storm Mode off. Do not invoke a platform dialler.
@@ -66,9 +62,6 @@ class StormLauncherTest {
                 compose.onAllNodesWithText("Water").onFirst().assertExists()
             }
         } finally {
-            options.edit().apply {
-                if (previousOptIn == null) remove("enabled") else putBoolean("enabled", previousOptIn)
-            }.commit()
             language.edit().putString("language", previousLanguage).commit()
         }
     }

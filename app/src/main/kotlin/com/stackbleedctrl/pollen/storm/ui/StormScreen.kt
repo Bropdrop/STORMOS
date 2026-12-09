@@ -32,6 +32,31 @@ private enum class Page(@StringRes val title: Int) {
     PAIR(R.string.storm_add_contact), CARD(R.string.storm_my_card), BULLETIN(R.string.storm_post_bulletin)
 }
 
+@StringRes
+internal fun StormNearbyStatus.labelRes() = when (this) {
+    StormNearbyStatus.OFF -> R.string.storm_nearby_off
+    StormNearbyStatus.STARTING -> R.string.storm_nearby_starting
+    StormNearbyStatus.READY -> R.string.storm_nearby_ready
+    StormNearbyStatus.FAILED -> R.string.storm_radio_failed
+    StormNearbyStatus.PERMISSION_REQUIRED -> R.string.storm_nearby_permission
+}
+
+@Composable
+internal fun NearbyStatus(state: StormUiState, onAction: (StormAction) -> Unit, controls: Boolean = false) {
+    val retry = state.nearbyStatus.retryable
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(words(state.nearbyStatus.labelRes()), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (retry || (controls && !state.sharingRequested)) {
+            BigButton(words(if (retry) R.string.storm_nearby_retry else R.string.storm_scan)) {
+                onAction(StormAction.StartDiscovery)
+            }
+        }
+        if (controls && state.sharingRequested) {
+            BigButton(words(R.string.storm_stop_scan)) { onAction(StormAction.StopDiscovery) }
+        }
+    }
+}
+
 @Composable
 fun StormScreen(
     state: StormUiState, onAction: (StormAction) -> Unit, onBack: () -> Unit, onFieldConsole: () -> Unit = onBack,
@@ -121,6 +146,7 @@ fun StormScreen(
                             item { HallPanorama(compact = false) }
                             item { PageTitle(words(R.string.storm_welcome)) }
                             item { Text(words(R.string.storm_intro), style = MaterialTheme.typography.bodyLarge) }
+                            item { Text(words(R.string.storm_nearby_opt_in)) }
                             item { BigButton(words(R.string.storm_enable), primary = true) { onAction(StormAction.Enable) } }
                             item { SetUpGuide() }
                             item { SafetyFootnote() }
@@ -128,6 +154,7 @@ fun StormScreen(
                         } else when (page) {
                             Page.EMERGENCY -> Unit
                             Page.HOME -> {
+                                item { NearbyStatus(state, onAction) }
                                 item { HallPanorama(compact = true) }
                                 item { Heading(words(R.string.storm_quick_actions)) }
                                 for (target in listOf(Page.NEED, Page.OFFER, Page.CHECK_IN)) {
@@ -193,12 +220,8 @@ fun StormScreen(
                             Page.CARD -> item { MyCard(state.self, state.card) }
                             Page.PAIR -> item { PairForm { onAction(it); page = Page.PEOPLE } }
                             Page.NEARBY -> {
+                                item { NearbyStatus(state, onAction, controls = true) }
                                 item { Text(words(R.string.storm_scan_hint)) }
-                                item {
-                                    BigButton(words(if (state.discovering) R.string.storm_stop_scan else R.string.storm_scan)) {
-                                        onAction(if (state.discovering) StormAction.StopDiscovery else StormAction.StartDiscovery)
-                                    }
-                                }
                                 if (state.peers.isEmpty()) item { Text(words(R.string.storm_no_peers)) }
                                 items(state.peers, key = { it.id }) { NearbyPhone(it, onAction) }
                             }

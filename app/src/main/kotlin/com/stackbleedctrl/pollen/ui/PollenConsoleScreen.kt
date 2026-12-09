@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.stackbleedctrl.pollen.R
+import com.stackbleedctrl.pollen.NEARBY_DISCOVERY_ACTION
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import com.stackbleedctrl.pollen.identity.DeviceIdentity
 import com.stackbleedctrl.pollen.tasks.AlphaTaskState
 import com.stackbleedctrl.pollen.tasks.AlphaTaskType
+import com.stackbleedctrl.pollen.storm.ui.StormNearbyStatus
+import com.stackbleedctrl.pollen.storm.ui.labelRes
 
 @Composable
 fun ExportReadyFieldReportCard(
@@ -237,7 +240,7 @@ fun TesterQuickStartCard(
     onExportLogs: () -> Unit
 ) {
     val currentStep = when {
-        !connected || peerCount <= 0 -> "1 · Start Brain on both phones and wait for peer count"
+        !connected || peerCount <= 0 -> "1 · Open the Field console on both phones and wait for a peer"
         trustedPeerLabel.isBlank() -> "2 · Tap Trust Selected Peer for the phone you recognize"
         completedCount <= 0 -> "3 · Send Message to Trusted Peer or Device Status"
         failedCount > 0 -> "4 · Review failed task and move devices closer"
@@ -251,7 +254,7 @@ fun TesterQuickStartCard(
 
         InfoLine("Current step", currentStep)
         InfoLine("1", stringResource(R.string.field_open_phones))
-        InfoLine("2", "Tap Start Brain on both devices")
+        InfoLine("2", "Allow Nearby access and wait for the other phone to appear")
         InfoLine("3", "Confirm trust only for the phone you recognize")
         InfoLine("4", "Send Device Status")
         InfoLine("5", "Request coordinates only when safe")
@@ -260,7 +263,7 @@ fun TesterQuickStartCard(
         Spacer(modifier = Modifier.height(10.dp))
 
         FieldButton(
-            text = "Start Brain",
+            text = stringResource(R.string.storm_nearby_retry),
             modifier = Modifier.fillMaxWidth(),
             onClick = onStartBrain
         )
@@ -453,7 +456,7 @@ fun PeerRadarPreviewCard(
         seekBleContactCount > 0 ->
             "$seekBleContactCount BLE/SEEK contact(s) observed"
         else ->
-            "Start Brain on nearby Android devices"
+            stringResource(R.string.field_open_phones)
     }
 
     FieldPanel {
@@ -652,7 +655,7 @@ fun ConvoyModePreviewCard(
         peerCount >= 2 && taskRouteReady -> "Multiple devices visible · convoy spacing preview can use trusted route state"
         peerCount > 0 && trustedPeerLabel.isNotBlank() -> "Trusted peer available · add another phone for convoy-style route proof"
         peerCount > 0 -> "Peer visible · trust route before convoy coordination"
-        else -> "Start Brain on vehicle-carried phones to preview convoy readiness"
+        else -> "Open the Field console on the phones in the convoy"
     }
 
     FieldPanel {
@@ -869,10 +872,14 @@ fun PrimaryActionsCard(
     onRequestCoordinates: () -> Unit,
     onSendMissionMessage: () -> Unit,
     onExportLogs: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fieldDiscoveryRequested: Boolean = false,
+    fieldNearbyStatus: StormNearbyStatus = StormNearbyStatus.OFF,
+    fieldNearbyError: String? = null,
+    onPauseNearby: () -> Unit = {}
 ) {
     val primaryStatus = when {
-        peerCount <= 0 -> stringResource(R.string.field_next_start)
+        peerCount <= 0 -> stringResource(R.string.field_open_phones)
         trustedPeerLabel.isBlank() -> stringResource(R.string.field_next_trust)
         !taskRouteReady -> stringResource(R.string.field_next_route)
         !lastPeerCoordinateNavigationSummary.startsWith("NAV:") -> stringResource(R.string.field_next_location)
@@ -887,11 +894,27 @@ fun PrimaryActionsCard(
         InfoLine(stringResource(R.string.field_next), primaryStatus)
         Spacer(modifier = Modifier.height(10.dp))
 
-        FieldButton(
-            text = stringResource(R.string.field_start_brain),
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onStartBrain
-        )
+        Text(stringResource(if (fieldDiscoveryRequested) R.string.field_nearby_auto else R.string.field_nearby_paused))
+        if (fieldDiscoveryRequested || fieldNearbyStatus.retryable) {
+            Text(stringResource(fieldNearbyStatus.labelRes()))
+        }
+        if (fieldNearbyStatus == StormNearbyStatus.FAILED && !fieldNearbyError.isNullOrBlank()) {
+            Text(fieldNearbyError)
+        }
+        if (!fieldDiscoveryRequested || fieldNearbyStatus.retryable) {
+            FieldButton(
+                text = stringResource(if (fieldNearbyStatus.retryable) R.string.storm_nearby_retry else R.string.field_nearby_resume),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onStartBrain
+            )
+        }
+        if (fieldDiscoveryRequested) {
+            FieldButton(
+                text = stringResource(R.string.field_nearby_pause),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onPauseNearby
+            )
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -1012,7 +1035,7 @@ fun AiFieldReportCard(
             if (connected && peerCount > 0 && trustedPeerLabel.isNotBlank() && completedCount > 0) {
                 "PASS: peer visible, trust confirmed, and at least one task completed"
             } else {
-                "CONTINUE: start brain, confirm trust, then run Device Status or PING"
+                "Open the Field console on both phones, confirm trust, then run Device Status or PING"
             }
         )
     }
@@ -1236,7 +1259,7 @@ fun CompactProofCardsSection(
             CompactProofCard(
                 title = "Peer Discovery",
                 status = peerDiscoveryStatus,
-                detail = if (peerCount > 0) "$peerCount peer(s) visible" else "Start Brain on nearby phones",
+                detail = if (peerCount > 0) "$peerCount peer(s) visible" else stringResource(R.string.field_open_phones),
                 modifier = Modifier.weight(1f)
             )
 
@@ -1391,10 +1414,10 @@ fun FieldProofCard(
 
     when {
         !hasPeer -> {
-            step = "Step 1 of 8 · Start Mesh"
+            step = "Step 1 of 8 · Find a nearby phone"
             why = stringResource(R.string.field_discovery)
             status = "Waiting for peer"
-            actionLabel = "Start Brain"
+            actionLabel = stringResource(R.string.storm_nearby_retry)
             action = onStartBrain
         }
         !hasTrust -> {
@@ -1568,7 +1591,7 @@ fun MissionControlHeroCard(
         "TRUSTED PEER READY" -> "Send Device Status or PING"
         "PEER DISCOVERED" -> "Confirm trust for your test phone"
         "REVIEW NEEDED" -> "Check failed task, move closer, refresh mesh"
-        else -> "Start Brain on both phones"
+        else -> stringResource(R.string.field_open_phones)
     }
 
     FieldPanel {
@@ -1658,7 +1681,7 @@ fun Phase2FieldTestCard(
         Spacer(modifier = Modifier.height(12.dp))
 
         InfoLine("Goal", "Prove useful phone-to-phone off-grid coordination")
-        InfoLine("Step 1", "Start Brain on both phones")
+        InfoLine("Step 1", stringResource(R.string.field_open_phones))
         InfoLine("Step 2", "Confirm trusted peer")
         InfoLine("Step 3", "Send Device Status")
         InfoLine("Step 4", "Request Peer Coordinates")
@@ -2018,7 +2041,7 @@ fun PollenConsoleScreen(
     missionReadinessScore: Int = 25,
     missionReadinessLabel: String = "Offline ready",
     missionReadinessBreakdown: String = "Peer=no · Route=no · Trust=no · Key=no · Nav=no",
-    missionRecommendedAction: String = "Start brain and scan for peers",
+    missionRecommendedAction: String = NEARBY_DISCOVERY_ACTION,
     missionGroupLabel: String = "No active mission group",
     missionGroupActive: Boolean = false,
     relayForwardCount: Int = 0,
@@ -2198,7 +2221,11 @@ fun PollenConsoleScreen(
     onStormMode: () -> Unit = {},
     onEmergency: () -> Unit = {},
     rangeProbeSubmitted: Int = 0,
-    rangeProbeReturned: Int = 0
+    rangeProbeReturned: Int = 0,
+    fieldDiscoveryRequested: Boolean = false,
+    fieldNearbyStatus: StormNearbyStatus = StormNearbyStatus.OFF,
+    fieldNearbyError: String? = null,
+    onPauseNearby: () -> Unit = {}
 ) {
     val visibleIntent = lastIntent.ifBlank { "Mesh Health Check" }
     val visibleDecision = lastDecision.ifBlank { "Waiting" }
@@ -2243,6 +2270,10 @@ fun PollenConsoleScreen(
 
             PrimaryActionsCard(
                 modifier = Modifier.fieldAnchor(FieldSection.ACTIONS, positions),
+                fieldDiscoveryRequested = fieldDiscoveryRequested,
+                fieldNearbyStatus = fieldNearbyStatus,
+                fieldNearbyError = fieldNearbyError,
+                onPauseNearby = onPauseNearby,
                 connected = connected,
                 peerCount = peerCount,
                 trustedPeerLabel = trustedPeerLabel,
@@ -2421,7 +2452,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                InfoLine("Peer", if (peerCount > 0) "PASS · peer detected" else "WAIT · start brain / move closer")
+                InfoLine("Peer", if (peerCount > 0) "PASS · peer detected" else "WAIT · open the Field console on both phones and move them closer")
                 InfoLine("Trust", if (trustedPeerLabel.isNotBlank()) "PASS · $trustedPeerLabel" else "WAIT · trust selected peer")
                 InfoLine("Route", if (taskRouteReady) "PASS · task route ready" else "WAIT · refresh trusted route")
                 InfoLine("Pairing", if (keyModeLabel.contains("Active", ignoreCase = true)) "PASS · key active" else "WAIT · pairing/key inactive")
@@ -2441,7 +2472,7 @@ fun PollenConsoleScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                InfoLine("1", "Start Brain on both phones")
+                InfoLine("1", stringResource(R.string.field_open_phones))
                 InfoLine("2", "Confirm peer appears")
                 InfoLine("3", "Approve trust on receiving phone")
                 InfoLine("4", "Send PING or DEVICE_STATUS")
@@ -2482,7 +2513,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 FieldButton(
-                    text = "Start Brain",
+                    text = stringResource(R.string.storm_nearby_retry),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onStartBrain
                 )
@@ -2494,7 +2525,7 @@ fun PollenConsoleScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     when {
-                        missionRecommendedAction.contains("Start brain", ignoreCase = true) -> {
+                        missionRecommendedAction == NEARBY_DISCOVERY_ACTION -> {
                             onStartBrain()
                         }
 
@@ -2698,7 +2729,7 @@ fun PollenConsoleScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     when {
-                        missionRecommendedAction.contains("Start brain", ignoreCase = true) -> {
+                        missionRecommendedAction == NEARBY_DISCOVERY_ACTION -> {
                             onStartBrain()
                         }
 

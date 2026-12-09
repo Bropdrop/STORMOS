@@ -2,25 +2,25 @@
 
 Use the Field console to check peer approval, encrypted mission messages, coordinate consent, NAV and tester-log export. For the resident water-request and family check-in exercise, follow the [community hall drill](docs/STORM_HALL_DRILL.md).
 
-[Get the Android pilot APK](README.md#try-it-with-two-phones)
+For this drill, install the same **StormOS Test** APK (5.1.3-alpha, build 54) on both phones. It installs beside the original StormOS with separate permissions, contacts and saved items. Open **StormOS Test** on each device. The original and test apps search different Nearby channels. [Connection-test build instructions](README.md#build-and-verification)
 
 ## Tester Requirements
 
 - Minimum 2 Android devices
 - 3 Android devices recommended for relay testing
 - Android 10+ recommended
-- Bluetooth enabled
+- Bluetooth and Wi-Fi enabled on both phones, with Google Play services available
 - Location services enabled when testing coordinates
 - Same StormOS pilot APK on all participating phones
 - Willing to run alpha software and share logs/screenshots
 
 ## Core Two-Device Test
 
-1. Install the APK on both phones.
-2. Open StormOS and choose **Field console** on both phones. Grant the permissions needed for the features you plan to test.
-3. Tap Start Brain on both phones.
-4. Wait for peer discovery.
-5. Approve trust/connection when prompted.
+1. Place both phones side by side. Open **StormOS Test → Field console** on each and grant Nearby permissions.
+2. First entry enables automatic Field discovery. In **Jump to section → Field actions**, check the status on both phones. When both show that Nearby sharing is on, look for the other phone in the peer list.
+3. If either phone reports a startup or permission failure, record the exact status. Check Bluetooth, Wi-Fi and the requested Android permissions, then tap **Retry nearby sharing**.
+4. Check the pause control on one phone. Tap **Pause Field discovery**, close and reopen the app, and confirm Field discovery still shows paused. Tap **Resume Field discovery** and confirm sharing is on again.
+5. Approve the peer you recognize. Record the time to discovery and whether a trusted route opens.
 6. Send PING or DEVICE_STATUS.
 7. Request coordinates from the peer.
 8. Approve coordinate sharing on the other device.
@@ -34,7 +34,7 @@ The **Resident board** button returns to Storm Mode. Use **Jump to section** to 
 ## Measure the two-phone range
 
 1. Use two phones with the same pilot APK. Choose a route with known distances. Keep the phones at roughly the same height and note any walls, trees, or buildings. Leave other mesh phones out of the test so a relay cannot account for a reply.
-2. Start close together. Confirm peer approval, then open **Jump to section → Range check**. Use **Check this phone** on both devices to see whether each Bluetooth controller reports LE Coded PHY and extended advertising support. This check reads the local hardware capabilities. Nearby continues to manage the active radio connection.
+2. Start close together. Confirm peer approval, then open **Jump to section → Range check**. Use **Check this phone** on both devices to see whether each Bluetooth controller reports LE Coded PHY and extended advertising support. These flags apply to the optional Coded trial. Continue the normal Nearby test even if either phone reports Coded PHY or extended advertising unavailable.
 3. After a close-range check, try 450 m (about 1,500 ft), 600 m, 800 m and 1,000 m. At each measured separation, keep both phones still and run one range probe. Record the number of matching replies out of the attempts and the measured distance. Repeat with the phones’ roles reversed. A visible peer or a queued send alone does not establish two-way delivery.
 4. Carry one short mission message and its matching ACK at the farthest repeatable distance. Export both tester logs. For a separately labelled relay trial, put a third volunteer between the endpoints or have them carry a saved Storm Mode item.
 
@@ -57,7 +57,7 @@ Google Nearby manages radio selection for the normal mesh. The separate Bluetoot
 ## Three-Device Relay Test
 
 1. Install the APK on all three phones.
-2. Start Brain on all three devices.
+2. Open **Field console** on all three devices and confirm Nearby sharing is on.
 3. Verify each phone sees at least one peer.
 4. Put Phone B between Phone A and Phone C.
 5. Establish trusted routes.
@@ -94,7 +94,7 @@ Google Nearby manages radio selection for the normal mesh. The separate Bluetoot
 
 ## How to Participate
 
-1. Install the pilot APK linked in the [StormOS README](README.md).
+1. Install **StormOS Test** on both phones as described in the [StormOS README](README.md#try-it-with-two-phones).
 2. Run the two-device test.
 3. Export the tester log.
 4. Open a GitHub Issue with your results, screenshots, and tester log.
@@ -122,7 +122,7 @@ Alpha 10.2 adds Local Spatial Scan readiness to the main HUD and tester export. 
 Recommended test flow:
 
 1. Install the same pilot APK on two phones and open **Field console** on each.
-2. Tap Start Brain on both phones.
+2. Confirm Nearby sharing is on in **Field actions** on both phones.
 3. Confirm Compact Proof Cards show Tricorder / Scan.
 4. Trust the phone you recognize.
 5. Request peer location only when safe and approved.
@@ -164,7 +164,7 @@ This is human-approved field coordination only. It is not emergency dispatch, me
 Recommended test flow:
 
 1. Install the same pilot APK on two phones and open **Field console** on each.
-2. Tap Start Brain on both phones.
+2. Confirm Nearby sharing is on in **Field actions** on both phones.
 3. Confirm trusted peer route is active.
 4. Confirm peer-to-peer encryption is active.
 5. Open SEARCH / RESCUE PRESETS.

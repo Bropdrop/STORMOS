@@ -13,6 +13,7 @@ class SwarmCoordinator @Inject constructor(
 ) {
     fun start() = mesh.start()
     fun stop() = mesh.stop()
+    fun fieldServiceFailed(reason: String) = mesh.fieldServiceFailed(reason)
 
     fun meshPing() {
         val message = MeshMessage(

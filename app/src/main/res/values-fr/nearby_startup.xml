@@ -1,0 +1,3 @@
+<resources>
+    <string name="nearby_preference_failed">Impossible d’enregistrer le réglage de connexion à proximité. Réessayez.</string>
+</resources>

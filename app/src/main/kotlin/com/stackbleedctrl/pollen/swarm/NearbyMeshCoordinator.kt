@@ -1,12 +1,15 @@
 package com.stackbleedctrl.pollen.swarm
 
 import android.content.Context
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.tasks.Task
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback
 import com.google.android.gms.nearby.connection.ConnectionResolution
 import com.google.android.gms.nearby.connection.ConnectionsClient
+import com.google.android.gms.nearby.connection.ConnectionsStatusCodes
 import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo
 import com.google.android.gms.nearby.connection.DiscoveryOptions
 import com.google.android.gms.nearby.connection.EndpointDiscoveryCallback
@@ -69,20 +72,19 @@ class NearbyMeshCoordinator @Inject constructor(
             .onSuccess { task -> task.addOnFailureListener { failed() } }
             .onFailure { failed() }
     }
-    private var fieldActive = false
-    private var stormActive = false
+    private val radios = NearbyRadioSession()
+    val radioStatus = radios.status
+    private val fieldActive get() = radios.hasOwner(NearbyOwner.FIELD)
+    private val stormActive get() = radios.hasOwner(NearbyOwner.RESIDENT)
 
     fun openStormLink(listener: StormNearbyLink.Listener) {
         stormLink.attach(listener)
-        val needsStart = !stormActive && !fieldActive
-        stormActive = true
-        if (needsStart) startRadios()
+        ensureRadios(NearbyOwner.RESIDENT)
     }
 
     fun closeStormLink() {
         stormLink.detach()
-        if (stormActive && !fieldActive) stopRadios()
-        stormActive = false
+        if (radios.release(NearbyOwner.RESIDENT)) stopRadios()
     }
 
     fun disconnectStormPeer(id: String) {
@@ -90,81 +92,73 @@ class NearbyMeshCoordinator @Inject constructor(
         client.disconnectFromEndpoint(id)
     }
 
+    fun fieldServiceFailed(reason: String) {
+        radios.fieldServiceFailed(reason)
+        bus.tryEmit(BrainEvent.MeshStatus(reason))
+    }
+
     fun start() {
-        fieldActive = true
-        if (!stormActive) startRadios() else peers.values.filter { it.connected }.forEach { peer ->
+        val joining = !fieldActive
+        ensureRadios(NearbyOwner.FIELD)
+        if (joining) peers.values.filter { it.connected }.forEach { peer ->
             trustManager.notePeer(peer.id)
             emitMeshStatus("POLLEN_PEER_LABEL|${peer.name}")
         }
     }
 
-    private fun startRadios() {
-        tracer.trace("mesh", "start advertise + discover")
-        emitMeshStatus("Starting advertise + discover")
-
-        val advertisingTask = client.startAdvertising(
-            localName,
-            serviceId,
-            lifecycle,
-            AdvertisingOptions.Builder()
-                .setStrategy(Strategy.P2P_CLUSTER)
-                .build()
-        )
-
-        emitMeshStatus("Advertising request submitted")
-
-        advertisingTask
-            .addOnSuccessListener {
-                emitMeshStatus("Advertising started")
-            }
-            .addOnFailureListener { error ->
-                stormLink.radioFailure()
-                emitMeshStatus("Advertising failed: ${error.message ?: error.javaClass.simpleName}")
-            }
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    emitMeshStatus("Advertising complete: success")
-                } else {
-                    val message = task.exception?.message
-                        ?: task.exception?.javaClass?.simpleName
-                        ?: "unknown"
-                    emitMeshStatus("Advertising complete: failed $message")
+    private fun ensureRadios(owner: NearbyOwner) {
+        val previous = radioStatus.value
+        val attempts = radios.acquire(owner)
+        if (previous.failureReason != null) emitMeshStatus("Previous startup · ${previous.description()}")
+        emitMeshStatus(radioStatus.value.description())
+        for (attempt in attempts) {
+            val task = try {
+                when (attempt.role) {
+                    NearbyRole.ADVERTISING -> client.startAdvertising(
+                        localName, serviceId, lifecycle(attempt),
+                        AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()
+                    )
+                    NearbyRole.DISCOVERY -> client.startDiscovery(
+                        serviceId, discovery(attempt),
+                        DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()
+                    )
                 }
+            } catch (error: RuntimeException) {
+                finishStartup(attempt, sdkReason(error))
+                continue
             }
-
-        val discoveryTask = client.startDiscovery(
-            serviceId,
-            discovery,
-            DiscoveryOptions.Builder()
-                .setStrategy(Strategy.P2P_CLUSTER)
-                .build()
-        )
-
-        emitMeshStatus("Discovery request submitted")
-
-        discoveryTask
-            .addOnSuccessListener {
-                emitMeshStatus("Discovery started")
-            }
-            .addOnFailureListener { error ->
-                stormLink.radioFailure()
-                emitMeshStatus("Discovery failed: ${error.message ?: error.javaClass.simpleName}")
-            }
-            .addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    emitMeshStatus("Discovery complete: success")
-                } else {
-                    val message = task.exception?.message
-                        ?: task.exception?.javaClass?.simpleName
-                        ?: "unknown"
-                    emitMeshStatus("Discovery complete: failed $message")
+            task.addOnCompleteListener { result ->
+                val failure = when {
+                    result.isSuccessful -> null
+                    result.isCanceled -> "cancelled"
+                    else -> sdkReason(result.exception)
                 }
+                finishStartup(attempt, failure)
             }
+        }
+    }
+
+    private fun finishStartup(attempt: NearbyRadioSession.Attempt, failure: String?) {
+        if (!radios.complete(attempt, failure)) return
+        if (failure != null) stormLink.radioFailure()
+        emitMeshStatus(radioStatus.value.description())
+    }
+
+    private fun sdkReason(error: Exception?): String = when (error) {
+        is ApiException -> "${ConnectionsStatusCodes.getStatusCodeString(error.statusCode)} (${error.statusCode})"
+        null -> "unknown SDK failure"
+        else -> error.javaClass.simpleName
     }
 
     fun stop() {
-        fieldActive = false
-        if (!stormActive) stopRadios()
+        if (!fieldActive) return
+        if (radios.release(NearbyOwner.FIELD)) {
+            stopRadios()
+        } else {
+            // A resident session may keep its approved links after Field is paused.
+            bus.tryEmit(BrainEvent.MeshStatus("Field discovery paused"))
+            bus.tryEmit(BrainEvent.PeerCountChanged(0))
+        }
     }
 
     private fun stopRadios() {
@@ -511,21 +505,26 @@ class NearbyMeshCoordinator @Inject constructor(
         bus.tryEmit(BrainEvent.PeerCountChanged(connectedPeerCount()))
     }
 
-    private val lifecycle = object : ConnectionLifecycleCallback() {
+    private fun lifecycle(attempt: NearbyRadioSession.Attempt): ConnectionLifecycleCallback = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
+            if (!radios.isCurrent(attempt)) return
             peers[endpointId] = PeerNode(
                 id = endpointId,
                 name = info.endpointName,
                 connected = false
             )
 
+            radios.recordConnectionEvent("Connection initiated; acceptance requested")
             stormLink.initiated(endpointId, info.endpointName, info.authenticationDigits.orEmpty())
             emitMeshStatus("Connection initiated: ${info.endpointName}")
             emitMeshStatus("POLLEN_PEER_LABEL|${info.endpointName}")
-            client.acceptConnection(endpointId, payloads)
+            submitConnectionStep(attempt, "Accept connection") {
+                client.acceptConnection(endpointId, payloads(attempt))
+            }
         }
 
         override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
+            if (!radios.isCurrent(attempt)) return
             val connected = result.status.isSuccess
 
             peers[endpointId] =
@@ -536,6 +535,7 @@ class NearbyMeshCoordinator @Inject constructor(
                         connected = connected
                     )
 
+            radios.recordConnectionEvent(if (connected) "Connected" else "Connection failed: ${result.status.statusCode}")
             if (connected) stormLink.connected(endpointId) else stormLink.disconnected(endpointId)
             if (connected) {
                 if (fieldActive) trustManager.notePeer(endpointId)
@@ -546,6 +546,8 @@ class NearbyMeshCoordinator @Inject constructor(
         }
 
         override fun onDisconnected(endpointId: String) {
+            if (!radios.isCurrent(attempt)) return
+            radios.recordConnectionEvent("Disconnected")
             stormLink.disconnected(endpointId)
             peers[endpointId] =
                 peers[endpointId]?.copy(connected = false)
@@ -559,27 +561,46 @@ class NearbyMeshCoordinator @Inject constructor(
         }
     }
 
-    private val discovery = object : EndpointDiscoveryCallback() {
-        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
-            peers[endpointId] = PeerNode(
-                id = endpointId,
-                name = info.endpointName,
-                connected = false
-            )
-
-            emitMeshStatus("Found node: ${info.endpointName}")
-            emitMeshStatus("POLLEN_PEER_LABEL|${info.endpointName}")
-            client.requestConnection(localName, endpointId, lifecycle)
+    private fun submitConnectionStep(
+        attempt: NearbyRadioSession.Attempt, operation: String, submit: () -> Task<Void>
+    ) {
+        fun failed(error: Exception) {
+            if (!radios.isCurrent(attempt)) return
+            val event = "$operation failed: ${sdkReason(error)}"
+            radios.recordConnectionEvent(event)
+            emitMeshStatus(event)
         }
-
-        override fun onEndpointLost(endpointId: String) {
-            peers.remove(endpointId)
-            emitMeshStatus("Lost node: ${peerLabel(endpointId)}")
+        try {
+            submit().addOnFailureListener { failed(it) }
+        } catch (error: RuntimeException) {
+            failed(error)
         }
     }
 
-    private val payloads = object : PayloadCallback() {
+    private fun discovery(attempt: NearbyRadioSession.Attempt): EndpointDiscoveryCallback = object : EndpointDiscoveryCallback() {
+        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
+            if (!radios.isCurrent(attempt)) return
+            radios.recordSighting()
+            if (!peers.recordSighting(endpointId, info.endpointName)) return
+            emitMeshStatus("Found node: ${info.endpointName}")
+            emitMeshStatus("POLLEN_PEER_LABEL|${info.endpointName}")
+            radios.recordConnectionEvent("Connection requested")
+            submitConnectionStep(attempt, "Request connection") {
+                client.requestConnection(localName, endpointId, lifecycle(attempt))
+            }
+        }
+
+        override fun onEndpointLost(endpointId: String) {
+            if (!radios.isCurrent(attempt)) return
+            val label = peerLabel(endpointId)
+            peers.loseSighting(endpointId)
+            emitMeshStatus("No longer advertising: $label")
+        }
+    }
+
+    private fun payloads(attempt: NearbyRadioSession.Attempt): PayloadCallback = object : PayloadCallback() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
+            if (!radios.isCurrent(attempt)) return
             val text = payload.asBytes()?.decodeToString() ?: return
 
             if (stormLink.handle(endpointId, text, fieldActive)) return

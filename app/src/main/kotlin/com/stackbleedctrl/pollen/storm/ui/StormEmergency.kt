@@ -117,6 +117,7 @@ import com.stackbleedctrl.pollen.storm.StormCodec
                 onSaved()
             }
         } else if (!state.enabled) {
+            Text(words(R.string.storm_nearby_opt_in))
             BigButton(words(R.string.storm_enable)) { onAction(StormAction.Enable) }
         } else if (state.contacts.isEmpty()) {
             Text(words(R.string.storm_beacon_pair_hint))

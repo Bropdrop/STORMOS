@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.stackbleedctrl.pollen.MainActivity
+import com.stackbleedctrl.pollen.NearbyStartup
 import com.stackbleedctrl.pollen.R
 import com.stackbleedctrl.pollen.core.model.PhoneEvent
 import com.stackbleedctrl.pollen.swarm.SwarmCoordinator
@@ -33,12 +34,30 @@ class PollenBrainService : Service() {
     @Inject lateinit var tracer: PollenTracer
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var meshStarted = false
+
+    private var foregroundReady = false
+
+    private fun startupAllowed() = NearbyStartup.fieldEnabled(this) && NearbyStartup.permissionsGranted(this)
 
     override fun onCreate() {
         super.onCreate()
+        if (!startupAllowed()) {
+            stopSelf()
+            return
+        }
         createChannel()
-        startForeground(1001, notification(getString(R.string.field_service_active)))
+        try {
+            startForeground(1001, notification(getString(R.string.field_service_active)))
+            foregroundReady = true
+        } catch (error: SecurityException) {
+            swarm.fieldServiceFailed("Foreground service permission denied (${error.javaClass.simpleName})")
+            stopSelf()
+            return
+        } catch (error: IllegalStateException) {
+            swarm.fieldServiceFailed("Foreground service start restricted (${error.javaClass.simpleName})")
+            stopSelf()
+            return
+        }
 
         bus.events.onEach { event ->
             when (event) {
@@ -53,17 +72,14 @@ class PollenBrainService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!foregroundReady || !startupAllowed()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         bus.tryEmit(BrainEvent.MeshStatus("Brain service started"))
 
-        bus.tryEmit(BrainEvent.MeshStatus("Restarting mesh"))
-
-swarm.stop()
-meshStarted = false
-
-swarm.start()
-meshStarted = true
-
-bus.tryEmit(BrainEvent.MeshStatus("Mesh start requested"))
+        // Repeated commands also retry failed SDK roles without dropping an active connection.
+        swarm.start()
 
         val raw = intent?.getStringExtra(EXTRA_USER_INTENT)
         if (!raw.isNullOrBlank()) {
@@ -75,7 +91,6 @@ bus.tryEmit(BrainEvent.MeshStatus("Mesh start requested"))
 
     override fun onDestroy() {
         swarm.stop()
-        meshStarted = false
         scope.cancel()
         super.onDestroy()
     }

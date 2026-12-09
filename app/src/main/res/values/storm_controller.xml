@@ -8,6 +8,12 @@
     <string name="storm_contact_saved">Contact saved on this phone.</string>
     <string name="storm_contacts_updated">Contact list updated.</string>
     <string name="storm_send_failed">The transfer did not finish. Reconnect and pass the item again.</string>
-    <string name="storm_radio_failed">Nearby sharing could not start. Check Bluetooth, Wi-Fi and app permissions, then stop and restart nearby sharing.</string>
+    <string name="storm_radio_failed">Nearby sharing could not start fully. Check that Bluetooth and Wi-Fi are on.</string>
+    <string name="storm_nearby_permission">Allow access to nearby devices in Android. Older Android versions also need location permission for discovery.</string>
+    <string name="storm_nearby_off">Nearby sharing is off.</string>
+    <string name="storm_nearby_starting">Starting nearby sharing…</string>
+    <string name="storm_nearby_ready">Nearby sharing is on. This phone is visible and looking for other phones.</string>
+    <string name="storm_nearby_retry">Retry nearby sharing</string>
     <string name="storm_opt_out_failed">Sharing stopped. The setting could not be saved. Check Storm Mode after restarting.</string>
+    <string name="storm_nearby_opt_in">With Storm Mode on, this phone looks for nearby phones when you open StormOS. You choose which phones to approve and what to send.</string>
 </resources>

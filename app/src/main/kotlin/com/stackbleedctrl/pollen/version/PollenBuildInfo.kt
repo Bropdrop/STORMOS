@@ -1,7 +1,9 @@
 package com.stackbleedctrl.pollen.version
 
+import com.stackbleedctrl.pollen.BuildConfig
+
 object PollenBuildInfo {
-    const val APP_VERSION_LABEL = "Alpha 2.11-reliability"
+    val APP_VERSION_LABEL = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
     const val PROTOCOL_VERSION = "0.5"
     const val TASK_LAYER_VERSION = 1
     const val AI_LAYER_VERSION = 1

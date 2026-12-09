@@ -33,7 +33,7 @@
     <string name="field_trial_ready">Liaison d’essai prête</string>
     <string name="field_trial_wait">En attente de l’écho correspondant…</string>
     <string name="field_trial_ended">Essai terminé</string>
-    <string name="field_trial_unsupported">Ce téléphone ne peut pas démarrer cet essai Bluetooth à modulation codée.</string>
+    <string name="field_trial_unsupported">Ce téléphone ne peut pas effectuer l’essai Bluetooth à modulation codée. Utilisez le test de portée à deux téléphones pour vérifier la liaison Nearby habituelle.</string>
     <string name="field_trial_busy">La radio Bluetooth est occupée. Arrêtez l’essai et réessayez.</string>
     <string name="field_trial_failed">Android n’a pas pu terminer l’opération radio. Vérifiez les deux téléphones et réessayez.</string>
     <string name="field_trial_timeout">Le délai de l’essai est écoulé. Vérifiez le téléphone récepteur et réessayez.</string>

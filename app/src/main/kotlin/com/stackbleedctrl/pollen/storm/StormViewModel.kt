@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.stackbleedctrl.pollen.R
 import com.stackbleedctrl.pollen.storm.ui.*
 import com.stackbleedctrl.pollen.swarm.NearbyMeshCoordinator
+import com.stackbleedctrl.pollen.swarm.NearbyRadioStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -38,6 +39,9 @@ class StormViewModel @Inject constructor(
     init {
         if (enabledAtLaunch) task { refresh() }
         viewModelScope.launch {
+            mesh.radioStatus.collectLatest { updateNearbyStatus(it) }
+        }
+        viewModelScope.launch {
             snapshotFlow { state.items.minOfOrNull { it.expiresAt } }.collectLatest { expiresAt ->
                 if (expiresAt == null) return@collectLatest
                 while (true) {
@@ -49,6 +53,17 @@ class StormViewModel @Inject constructor(
                 task { refresh() }
             }
         }
+    }
+
+    private fun updateNearbyStatus(radio: NearbyRadioStatus) {
+        if (!state.sharingRequested) return
+        state = state.copy(nearbyStatus = radio.toStormNearbyStatus())
+    }
+
+    fun radioPermissionDenied() {
+        if (!state.enabled) return
+        if (state.sharingRequested) mesh.closeStormLink()
+        state = state.copy(sharingRequested = false, nearbyStatus = StormNearbyStatus.PERMISSION_REQUIRED, peers = emptyList())
     }
 
     private fun tell(message: Int) {
@@ -88,6 +103,17 @@ class StormViewModel @Inject constructor(
                 state = StormUiState()
                 if (!recorded) tell(R.string.storm_opt_out_failed)
             }
+            StormAction.StartDiscovery -> {
+                if (!state.enabled) return
+                state = state.copy(sharingRequested = true, nearbyStatus = StormNearbyStatus.STARTING)
+                mesh.openStormLink(this)
+                // Joining Field may reuse two already-active roles without a new flow emission.
+                updateNearbyStatus(mesh.radioStatus.value)
+            }
+            StormAction.StopDiscovery -> {
+                mesh.closeStormLink()
+                state = state.copy(sharingRequested = false, nearbyStatus = StormNearbyStatus.OFF, peers = emptyList())
+            }
             else -> {
                 if (!state.enabled) return
                 val generation = revision
@@ -109,19 +135,11 @@ class StormViewModel @Inject constructor(
 
     private suspend fun perform(action: StormAction) {
         when (action) {
-            StormAction.StartDiscovery -> {
-                state = state.copy(discovering = true)
-                mesh.openStormLink(this)
-            }
-            StormAction.StopDiscovery -> {
-                mesh.closeStormLink()
-                state = state.copy(discovering = false, peers = emptyList())
-            }
             is StormAction.Approve -> mesh.stormLink.approve(action.peerId, action.code)
             is StormAction.Disconnect -> mesh.disconnectStormPeer(action.peerId)
             is StormAction.Forward -> {
                 val bundle = disk { it.handoff(action.itemId) }
-                check(state.enabled && state.discovering)
+                check(state.enabled && state.sharingRequested)
                 bundle.forEach { mesh.stormLink.forward(action.peerId, action.code, it.id, it.wire) }
                 tell(R.string.storm_waiting_relay)
             }
@@ -172,7 +190,7 @@ class StormViewModel @Inject constructor(
                 val selected = selected()
                 saveSelection(if (action.selected) selected + action.id else selected - action.id)
             }
-            StormAction.Enable, StormAction.Disable -> Unit
+            StormAction.Enable, StormAction.Disable, StormAction.StartDiscovery, StormAction.StopDiscovery -> Unit
         }
     }
 
@@ -180,7 +198,7 @@ class StormViewModel @Inject constructor(
     private fun saveSelection(ids: Set<String>) = check(prefs.edit().putStringSet("for_check_ins", ids).commit())
 
     override fun peersChanged(peers: List<StormPeer>) {
-        if (state.enabled && state.discovering) state = state.copy(peers = peers)
+        if (state.enabled && state.sharingRequested) state = state.copy(peers = peers)
     }
 
     override fun receive(wire: String, saved: (String?) -> Unit) {
@@ -188,7 +206,7 @@ class StormViewModel @Inject constructor(
         task {
             var id: String? = null
             try {
-                if (!state.enabled || !state.discovering || generation != revision) return@task
+                if (!state.enabled || !state.sharingRequested || generation != revision) return@task
                 id = disk { store ->
                     store.ingest(wire)
                     // Successful duplicate ingestion means the original is already on disk.
@@ -211,7 +229,7 @@ class StormViewModel @Inject constructor(
     }
 
     override fun sendFailed() = tell(R.string.storm_send_failed)
-    override fun radioFailed() = tell(R.string.storm_radio_failed)
+    override fun radioFailed() = updateNearbyStatus(mesh.radioStatus.value)
 
     private suspend fun refresh() {
         if (!state.enabled) return
@@ -251,7 +269,7 @@ class StormViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        if (state.discovering) mesh.closeStormLink()
+        if (state.sharingRequested) mesh.closeStormLink()
         super.onCleared()
     }
 }

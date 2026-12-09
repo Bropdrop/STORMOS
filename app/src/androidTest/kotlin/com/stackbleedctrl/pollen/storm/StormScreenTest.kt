@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -71,6 +72,27 @@ class StormScreenTest {
         compose.onNodeWithText(strings.get(R.string.storm_sealed)).assertExists()
         compose.onNodeWithText(row.text).assertDoesNotExist()
         compose.onNodeWithText(strings.get(R.string.storm_okay)).assertDoesNotExist()
+    }
+
+    @Test fun nearbyFailureCanRetryWhileAnAttachedResidentCanStillStopSharing() {
+        val strings = StormStrings(context, "en")
+        val state = mutableStateOf(StormUiState(enabled = true, sharingRequested = true, nearbyStatus = StormNearbyStatus.FAILED))
+        val actions = mutableListOf<StormAction>()
+        compose.setContent {
+            CompositionLocalProvider(LocalStormStrings provides strings) {
+                MaterialTheme { NearbyStatus(state.value, { actions.add(it) }, controls = true) }
+            }
+        }
+        compose.onNodeWithText(strings.get(R.string.storm_radio_failed)).assertExists()
+        compose.onNodeWithText(strings.get(R.string.storm_nearby_retry)).performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(StormAction.StartDiscovery), actions)
+            state.value = state.value.copy(nearbyStatus = StormNearbyStatus.READY)
+        }
+        compose.onNodeWithText(strings.get(R.string.storm_nearby_ready)).assertExists()
+        compose.onNodeWithText(strings.get(R.string.storm_nearby_retry)).assertDoesNotExist()
+        compose.onNodeWithText(strings.get(R.string.storm_stop_scan)).performClick()
+        compose.runOnIdle { assertEquals(StormAction.StopDiscovery, actions.last()) }
     }
 
     @Test fun pendingLanguagePackFallsBackOffline() {

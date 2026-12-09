@@ -23,6 +23,7 @@ import com.stackbleedctrl.pollen.nfc.NfcTagParser
 import com.stackbleedctrl.pollen.mesh.MeshPacket
 import com.stackbleedctrl.pollen.mesh.MeshPacketType
 import com.stackbleedctrl.pollen.sdk.PollenSdk
+import com.stackbleedctrl.pollen.swarm.NearbyMeshCoordinator
 import com.stackbleedctrl.pollen.security.MissionAuditLog
 import com.stackbleedctrl.pollen.security.SensitiveTaskPolicy
 import com.stackbleedctrl.pollen.seek.BleSeekScanner
@@ -53,11 +54,14 @@ import kotlin.math.PI
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val sdk: PollenSdk,
+    mesh: NearbyMeshCoordinator,
     private val sensitiveTaskPolicy: SensitiveTaskPolicy,
     private val missionAuditLog: MissionAuditLog,
     private val transportCapabilityRegistry: TransportCapabilityRegistry,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
+
+    val nearbyRadioStatus = mesh.radioStatus
 
     // Alpha 10.12 ACK hardening state
     private var latestReceivedMissionMessageIdState: String? = null
@@ -318,7 +322,7 @@ class MainViewModel @Inject constructor(
             }
         }
 
-        appendDebug("Waiting for Start brain")
+        appendDebug("Waiting for Nearby startup")
     }
 
     private fun shouldAutoRefreshTrustedRoute(): Boolean {
@@ -377,14 +381,14 @@ class MainViewModel @Inject constructor(
 
     fun startBrain() {
         startRouteRefreshLoop()
-        appendDebug("START BRAIN pressed")
-        logEvent("Start brain pressed")
+        appendDebug("Field Nearby startup requested")
+        logEvent("Field Nearby startup requested")
         state = state.copy(meshStatus = "Starting brain service...")
         refreshMissionState()
         runAi(
             AiSignal(
                 type = AiSignalType.BRAIN_STARTED,
-                message = "Brain started",
+                message = "Brain service requested",
                 peerCount = state.peerCount,
                 meshStatus = state.meshStatus,
                 trustedPeerLabel = state.trustedPeerLabel
@@ -400,7 +404,7 @@ fun dashboardInitialized() {
 
 fun brainServiceStarted() {
     state = state.copy(
-        eventLog = listOf("Brain foreground service started") + state.eventLog,
+        eventLog = listOf("Brain foreground service requested") + state.eventLog,
         debugLines = listOf("foreground service start requested") + state.debugLines
     )
 }
@@ -748,7 +752,7 @@ fun brainServiceStarted() {
 
         val recommendedAction = when {
             hasPendingCoordinateConsent -> "Choose Share Coordinates or Deny on this phone"
-            !hasPeer -> "Start brain and scan for peers"
+            !hasPeer -> NEARBY_DISCOVERY_ACTION
             hasStaleTrustedRoute -> "Refresh trusted route"
             !hasFreshRoute -> "Move closer or wait for fresh route"
             !hasTrust -> "Trust selected peer"
@@ -4572,11 +4576,11 @@ Last ACK peer: $lastAckPeer
         val ackConfirmed = missionAckCount() > 0
 
         if (!state.taskRouteReady || state.trustedPeerLabel.isBlank()) {
-            actions += "Start Brain on both phones and wait for trusted route readiness"
+            actions += "Open the field console on both phones and wait for a trusted route"
         }
 
         if (decryptProof.startsWith("FAILED", ignoreCase = true)) {
-            actions += "Restart Brain on both phones, refresh trusted route, then retry coordinate request"
+            actions += "Check Nearby discovery on both phones, refresh the trusted route, then retry the coordinate request"
         } else if (!navProof.startsWith("PASS", ignoreCase = true)) {
             actions += "Request peer coordinates, approve on receiving phone, then confirm distance + bearing"
         }
@@ -4644,12 +4648,7 @@ Mode: Advisory only — human remains in control
         }
     }
 
-    private fun androidNearbyMeshLine(): String {
-        return when {
-            state.peerCount > 0 || state.taskRouteReady -> "Active"
-            else -> "Waiting"
-        }
-    }
+    private fun androidNearbyMeshLine(): String = nearbyRadioStatus.value.description()
 
     private fun androidLocationConsentLine(): String {
         return when {
@@ -4675,7 +4674,7 @@ TRANSPORT CAPABILITY READINESS
 Summary: ${state.transportCapabilitySummary}
 Preferred transport: ${state.preferredTransportLabel}
 Upgrade policy: ${state.transportUpgradePolicyLabel}
-Nearby Mesh: Active default fabric
+${androidNearbyMeshLine()}
 Wi-Fi Aware: Readiness probed where supported
 Wi-Fi Direct: Readiness probed where supported
 BLE SEEK: Low-power presence readiness
@@ -4690,7 +4689,7 @@ Mode: Readiness only — no automatic transport switching in this build
 ANDROID CAPABILITY READINESS
 ----------------------------
 Background service: ${androidBackgroundServiceLine()}
-Nearby mesh: ${androidNearbyMeshLine()}
+${androidNearbyMeshLine()}
 Location consent: ${androidLocationConsentLine()}
 Notification access: Not enabled
 Call screening: Not enabled
@@ -4750,7 +4749,7 @@ Operating layer: Mission Assistant + Android readiness + Local AI/Memory readine
 Future layers: Spatial Mesh + Drone/Robotics Bridge
 Demo safety: Alpha software — advisory only, not emergency/life-safety
 Best demo flow:
-1. Start Brain on two phones
+1. Open the field console on two phones and allow Nearby access
 2. Confirm trusted peer route
 3. Request/approve coordinates
 4. Confirm NAV distance + bearing
@@ -4783,7 +4782,7 @@ Required before Alpha 8:
 
 Recommended Alpha 8 demo script:
 1. Install same APK on two Android phones
-2. Start Brain on both phones
+2. Open the field console on both phones and allow Nearby access
 3. Confirm trusted peer route and peer-to-peer encryption
 4. Request coordinates from Phone A
 5. Approve coordinate share on Phone B
@@ -4881,11 +4880,11 @@ Route trend: ${routeTrendLabel()}
 Route ready: ${state.taskRouteReady}
 
 Recommended recovery:
-1. Start Brain on both phones
+1. Open the field console on both phones and allow Nearby access
 2. Keep devices within 1–3 meters for 30–60 seconds
 3. Confirm Bluetooth, Location, and nearby permissions are enabled
 4. Wait for peer count > 0 and route ready = true before sending tasks
-5. If route stays stale, stop/start Brain on both phones
+5. If Nearby reports a startup failure, retry discovery from Field actions
 6. Retry coordinate request only after peer freshness becomes Fresh
 
 Tester note:
@@ -4901,7 +4900,7 @@ A remembered trusted peer is not the same as a live route. StormOS may remember 
         val action = missionAssistantRecommendedActionLines()
             .take(3)
             .joinToString(" · ")
-            .ifBlank { "Start Brain and connect a trusted peer" }
+            .ifBlank { "Open the field console and connect a trusted peer" }
 
         state = state.copy(
             missionAssistantStatusLabel = "Advisory only — human remains in control",
@@ -5371,8 +5370,12 @@ ACK policy: ${missionAckPolicyStatusLine()}
                 "PARTIAL — TRUST READY, ROUTE TEST NEEDED"
             peerReady ->
                 "PARTIAL — PEER SEEN, TRUST TEST NEEDED"
+            nearbyRadioStatus.value.fieldServiceError != null ->
+                "FAIL — FIELD SERVICE STARTUP"
+            nearbyRadioStatus.value.failureReason != null ->
+                "FAIL — NEARBY RADIO STARTUP"
             else ->
-                "FAIL — NO PEER CONTACT YET"
+                "WAIT — NO PEER CONTACT YET"
         }
     }
 
@@ -5388,7 +5391,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
         val messageReady = missionMessageCount() > 0 || missionMessageSentCount() > 0
         val ackReady = missionAckCount() > 0
 
-        if (!peerReady) missing += "peer discovery"
+        if (!peerReady) missing += "connected peer"
         if (!trustReady) missing += "trusted peer"
         if (!routeReady) missing += "task route"
         if (!keyReady) missing += "active encryption"
@@ -5433,7 +5436,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
             state.peerCount > 0 ->
                 "WAIT — peer discovered, confirm trust on receiving device"
             else ->
-                "WAIT — start Brain on both phones and wait for peer discovery"
+                "WAIT — no live connection to a nearby phone"
         }
     }
 
@@ -5470,8 +5473,10 @@ ACK policy: ${missionAckPolicyStatusLine()}
 
     private fun testerActionLine(): String {
         return when {
+            nearbyRadioStatus.value.failureReason != null ->
+                "Review the Nearby SDK status, then retry discovery from Field actions."
             state.peerCount <= 0 ->
-                "Start Brain on both devices and keep them nearby until peer discovery appears."
+                "Open the field console on both phones, allow Nearby access and keep the phones close."
             state.trustedPeerLabel.isBlank() ->
                 "Use the receiving phone to confirm/deny trust, then rerun the checklist."
             !state.taskRouteReady ->
@@ -5502,6 +5507,7 @@ ACK policy: ${missionAckPolicyStatusLine()}
 
         val identity = state.identity ?: DeviceIdProvider.getIdentity(appContext)
 
+        val radioSnapshot = nearbyRadioStatus.value
         val recentTasks = state.tasks.take(12).joinToString("\n") { task ->
             "- ${task.taskType} · ${task.status} · latency=${task.latencyMs ?: "n/a"}ms · result=${task.result ?: "pending"}"
         }.ifBlank {
@@ -5539,6 +5545,7 @@ StormOS TESTER LOG
 BUILD
 -----
 Build: ${state.buildLabel}
+Application: ${BuildConfig.APPLICATION_ID} (${BuildConfig.BUILD_TYPE})
 Protocol: ${state.protocolLabel}
 Generated: ${System.currentTimeMillis()}
 
@@ -5548,6 +5555,14 @@ Name: ${identity.displayName}
 Node ID: ${identity.nodeId}
 Model: ${identity.modelName}
 Role: ${identity.role}
+
+NEARBY
+------
+${radioSnapshot.description()}
+Discovery sightings this session (includes repeats): ${radioSnapshot.sightings}
+Latest connection event: ${radioSnapshot.lastConnectionEvent ?: "None this session"}
+Field service startup error: ${radioSnapshot.fieldServiceError ?: "None reported"}
+Connected Field phones: ${state.peerCount}
 
 TEST VERDICT
 ------------
@@ -5588,8 +5603,9 @@ ${staleRouteRecoveryGuidanceBlock()}
 
 ALPHA ROADMAP
 -------------
-Current base: Alpha 6.4b coordinate proof audit
-Next checkpoint: Alpha 6.5 proof dashboard polish
+Historical Alpha milestones:
+Alpha 6.4b: Coordinate proof audit
+Alpha 6.5: Proof dashboard polish
 Alpha 7.0: Mission Assistant foundation
 Alpha 7.1: Android capability readiness
 Alpha 8.0: Investor/demo operating layer

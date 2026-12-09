@@ -21,13 +21,11 @@
     <string name="field_diagnostics">Diagnostics</string>
     <string name="field_test_controls">Field test controls</string>
     <string name="field_compatibility">Peer compatibility</string>
-    <string name="field_start_brain">Start Brain</string>
     <string name="field_trust_peer">Trust Peer</string>
     <string name="field_request_location">Request Location</string>
     <string name="field_mission_message">Mission Message</string>
     <string name="field_export_log">Export Log</string>
     <string name="field_next">Next</string>
-    <string name="field_next_start">Start Brain on nearby phones</string>
     <string name="field_next_trust">Trust the phone you recognize</string>
     <string name="field_next_route">Refresh trust route if needed</string>
     <string name="field_next_location">Request location proof</string>
@@ -40,4 +38,8 @@
     <string name="field_route">Route</string>
     <string name="field_ready">Ready</string>
     <string name="field_waiting">Waiting</string>
+    <string name="field_nearby_auto">Field discovery starts when you open StormOS.</string>
+    <string name="field_nearby_paused">Automatic Field discovery is paused.</string>
+    <string name="field_nearby_pause">Pause Field discovery</string>
+    <string name="field_nearby_resume">Resume Field discovery</string>
 </resources>

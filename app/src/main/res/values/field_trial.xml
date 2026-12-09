@@ -33,7 +33,7 @@
     <string name="field_trial_ready">Test link ready</string>
     <string name="field_trial_wait">Waiting for the matching echo…</string>
     <string name="field_trial_ended">Trial ended</string>
-    <string name="field_trial_unsupported">This phone cannot start this Coded Bluetooth trial.</string>
+    <string name="field_trial_unsupported">This phone cannot run the Coded Bluetooth trial. Use the two-phone range probe to test the regular Nearby connection.</string>
     <string name="field_trial_busy">The Bluetooth radio is busy. Stop and try again.</string>
     <string name="field_trial_failed">Android could not finish the radio operation. Check both phones and try again.</string>
     <string name="field_trial_timeout">The test timed out. Check the receiving phone and try again.</string>

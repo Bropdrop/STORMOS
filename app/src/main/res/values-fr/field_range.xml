@@ -1,7 +1,7 @@
 <resources>
     <string name="field_range_title">Vérification de la portée</string>
     <string name="field_range_hardware">Matériel Bluetooth de ce téléphone</string>
-    <string name="field_range_hardware_hint">Android indique les fonctions prises en charge par ce téléphone. Nearby choisit les réglages radio de la liaison en cours.</string>
+    <string name="field_range_hardware_hint">Android indique les fonctions prises en charge par ce téléphone. Le partage Nearby fonctionne sur les téléphones compatibles, même sans prise en charge de LE Coded.</string>
     <string name="field_range_check_phone">Vérifier ce téléphone</string>
     <string name="field_range_not_checked">Le matériel n’a pas encore été vérifié.</string>
     <string name="field_range_checking">Vérification du téléphone…</string>
@@ -17,7 +17,7 @@
     <string name="field_range_supported">Fonction prise en charge</string>
     <string name="field_range_unsupported">Fonction non prise en charge</string>
     <string name="field_range_two_phones">Essai de portée entre deux téléphones</string>
-    <string name="field_range_probe_hint">Sur les deux téléphones, touchez « Démarrer le service de terrain » et confirmez la confiance. À chaque distance mesurée, lancez l’essai et vérifiez dans le journal des tâches si l’autre téléphone a répondu.</string>
+    <string name="field_range_probe_hint">Ouvrez la console de terrain sur les deux téléphones et confirmez la confiance. À chaque distance mesurée, lancez l’essai et vérifiez dans le journal des tâches si l’autre téléphone a répondu.</string>
     <string name="field_range_probe">Lancer l’essai de portée</string>
     <string name="field_range_running">Essai en cours · %1$d tentatives sur %2$d</string>
     <string name="field_range_finished">Essai terminé · %1$d tentatives sur %2$d</string>

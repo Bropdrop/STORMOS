@@ -1,5 +1,6 @@
 package com.stackbleedctrl.pollen.storm.ui
 
+import com.stackbleedctrl.pollen.swarm.NearbyRadioStatus
 import com.stackbleedctrl.pollen.storm.StormKind
 import com.stackbleedctrl.pollen.storm.StormRole
 
@@ -10,7 +11,8 @@ data class StormUiState(
     val card: String = "",
     val contacts: List<StormPerson> = emptyList(),
     val items: List<StormRow> = emptyList(),
-    val discovering: Boolean = false,
+    val sharingRequested: Boolean = false,
+    val nearbyStatus: StormNearbyStatus = StormNearbyStatus.OFF,
     val peers: List<StormPeer> = emptyList(),
     val gatewayBusy: Boolean = false,
     val feedback: StormFeedback? = null
@@ -18,6 +20,19 @@ data class StormUiState(
 
 data class StormPerson(val id: String, val label: String, val role: StormRole, val selected: Boolean)
 data class StormPeer(val id: String, val name: String, val stage: PeerStage, val code: String = "")
+enum class StormNearbyStatus {
+    OFF, STARTING, READY, FAILED, PERMISSION_REQUIRED;
+
+    val retryable: Boolean get() = this == FAILED || this == PERMISSION_REQUIRED
+}
+
+/** Map SDK callbacks for an owner that has requested Nearby. */
+fun NearbyRadioStatus.toStormNearbyStatus(): StormNearbyStatus = when {
+    failureReason != null -> StormNearbyStatus.FAILED
+    ready -> StormNearbyStatus.READY
+    else -> StormNearbyStatus.STARTING
+}
+
 enum class PeerStage { CONNECTING, COMPARE, TRUSTED }
 
 data class StormRow(

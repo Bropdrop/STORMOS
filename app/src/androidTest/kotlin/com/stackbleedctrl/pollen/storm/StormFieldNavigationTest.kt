@@ -1,11 +1,6 @@
 package com.stackbleedctrl.pollen.storm
 
-import android.Manifest
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -31,7 +26,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.stackbleedctrl.pollen.MainActivity
 import com.stackbleedctrl.pollen.R
 import com.stackbleedctrl.pollen.storm.ui.StormStrings
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,11 +33,11 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class StormFieldNavigationTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val nearby = NearbyStartupFixture()
 
     @Test fun residentOpensFieldControlsAndReturnsByButtonAndBack() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
-        grantFieldEntryPermissions(context)
         val language = context.getSharedPreferences("storm_ui", Context.MODE_PRIVATE)
             .getString("language", null) ?: context.resources.configuration.locales[0].language
         val residentStrings = StormStrings(context, language)
@@ -52,10 +46,8 @@ class StormFieldNavigationTest {
         val residentTitle = residentStrings.get(R.string.storm_title)
         val fieldTitle = fieldStrings.get(R.string.field_title)
         assertTrue("Field masthead must carry the product name", fieldTitle.contains("StormOS"))
-        val launcher = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
 
-        ActivityScenario.launch<MainActivity>(launcher).use {
+        ActivityScenario.launch<MainActivity>(nearby.launcher).use {
             compose.onNodeWithText(residentTitle).assertIsDisplayed()
             enterFieldConsole(fieldLink)
             compose.onNodeWithText(fieldTitle).assertIsDisplayed()
@@ -66,8 +58,8 @@ class StormFieldNavigationTest {
             compose.onNodeWithText(fieldTitle).assertIsDisplayed()
 
             jumpTo(fieldStrings, R.string.field_actions)
-            // Confirm these operational buttons are reachable without starting radios or sharing logs.
-            for (id in listOf(R.string.field_start_brain, R.string.field_export_log)) {
+            // Field entry requests discovery. Pause remains available even when an emulator lacks a radio.
+            for (id in listOf(R.string.field_nearby_pause, R.string.field_export_log)) {
                 val label = fieldStrings.get(id)
                 compose.onAllNodes(hasText(label) and hasClickAction()).onFirst()
                     .performScrollTo().assertIsDisplayed().assertIsEnabled()
@@ -125,30 +117,4 @@ class StormFieldNavigationTest {
         compose.onNodeWithText(fieldLink).performClick()
     }
 
-    private fun grantFieldEntryPermissions(context: Context) {
-        // Production requests this set on field entry. Pre-grant it on the instrumented test
-        // install so the platform's permission sheets do not intercept navigation assertions.
-        val permissions = buildList {
-            add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            add(Manifest.permission.ACCESS_FINE_LOCATION)
-            if (Build.VERSION.SDK_INT >= 31) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
-                add(Manifest.permission.BLUETOOTH_ADVERTISE)
-            }
-            if (Build.VERSION.SDK_INT >= 33) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
-                add(Manifest.permission.NEARBY_WIFI_DEVICES)
-            }
-        }
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        for (permission in permissions) {
-            if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) continue
-            val command = "pm grant ${context.packageName} $permission"
-            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
-                .bufferedReader().use { it.readText() }
-            assertEquals("Field entry permission $permission", PackageManager.PERMISSION_GRANTED,
-                context.checkSelfPermission(permission))
-        }
-    }
 }
