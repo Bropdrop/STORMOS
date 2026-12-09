@@ -2,14 +2,14 @@
 
 When the power goes out and a well pump stops, a resident can use StormOS to ask for drinking water. A neighbour can carry the request to the community hall on their phone and bring back a pickup time. Both handoffs work with Bluetooth and Wi-Fi while the phones are offline.
 
-Storm Mode is an opt-in Android pilot for Nova Scotia residents, hall volunteers and volunteer fire departments. The pilot build is available for practice. [Download the pilot APK (ZIP)][apk] · [One-page hall drill (PDF)][drill-pdf] · [Pilot source and review][pr]
+Storm Mode is an opt-in Android pilot for Nova Scotia residents, hall volunteers and volunteer fire departments. Pilot testers have a standalone **StormOS Test** APK for the connection drill below. You can also build it from this branch. [One-page hall drill (PDF)][drill-pdf] · [Pilot source and review][pr]
 
 ![The coastal community hall illustration from the StormOS welcome screen][hall]
 
 ## Try it with two phones
 
-1. **Get ready.** Sign in to GitHub to download the APK archive above. Unzip it and install the same `app-debug.apk` on two Android phones with Google Play services (Android 7 or later). Open both apps and tap **Turn on Storm Mode**. Disconnect both from the internet and leave Bluetooth and Wi-Fi on.
-2. **Connect the phones.** On both, open **Nearby phones → Find nearby phones** and grant the requested permissions. Compare the displayed code in person, approve the match on both phones and return to the home screen.
+1. **Install StormOS Test on both phones.** Use the same connection-test APK (5.1.3-alpha, build 54) on two phones with Android 7 or later and Google Play services. Keep the original StormOS installed with its saved data. Open **StormOS Test** on both phones. The original and test apps look for peers on separate channels.
+2. **Connect side by side.** Tap **Turn on Storm Mode** on both phones and allow Nearby permissions. Discovery starts automatically when you opt in and when you reopen the app. Keep Bluetooth and Wi-Fi on, even with internet disconnected. Open **Nearby phones**, compare the code in person and approve the match on both phones. If startup fails, check the status on each phone, follow its prompt and tap **Retry nearby sharing**.
 3. **Ask for water.** On phone A, tap **I need help → Water → Save request**. On the saved Water card, tap **Pass to a nearby phone** and choose B.
 4. **Send the pickup time back.** On B, open **Requests and offers**, find Water and tap **Reply**. Enter a practice pickup time and tap **Save reply**. On the new **Reply** card, tap **Pass to a nearby phone** and choose A. The drill passes when A can read the pickup time. A can then **Mark resolved** and pass that update to B.
 
@@ -37,9 +37,9 @@ To share that address offline, choose one verified contact in Storm Mode, review
 
 ## Field console and range testing
 
-Open **Field console** from the welcome screen or resident board. The header reads **StormOS field console** and the mission panel reads **Mission status**. **Field actions** brings together Start Brain, peer approval, coordinate requests, mission messages and tester-log export. **Resident board** takes you back to community help. [See the field console][field-preview]
+Open **Field console** from the welcome screen or resident board. The header reads **StormOS field console** and the mission panel reads **Mission status**. On first entry, Field discovery starts automatically and resumes on later app opens. In **Field actions**, check the Nearby status, approve a peer or export a tester log. **Pause Field discovery** stays in effect until you select **Resume Field discovery**. If startup fails, use **Retry nearby sharing**. **Resident board** takes you back to community help. [See the field console][field-preview]
 
-With two phones, open **Jump to section → Range check** to measure the current Nearby connection. The optional **Coded Bluetooth trial** uses a separate Bluetooth LE link to exchange practice echoes on supported phones. Compare matched replies at the same measured distances and record the radio modes Android reports. One kilometre is a field-test target. [Two-phone range drill][field-test]
+With two phones, open **Jump to section → Range check** to measure the current Nearby connection. The optional **Coded Bluetooth trial** uses a separate Bluetooth LE link to exchange practice echoes on supported phones. Normal Nearby sharing works independently of Coded Bluetooth support. Compare matched replies at the same measured distances and record the radio modes Android reports. One kilometre is a field-test target. [Two-phone range drill][field-test]
 
 ## Build and verification
 
@@ -52,20 +52,21 @@ cd STORMOS
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The automated hall drill covered a restarted carrier, a pickup reply, duplicate deliveries, a signed family receipt through the test gateway and a corrected closure. The Android 14 emulator passed the resident and field navigation, address beacon, dialler-intent and Android Keystore checks. Physical phones still need to verify the hall drill, TalkBack and the one-kilometre goal. [Pilot build and test results][ci]
+To build **StormOS Test**, run `./gradlew assembleDebug -PstormConnectionTest=true`. Both commands write to `app/build/outputs/apk/debug/app-debug.apk`. Copy the desired APK before running the other command. The default package is `com.stackbleedctrl.pollen`. The test package adds `.connectiontest` and keeps its own contacts, permissions and saved items. The earlier pilot’s signing key is unavailable, so the connection test uses a separate install to preserve that pilot and its data.
+
+The automatic-startup repair passed 25 debug and 24 release JVM tests, plus 16 Android 14 emulator checks. These cover saved opt-ins, automatic Field entry, persistent Pause, startup retry, resident navigation, address beacons and Android Keystore. The automated hall drill also covers a restarted carrier, a pickup reply, duplicate deliveries, a signed family receipt through the test gateway and a corrected closure. Physical phones still need to verify the hall drill, TalkBack and the one-kilometre goal. [Pilot build and test results][ci]
 
 StormOS grew out of POLLEN-OS. The capability map and version history document the field console’s original tools and test evidence. [Capability map][capabilities] · [Earlier version history](docs/VERSIONING.md)
 
-[apk]: https://github.com/Bropdrop/STORMOS/actions/runs/48229626004/artifacts/16250060650
-[drill]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/docs/STORM_HALL_DRILL.md
+[drill]: https://github.com/Bropdrop/STORMOS/blob/3bba5c99cb97dd31d4e95e1f84c61f3a42c3727e/docs/STORM_HALL_DRILL.md
 [pr]: https://github.com/Bropdrop/STORMOS/pull/9
 [hall]: https://github.com/Bropdrop/STORMOS/raw/0d8dc95914a98851328e1a990ae377f78c4fe2e8/app/src/main/res/drawable-nodpi/storm_hall.webp
 [gateway]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/tools/storm_gateway/README.md
 [language]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/docs/STORM_LANGUAGE.md
-[capabilities]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/docs/CAPABILITY_MAP.md
-[ci]: https://github.com/Bropdrop/STORMOS/actions/runs/48229626012
+[capabilities]: https://github.com/Bropdrop/STORMOS/blob/3bba5c99cb97dd31d4e95e1f84c61f3a42c3727e/docs/CAPABILITY_MAP.md
+[ci]: https://github.com/Bropdrop/STORMOS/actions/runs/48423507560
 
-[field-test]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/TESTING.md#measure-the-two-phone-range
+[field-test]: https://github.com/Bropdrop/STORMOS/blob/3bba5c99cb97dd31d4e95e1f84c61f3a42c3727e/TESTING.md#measure-the-two-phone-range
 [emergency]: https://www.novascotia.ca/911-emergency-when-call
-[drill-pdf]: https://github.com/Bropdrop/STORMOS/raw/pilot/storm-mode/docs/STORM_HALL_DRILL.pdf
+[drill-pdf]: https://github.com/Bropdrop/STORMOS/raw/3bba5c99cb97dd31d4e95e1f84c61f3a42c3727e/docs/STORM_HALL_DRILL.pdf
 [field-preview]: https://github.com/Bropdrop/STORMOS/blob/pilot/storm-mode/docs/images/stormos-field-console.png
