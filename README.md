@@ -2,7 +2,7 @@
 
 When the power goes out and a well pump stops, a resident can use StormOS to ask for drinking water. A neighbour can carry the request to the community hall on their phone and bring back a pickup time. Both handoffs work with Bluetooth and Wi-Fi while the phones are offline.
 
-Storm Mode is an opt-in Android pilot for Nova Scotia residents, hall volunteers and volunteer fire departments. Use the standalone **StormOS Test** build for the connection drill below. [Earlier pilot APK (ZIP)][apk] · [One-page hall drill (PDF)][drill-pdf] · [Pilot source and review][pr]
+Storm Mode is an opt-in Android pilot for Nova Scotia residents, hall volunteers and volunteer fire departments. Pilot testers have a standalone **StormOS Test** APK for the connection drill below. You can also build it from this branch. [One-page hall drill (PDF)][drill-pdf] · [Pilot source and review][pr]
 
 ![The coastal community hall illustration from the StormOS welcome screen][hall]
 
@@ -54,20 +54,19 @@ cd STORMOS
 
 To build **StormOS Test**, run `./gradlew assembleDebug -PstormConnectionTest=true`. Both commands write to `app/build/outputs/apk/debug/app-debug.apk`. Copy the desired APK before running the other command. The default package is `com.stackbleedctrl.pollen`. The test package adds `.connectiontest` and keeps its own contacts, permissions and saved items. The earlier pilot’s signing key is unavailable, so the connection test uses a separate install to preserve that pilot and its data.
 
-The earlier pilot’s automated hall drill covered a restarted carrier, a pickup reply, duplicate deliveries, a signed family receipt through the test gateway and a corrected closure. The Android 14 emulator passed the resident and field navigation, address beacon, dialler-intent and Android Keystore checks. Physical phones still need to verify the hall drill, TalkBack and the one-kilometre goal. [Pilot build and test results][ci]
+The automatic-startup repair passed 25 debug and 24 release JVM tests, plus 16 Android 14 emulator checks. These cover saved opt-ins, automatic Field entry, persistent Pause, startup retry, resident navigation, address beacons and Android Keystore. The automated hall drill also covers a restarted carrier, a pickup reply, duplicate deliveries, a signed family receipt through the test gateway and a corrected closure. Physical phones still need to verify the hall drill, TalkBack and the one-kilometre goal. [Pilot build and test results][ci]
 
 StormOS grew out of POLLEN-OS. The capability map and version history document the field console’s original tools and test evidence. [Capability map][capabilities] · [Earlier version history](docs/VERSIONING.md)
 
-[apk]: https://github.com/Bropdrop/STORMOS/actions/runs/48229626004/artifacts/16250060650
-[drill]: docs/STORM_HALL_DRILL.md
+[drill]: https://github.com/Bropdrop/STORMOS/blob/3bba5c99cb97dd31d4e95e1f84c61f3a42c3727e/docs/STORM_HALL_DRILL.md
 [pr]: https://github.com/Bropdrop/STORMOS/pull/9
 [hall]: https://github.com/Bropdrop/STORMOS/raw/0d8dc95914a98851328e1a990ae377f78c4fe2e8/app/src/main/res/drawable-nodpi/storm_hall.webp
 [gateway]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/tools/storm_gateway/README.md
 [language]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/docs/STORM_LANGUAGE.md
-[capabilities]: https://github.com/Bropdrop/STORMOS/blob/0d8dc95914a98851328e1a990ae377f78c4fe2e8/docs/CAPABILITY_MAP.md
-[ci]: https://github.com/Bropdrop/STORMOS/actions/runs/48229626012
+[capabilities]: https://github.com/Bropdrop/STORMOS/blob/3bba5c99cb97dd31d4e95e1f84c61f3a42c3727e/docs/CAPABILITY_MAP.md
+[ci]: https://github.com/Bropdrop/STORMOS/actions/runs/48423507560
 
-[field-test]: TESTING.md#measure-the-two-phone-range
+[field-test]: https://github.com/Bropdrop/STORMOS/blob/3bba5c99cb97dd31d4e95e1f84c61f3a42c3727e/TESTING.md#measure-the-two-phone-range
 [emergency]: https://www.novascotia.ca/911-emergency-when-call
-[drill-pdf]: docs/STORM_HALL_DRILL.pdf
+[drill-pdf]: https://github.com/Bropdrop/STORMOS/raw/3bba5c99cb97dd31d4e95e1f84c61f3a42c3727e/docs/STORM_HALL_DRILL.pdf
 [field-preview]: https://github.com/Bropdrop/STORMOS/blob/pilot/storm-mode/docs/images/stormos-field-console.png
