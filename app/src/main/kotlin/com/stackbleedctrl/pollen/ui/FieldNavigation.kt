@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -16,7 +17,6 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.stackbleedctrl.pollen.R
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 internal enum class FieldSection(@StringRes val label: Int) {
@@ -28,15 +28,28 @@ internal fun Modifier.fieldAnchor(section: FieldSection, positions: MutableMap<F
     onGloballyPositioned { positions[section] = it.positionInParent().y.roundToInt() }
 
 @Composable
-internal fun FieldLayout(onResident: () -> Unit, onEmergency: () -> Unit, content: @Composable ColumnScope.(MutableMap<FieldSection, Int>) -> Unit) {
+internal fun FieldLayout(
+    onResident: () -> Unit,
+    onEmergency: () -> Unit,
+    content: @Composable ColumnScope.(MutableMap<FieldSection, Int>, Boolean, () -> Unit, () -> Unit) -> Unit
+) {
     val scroll = rememberScrollState()
-    val positions = remember { mutableMapOf<FieldSection, Int>() }
-    val scope = rememberCoroutineScope()
+    val positions = remember { mutableStateMapOf<FieldSection, Int>() }
+    var diagnosticsOpen by rememberSaveable { mutableStateOf(false) }
+    var destination by remember { mutableStateOf<FieldSection?>(null) }
+    val offset = destination?.let { positions[it] }
+    LaunchedEffect(destination, offset) {
+        if (offset != null) {
+            scroll.scrollTo(offset)
+            destination = null
+        }
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             FieldNavigation(onResident, onEmergency) { section ->
-                positions[section]?.let { offset -> scope.launch { scroll.scrollTo(offset) } }
+                if (section != FieldSection.ACTIONS) diagnosticsOpen = true
+                destination = section
             }
         }
     ) { insets ->
@@ -48,7 +61,18 @@ internal fun FieldLayout(onResident: () -> Unit, onEmergency: () -> Unit, conten
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) { content(positions) }
+            ) {
+                fun closeDiagnostics() {
+                    diagnosticsOpen = false
+                    FieldSection.values().filter { it != FieldSection.ACTIONS }.forEach { positions.remove(it) }
+                }
+                content(positions, diagnosticsOpen, {
+                    if (diagnosticsOpen) closeDiagnostics() else diagnosticsOpen = true
+                }, {
+                    closeDiagnostics()
+                    destination = FieldSection.ACTIONS
+                })
+            }
         }
     }
 }

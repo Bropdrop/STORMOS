@@ -13,8 +13,8 @@ android {
         applicationId = "com.stackbleedctrl.pollen"
         minSdk = 24
         targetSdk = 34
-        versionCode = 54
-        versionName = "5.1.3-alpha"
+        versionCode = 55
+        versionName = "5.1.4-alpha"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -22,12 +22,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -581,16 +584,16 @@ fun RouteHealthVisualizationCard(
             stringResource(R.string.field_route_rebuild)
 
         peerFreshnessLabel.contains("Stale", ignoreCase = true) ->
-            "Move devices closer to recover trusted route"
+            "Move the phones closer to reconnect"
 
         taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
-            "Stable trusted route available"
+            "A nearby phone is connected"
 
         taskRouteReady ->
             "Route exists, but keep devices close until stability improves"
 
         else ->
-            "Searching for nearby trusted mesh peers"
+            "Searching for nearby phones"
     }
 
     FieldPanel {
@@ -621,7 +624,7 @@ fun RouteHealthVisualizationCard(
                 "SEARCHING"
         })
         InfoLine("Peer freshness", peerFreshnessLabel)
-        InfoLine("Trusted route", if (taskRouteReady) "ACTIVE" else "NOT READY")
+        InfoLine("Nearby route", if (taskRouteReady) "ACTIVE" else "NOT READY")
         InfoLine("Relay quality", when {
             relayForwardCount >= 5 -> "STRONG"
             relayForwardCount >= 1 -> "ACTIVE"
@@ -861,70 +864,83 @@ fun SearchRescuePresetsCard(
 
 
 @Composable
-fun PrimaryActionsCard(
-    connected: Boolean,
+private fun NearbyFieldPhone(
     peerCount: Int,
+    selectedPeerLabel: String,
     trustedPeerLabel: String,
     taskRouteReady: Boolean,
-    lastPeerCoordinateNavigationSummary: String,
-    onStartBrain: () -> Unit,
-    onTrustSelectedPeer: () -> Unit,
-    onRequestCoordinates: () -> Unit,
-    onSendMissionMessage: () -> Unit,
-    onExportLogs: () -> Unit,
-    modifier: Modifier = Modifier,
-    fieldDiscoveryRequested: Boolean = false,
-    fieldNearbyStatus: StormNearbyStatus = StormNearbyStatus.OFF,
-    fieldNearbyError: String? = null,
-    onPauseNearby: () -> Unit = {}
+    keyActive: Boolean,
+    verificationCode: String,
+    messageId: String?,
+    messageSender: String?,
+    messageBody: String?,
+    exchangeStatus: String,
+    discoveryRequested: Boolean,
+    nearbyStatus: StormNearbyStatus,
+    nearbyError: String?,
+    onStart: () -> Unit,
+    onApprove: () -> Unit,
+    onRequestLocation: () -> Unit,
+    onSendMessage: (String, String) -> Unit,
+    onReply: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val primaryStatus = when {
-        peerCount <= 0 -> stringResource(R.string.field_open_phones)
-        trustedPeerLabel.isBlank() -> stringResource(R.string.field_next_trust)
-        !taskRouteReady -> stringResource(R.string.field_next_route)
-        !lastPeerCoordinateNavigationSummary.startsWith("NAV:") -> stringResource(R.string.field_next_location)
-        else -> stringResource(R.string.field_next_ready)
+    val selected = discoveryRequested && peerCount > 0 && taskRouteReady && selectedPeerLabel.isNotBlank()
+    val ready = selected && selectedPeerLabel == trustedPeerLabel && keyActive && verificationCode.isNotBlank()
+    val status = when {
+        !discoveryRequested -> stringResource(R.string.field_nearby_paused)
+        ready -> stringResource(R.string.field_phone_ready, selectedPeerLabel, verificationCode)
+        selected && verificationCode.isNotBlank() -> stringResource(R.string.field_phone_approve_hint, selectedPeerLabel, verificationCode)
+        peerCount > 0 -> stringResource(R.string.field_phone_identifying)
+        nearbyStatus.retryable -> stringResource(nearbyStatus.labelRes())
+        trustedPeerLabel.isNotBlank() -> stringResource(R.string.field_phone_offline, trustedPeerLabel)
+        else -> stringResource(R.string.field_phone_searching)
     }
-
     FieldPanel(modifier) {
-        SectionTitle(stringResource(R.string.field_actions))
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        InfoLine(stringResource(R.string.field_next), primaryStatus)
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(stringResource(if (fieldDiscoveryRequested) R.string.field_nearby_auto else R.string.field_nearby_paused))
-        if (fieldDiscoveryRequested || fieldNearbyStatus.retryable) {
-            Text(stringResource(fieldNearbyStatus.labelRes()))
+        SectionTitle(stringResource(R.string.storm_nearby))
+        Spacer(Modifier.height(8.dp))
+        Text(status, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (discoveryRequested && nearbyStatus == StormNearbyStatus.FAILED && !nearbyError.isNullOrBlank()) {
+            Text(nearbyError)
         }
-        if (fieldNearbyStatus == StormNearbyStatus.FAILED && !fieldNearbyError.isNullOrBlank()) {
-            Text(fieldNearbyError)
-        }
-        if (!fieldDiscoveryRequested || fieldNearbyStatus.retryable) {
+        if (!discoveryRequested || nearbyStatus.retryable) {
             FieldButton(
-                text = stringResource(if (fieldNearbyStatus.retryable) R.string.storm_nearby_retry else R.string.field_nearby_resume),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onStartBrain
+                stringResource(if (discoveryRequested) R.string.storm_nearby_retry else R.string.field_nearby_resume),
+                Modifier.fillMaxWidth(), onStart
             )
         }
-        if (fieldDiscoveryRequested) {
-            FieldButton(
-                text = stringResource(R.string.field_nearby_pause),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onPauseNearby
-            )
+        if (selected && !ready && verificationCode.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            FieldButton(stringResource(R.string.field_phone_approve, selectedPeerLabel), Modifier.fillMaxWidth(), onApprove)
         }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        FieldButtonPair(stringResource(R.string.field_trust_peer), onTrustSelectedPeer, stringResource(R.string.field_request_location), onRequestCoordinates)
-        Spacer(modifier = Modifier.height(8.dp))
-        FieldButtonPair(stringResource(R.string.field_mission_message), onSendMissionMessage, stringResource(R.string.field_export_log), onExportLogs)
-        Spacer(modifier = Modifier.height(8.dp))
-        InfoLine(stringResource(R.string.field_peer), if (peerCount > 0) stringResource(R.string.field_visible_count, peerCount) else stringResource(R.string.field_no_visible))
-        InfoLine(stringResource(R.string.field_trust), trustedPeerLabel.ifBlank { stringResource(R.string.field_unconfirmed) })
-        InfoLine(stringResource(R.string.field_route), if (taskRouteReady) stringResource(R.string.field_ready) else stringResource(R.string.field_waiting))
+        if (ready) {
+            Spacer(Modifier.height(8.dp))
+            if (!messageId.isNullOrBlank() && messageSender == selectedPeerLabel && !messageBody.isNullOrBlank()) {
+                InfoLine(stringResource(R.string.field_phone_from, selectedPeerLabel), messageBody)
+                FieldButton(stringResource(R.string.field_phone_reply), Modifier.fillMaxWidth(), onReply)
+                Spacer(Modifier.height(8.dp))
+            }
+            var draft by rememberSaveable(selectedPeerLabel, verificationCode) { mutableStateOf("") }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.field_phone_compose)) },
+                minLines = 1,
+                maxLines = 3
+            )
+            val checkIn = stringResource(R.string.field_phone_message_body)
+            val sendLabel = if (draft.isBlank()) R.string.field_phone_message else R.string.field_phone_send
+            FieldButton(stringResource(sendLabel), Modifier.fillMaxWidth()) {
+                onSendMessage(draft.trim().ifEmpty { checkIn }, "NORMAL")
+            }
+            TextButton(onClick = onRequestLocation, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.field_request_location))
+            }
+        }
+        if (exchangeStatus.isNotBlank()) {
+            Text(exchangeStatus, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
     }
 }
 
@@ -1129,10 +1145,10 @@ private fun routeConfidenceUiLabel(
 ): String {
     return when {
         taskRouteReady && peerFreshnessLabel.contains("Fresh", ignoreCase = true) ->
-            "HIGH — writable trusted route stable"
+            "HIGH — live Nearby route"
 
         taskRouteReady && peerFreshnessLabel.contains("Aging", ignoreCase = true) ->
-            "MEDIUM — trusted route active but aging"
+            "MEDIUM — last route update is aging"
 
         peerFreshnessLabel.contains("send channel unavailable", ignoreCase = true) ->
             "RECOVERING — peer visible but live channel stabilizing"
@@ -1141,7 +1157,7 @@ private fun routeConfidenceUiLabel(
             "LOW — stale or degraded route"
 
         peerFreshnessLabel.contains("Peer visible", ignoreCase = true) ->
-            "LIMITED — peer visible but route not trusted"
+            "LIMITED — waiting for a live route"
 
         else ->
             "NONE — no active route"
@@ -2225,66 +2241,77 @@ fun PollenConsoleScreen(
     fieldDiscoveryRequested: Boolean = false,
     fieldNearbyStatus: StormNearbyStatus = StormNearbyStatus.OFF,
     fieldNearbyError: String? = null,
-    onPauseNearby: () -> Unit = {}
+    onPauseNearby: () -> Unit = {},
+    receivedMissionMessageId: String? = null,
+    receivedMissionSenderLabel: String? = null,
+    receivedMissionMessageBody: String? = null,
+    fieldExchangeStatus: String = "",
+    selectedPeerVerificationCode: String = "",
+    onApprovePhone: (String, String) -> Unit = { _, _ -> onTrustSelectedPeer() }
 ) {
     val visibleIntent = lastIntent.ifBlank { "Mesh Health Check" }
     val visibleDecision = lastDecision.ifBlank { "Waiting" }
     val visibleStatus = meshStatus.ifBlank { "Idle" }
 
     PollenTheme {
-        FieldLayout(onStormMode, onEmergency) { positions ->
-            Header(connected = connected, peerCount = peerCount)
+        FieldLayout(onStormMode, onEmergency) { positions, diagnosticsOpen, toggleDiagnostics, showPhone ->
+            SectionTitle(stringResource(R.string.field_title))
 
-            if (pendingCoordinateRequestLabel.isNotBlank() && pendingCoordinateRequestTaskId.isNotBlank() && !pendingCoordinateRequestTaskId.equals("unknown", ignoreCase = true)) {
+            if (pendingCoordinateRequestLabel.isNotBlank() && pendingCoordinateRequestTaskId.isNotBlank() &&
+                !pendingCoordinateRequestTaskId.equals("unknown", ignoreCase = true)
+            ) {
                 FieldPanel {
-                    SectionTitle("PEER IS ASKING FOR YOUR LOCATION")
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    InfoLine("Requester", pendingCoordinateRequestLabel)
-                    InfoLine("Request task", pendingCoordinateRequestTaskId.ifBlank { "Unknown" })
-                    InfoLine("Received", displayTimestamp(pendingCoordinateRequestAt))
-                    InfoLine("Trust", "${trustVisualLabel(trustedPeerLabel, peerCount, taskRouteReady, peerFreshnessLabel, lastNfcTagScannedAt)} · ${trustedPeerLabel.ifBlank { "No trusted peer" }}")
-                    InfoLine("Encryption", encryptionModeLabel)
-                    InfoLine("Policy", "Only share if you trust this peer and it is safe.")
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    FieldButton(
-                        text = "SHARE COORDINATES",
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        onSharePendingCoordinates()
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    FieldButton(
-                        text = "DENY",
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        onDenyCoordinateRequest()
-                    }
+                    SectionTitle(stringResource(R.string.field_phone_location_request, pendingCoordinateRequestLabel))
+                    Spacer(Modifier.height(8.dp))
+                    FieldButtonPair(
+                        stringResource(R.string.field_phone_share_once), onSharePendingCoordinates,
+                        stringResource(R.string.field_phone_decline), onDenyCoordinateRequest
+                    )
                 }
             }
 
-            PrimaryActionsCard(
-                modifier = Modifier.fieldAnchor(FieldSection.ACTIONS, positions),
-                fieldDiscoveryRequested = fieldDiscoveryRequested,
-                fieldNearbyStatus = fieldNearbyStatus,
-                fieldNearbyError = fieldNearbyError,
-                onPauseNearby = onPauseNearby,
-                connected = connected,
+            NearbyFieldPhone(
                 peerCount = peerCount,
+                selectedPeerLabel = selectedPeerLabel,
                 trustedPeerLabel = trustedPeerLabel,
                 taskRouteReady = taskRouteReady,
-                lastPeerCoordinateNavigationSummary = lastPeerCoordinateNavigationSummary,
-                onStartBrain = onStartBrain,
-                onTrustSelectedPeer = onTrustSelectedPeer,
-                onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
-                onSendMissionMessage = { onSendMissionMessage("Two-phone direct message test", "NORMAL") },
-                onExportLogs = onExportLogs
+                keyActive = keyModeLabel == "Key Active",
+                verificationCode = selectedPeerVerificationCode,
+                messageId = receivedMissionMessageId,
+                messageSender = receivedMissionSenderLabel,
+                messageBody = receivedMissionMessageBody,
+                exchangeStatus = fieldExchangeStatus,
+                discoveryRequested = fieldDiscoveryRequested,
+                nearbyStatus = fieldNearbyStatus,
+                nearbyError = fieldNearbyError,
+                onStart = onStartBrain,
+                onApprove = { onApprovePhone(selectedPeerLabel, selectedPeerVerificationCode) },
+                onRequestLocation = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
+                onSendMessage = onSendMissionMessage,
+                onReply = onSendMissionAck,
+                modifier = Modifier.fieldAnchor(FieldSection.ACTIONS, positions)
             )
+            if (coordinateConsentDiagnosticLabel.isNotBlank() && coordinateConsentDiagnosticLabel != fieldExchangeStatus) {
+                Text(coordinateConsentDiagnosticLabel, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            if (lastPeerCoordinateReceivedAt != null && lastPeerCoordinateNavigationSummary.startsWith("NAV:")) {
+                FieldPanel {
+                    SectionTitle(stringResource(R.string.field_phone_last_location))
+                    Text(lastPeerCoordinateLabel)
+                    Text(lastPeerCoordinateNavigationSummary)
+                    Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastPeerCoordinateReceivedAt)))
+                }
+            }
+            FieldPanel {
+                if (fieldDiscoveryRequested) {
+                    TextButton(onClick = onPauseNearby) { Text(stringResource(R.string.field_nearby_pause)) }
+                }
+                TextButton(onClick = onExportLogs) { Text(stringResource(R.string.field_export_log)) }
+                TextButton(onClick = toggleDiagnostics) {
+                    Text(stringResource(if (diagnosticsOpen) R.string.field_phone_hide_tools else R.string.field_phone_show_tools))
+                }
+            }
+            if (!diagnosticsOpen) return@FieldLayout
 
             FieldRangeCheck(
                 running = rangeProbeRunning, attempts = rangeProbeSent, total = rangeProbeTotal,
@@ -2400,7 +2427,7 @@ fun PollenConsoleScreen(
                             it.result?.contains("CHECKIN_OK", ignoreCase = true) == true
                     },
                     onStartBrain = onStartBrain,
-                    onTrustSelectedPeer = onTrustSelectedPeer,
+                    onTrustSelectedPeer = showPhone,
                     onSendMissionMessage = { onSendMissionMessage("Two-phone direct message test", "NORMAL") },
                     onSendMissionAck = onSendMissionAck,
                     onRequestCoordinates = { onAlphaTask(AlphaTaskType.REQUEST_COORDINATES) },
@@ -2421,7 +2448,7 @@ fun PollenConsoleScreen(
                     completedCount = completedCount,
                     failedCount = failedCount,
                     onStartBrain = onStartBrain,
-                    onTrustSelectedPeer = onTrustSelectedPeer,
+                    onTrustSelectedPeer = showPhone,
                     onRefreshLocalLocationReadiness = onRefreshLocalLocationReadiness,
                     onSendMissionMessage = onSendMissionMessage,
                     onSendMissionAck = onSendMissionAck,
@@ -2531,7 +2558,7 @@ fun PollenConsoleScreen(
 
                         missionRecommendedAction.contains("Trust", ignoreCase = true) ||
                             missionRecommendedAction.contains("Re-trust", ignoreCase = true) -> {
-                            onTrustSelectedPeer()
+                            showPhone()
                         }
 
                         missionRecommendedAction.contains("Request peer coordinates", ignoreCase = true) ||
@@ -2735,7 +2762,7 @@ fun PollenConsoleScreen(
 
                         missionRecommendedAction.contains("Trust", ignoreCase = true) ||
                             missionRecommendedAction.contains("Re-trust", ignoreCase = true) -> {
-                            onTrustSelectedPeer()
+                            showPhone()
                         }
 
                         missionRecommendedAction.contains("Request peer coordinates", ignoreCase = true) ||
@@ -3216,7 +3243,7 @@ fun PollenConsoleScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 FieldButton("Trust Selected Peer") {
-                    onTrustSelectedPeer()
+                    showPhone()
                 }
 
                 FieldButton("Clear Trust") {
@@ -3691,25 +3718,6 @@ private fun displayDurationFrom(startedAt: Long?): String {
 
 private fun displayTimestamp(value: Long?): String {
     return value?.toString() ?: "None"
-}
-
-@Composable
-private fun Header(connected: Boolean, peerCount: Int) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.inverseSurface, shape).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            stringResource(R.string.field_title), Modifier.semantics { heading() },
-            color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.headlineLarge
-        )
-        Text(
-            if (connected) pluralStringResource(R.plurals.field_peer_count, peerCount, peerCount)
-            else stringResource(R.string.field_no_peer),
-            color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.titleMedium
-        )
-    }
 }
 
 @Composable

@@ -19,7 +19,7 @@ data class StormUiState(
 )
 
 data class StormPerson(val id: String, val label: String, val role: StormRole, val selected: Boolean)
-data class StormPeer(val id: String, val name: String, val stage: PeerStage, val code: String = "")
+data class StormPeer(val id: String, val name: String, val stage: PeerStage, val code: String = "", val sessionId: String = "")
 enum class StormNearbyStatus {
     OFF, STARTING, READY, FAILED, PERMISSION_REQUIRED;
 
@@ -33,7 +33,7 @@ fun NearbyRadioStatus.toStormNearbyStatus(): StormNearbyStatus = when {
     else -> StormNearbyStatus.STARTING
 }
 
-enum class PeerStage { CONNECTING, COMPARE, TRUSTED }
+enum class PeerStage { CONNECTING, COMPARE, WAITING, TRUSTED }
 
 data class StormRow(
     val id: String,
@@ -68,7 +68,8 @@ data class StormFeedback(val messageRes: Int, val sequence: Long = 0)
 sealed interface StormAction {
     object Enable : StormAction
     object Disable : StormAction
-    data class Post(val kind: StormKind, val body: String, val area: String, val ttlMinutes: Int, val outward: Boolean, val parent: String = "") : StormAction
+    data class Post(val kind: StormKind, val body: String, val area: String, val ttlMinutes: Int, val outward: Boolean,
+                    val parent: String = "", val target: StormPeer? = null) : StormAction
     data class CheckIn(val contactIds: List<String>, val outward: Boolean = false) : StormAction
     data class AddressBeacon(val contactId: String, val address: String, val consent: Boolean) : StormAction
     data class AddContact(val card: String, val label: String, val role: StormRole) : StormAction

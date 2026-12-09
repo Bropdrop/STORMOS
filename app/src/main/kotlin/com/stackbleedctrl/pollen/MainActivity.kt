@@ -128,6 +128,12 @@ class MainActivity : ComponentActivity() {
                 ?.toLong()
 
             PollenConsoleScreen(
+                onApprovePhone = vm::trustSelectedPeer,
+                selectedPeerVerificationCode = uiState.selectedPeerVerificationCode,
+                receivedMissionMessageId = uiState.receivedMissionMessageId,
+                receivedMissionSenderLabel = uiState.receivedMissionSenderLabel,
+                receivedMissionMessageBody = uiState.receivedMissionMessageBody,
+                fieldExchangeStatus = uiState.fieldExchangeStatus,
                 onStormMode = { inStorm = true },
                 onEmergency = { emergencyFromField = true },
                 fieldDiscoveryRequested = fieldRequested,
@@ -285,8 +291,8 @@ class MainActivity : ComponentActivity() {
                 onRunFieldTestChecklist = vm::runFieldTestChecklist,
                 onRunRelayFoundationTest = vm::runRelayFoundationTest,
                 onRunRangeProbe = vm::runRangeProbe,
-                onSharePendingCoordinates = vm::shareCoordinatesForPendingRequest,
-                onDenyCoordinateRequest = vm::denyPendingCoordinateRequest,
+                onSharePendingCoordinates = { vm.shareCoordinatesForPendingRequest(uiState.pendingCoordinateRequestTaskId) },
+                onDenyCoordinateRequest = { vm.denyPendingCoordinateRequest(uiState.pendingCoordinateRequestTaskId) },
                 onRefreshLocalLocationReadiness = vm::refreshLocalLocationReadiness,
                 onStartFieldMetricsSession = vm::startFieldMetricsSession,
                 onRefreshFieldMetrics = vm::refreshFieldMetrics,

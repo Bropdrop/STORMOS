@@ -61,6 +61,7 @@ class PollenBrainService : Service() {
 
         bus.events.onEach { event ->
             when (event) {
+                is BrainEvent.FieldResult, is BrainEvent.FieldRequest -> Unit
                 is BrainEvent.InputEvent -> handle(event.event)
                 is BrainEvent.MeshStatus -> updateNotification(notificationStatus(event.text))
                 is BrainEvent.DecisionMade -> updateNotification(event.decision.summary)

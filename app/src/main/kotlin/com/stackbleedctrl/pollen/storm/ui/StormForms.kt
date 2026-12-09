@@ -23,7 +23,8 @@ import com.stackbleedctrl.pollen.storm.StormRole
 import com.stackbleedctrl.pollen.storm.STORM_TEST_GATEWAY_ENABLED
 
 @Composable
-internal fun PostForm(kind: StormKind, submit: (StormAction.Post) -> Unit) {
+internal fun PostForm(kind: StormKind, peers: List<StormPeer> = emptyList(),
+                      onPeerAction: (StormAction) -> Unit = {}, submit: (StormAction.Post) -> Unit) {
     val isHelp = kind == StormKind.REQUEST || kind == StormKind.OFFER
     var optionsExpanded by remember(kind) { mutableStateOf(false) }
     var category by remember(kind) { mutableIntStateOf(0) }
@@ -51,15 +52,43 @@ internal fun PostForm(kind: StormKind, submit: (StormAction.Post) -> Unit) {
         val categoryText = if (category in categories) words(category) else ""
         val body = listOf(categoryText, details.trim()).filter { it.isNotEmpty() }.joinToString(" · ")
         val valid = if (isHelp) category in categories else details.isNotBlank() && area.isNotBlank()
-        BigButton(words(when (kind) {
+        val saveLabel = when (kind) {
             StormKind.REQUEST -> R.string.storm_save_request
             StormKind.OFFER -> R.string.storm_save_offer
             else -> R.string.storm_save_report
-        }), primary = true, enabled = valid) { submit(StormAction.Post(kind, body, area.trim(), ttl * 60, outward)) }
+        }
+        if (isHelp) {
+            PostDeliveryActions(kind, saveLabel, peers, onPeerAction, valid) { target ->
+                submit(StormAction.Post(kind, body, area.trim(), ttl * 60, outward, target = target))
+            }
+        } else {
+            BigButton(words(saveLabel), primary = true, enabled = valid) {
+                submit(StormAction.Post(kind, body, area.trim(), ttl * 60, outward))
+            }
+        }
         if (isHelp && !optionsExpanded) BigButton(words(R.string.storm_post_options)) {
             optionsExpanded = true
         }
     }
+}
+
+/** The named Send button is the resident's explicit choice of this session and this item. */
+@Composable
+internal fun PostDeliveryActions(kind: StormKind, @StringRes saveLabel: Int, peers: List<StormPeer>,
+                                 act: (StormAction) -> Unit, enabled: Boolean, submit: (StormPeer?) -> Unit) {
+    val ready = peers.filter { it.stage == PeerStage.TRUSTED && it.code.isNotBlank() && it.sessionId.isNotBlank() }
+    if (ready.isEmpty()) {
+        Text(words(R.string.storm_offline_post_hint))
+        peers.filter { it.stage != PeerStage.TRUSTED }.forEach { peer ->
+            NearbyPhone(peer, act, showDisconnect = false)
+        }
+    }
+    ready.forEach { peer ->
+        BigButton(words(if (kind == StormKind.REPLY) R.string.storm_send_reply_to else R.string.storm_send_to, peer.name),
+            primary = true, enabled = enabled) { submit(peer) }
+    }
+    BigButton(words(if (ready.isEmpty()) saveLabel else R.string.storm_save_for_later),
+        primary = ready.isEmpty(), enabled = enabled) { submit(null) }
 }
 
 @Composable internal fun Input(value: String, update: (String) -> Unit, @StringRes label: Int, maxBytes: Int) {
@@ -175,19 +204,20 @@ internal fun roleLabel(role: StormRole) = when (role) {
     }
 }
 
-@Composable internal fun NearbyPhone(peer: StormPeer, act: (StormAction) -> Unit) {
+@Composable internal fun NearbyPhone(peer: StormPeer, act: (StormAction) -> Unit, showDisconnect: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider()
         Heading(peer.name)
-        if (peer.code.isNotBlank() && peer.stage in setOf(PeerStage.COMPARE, PeerStage.TRUSTED)) {
+        if (peer.code.isNotBlank() && peer.stage in setOf(PeerStage.COMPARE, PeerStage.WAITING)) {
             Text(words(R.string.storm_compare, peer.code), style = MaterialTheme.typography.titleLarge)
         }
         when (peer.stage) {
             PeerStage.CONNECTING -> Text(words(R.string.storm_connecting, peer.name))
             PeerStage.COMPARE -> BigButton(words(R.string.storm_approve, peer.name), enabled = peer.code.isNotBlank()) { act(StormAction.Approve(peer.id, peer.code)) }
+            PeerStage.WAITING -> Text(words(R.string.storm_waiting_approval), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             PeerStage.TRUSTED -> Text(words(R.string.storm_trusted))
         }
-        BigButton(words(R.string.storm_disconnect, peer.name)) { act(StormAction.Disconnect(peer.id)) }
+        if (showDisconnect) BigButton(words(R.string.storm_disconnect, peer.name)) { act(StormAction.Disconnect(peer.id)) }
     }
 }
 

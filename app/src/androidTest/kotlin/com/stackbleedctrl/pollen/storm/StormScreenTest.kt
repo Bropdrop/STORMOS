@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.stackbleedctrl.pollen.R
 import com.stackbleedctrl.pollen.storm.ui.*
@@ -58,6 +59,74 @@ class StormScreenTest {
         }
         compose.onNodeWithText(strings.get(R.string.storm_send_checkin)).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(StormAction.CheckIn(listOf("a"), false), sent) }
+    }
+
+    @Test fun waterRequestCanSaveAndSendToTheChosenApprovedSessionInOneAction() {
+        val strings = StormStrings(context, "en")
+        val peer = StormPeer("samsung-endpoint", "Samsung", PeerStage.TRUSTED, "123456", "approved-session")
+        var sent: StormAction.Post? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalStormStrings provides strings) {
+                MaterialTheme {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        PostForm(StormKind.REQUEST, listOf(peer)) { sent = it }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Water").performScrollTo().performClick()
+        compose.onNodeWithText(strings.get(R.string.storm_send_to, "Samsung")).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals("Water", sent?.body)
+            assertEquals(peer, sent?.target)
+            assertEquals(false, sent?.outward)
+        }
+    }
+
+    @Test fun replySendPreservesTheRequestAndTheExactChosenPhone() {
+        val strings = StormStrings(context, "en")
+        val peer = StormPeer("moto-endpoint", "Motorola", PeerStage.TRUSTED, "654321", "return-session")
+        val row = StormRow("water-request", StormKind.REQUEST, "neighbor", 100, 200, "Water", canReply = true)
+        var sent: StormAction.Post? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalStormStrings provides strings) {
+                MaterialTheme {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        RecordCard(row, StormUiState(self = "hall", peers = listOf(peer)), false,
+                            { if (it is StormAction.Post) sent = it }, {})
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText(strings.get(R.string.storm_reply)).performScrollTo().performClick()
+        compose.onNodeWithText(strings.get(R.string.storm_write)).performScrollTo().performTextInput("Pickup at 2 pm")
+        compose.onNodeWithText(strings.get(R.string.storm_send_reply_to, "Motorola")).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(StormKind.REPLY, sent?.kind)
+            assertEquals("water-request", sent?.parent)
+            assertEquals("Pickup at 2 pm", sent?.body)
+            assertEquals(peer, sent?.target)
+        }
+    }
+
+    @Test fun oneSidedApprovalOnlyOffersAnOfflineSave() {
+        val strings = StormStrings(context, "en")
+        val peer = StormPeer("samsung", "Samsung", PeerStage.WAITING, "123456", "waiting-session")
+        var sent: StormAction.Post? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalStormStrings provides strings) {
+                MaterialTheme {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        PostForm(StormKind.REQUEST, listOf(peer)) { sent = it }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Water").performScrollTo().performClick()
+        compose.onNodeWithText(strings.get(R.string.storm_waiting_approval)).performScrollTo().assertExists()
+        compose.onNodeWithText(strings.get(R.string.storm_send_to, "Samsung")).assertDoesNotExist()
+        compose.onNodeWithText(strings.get(R.string.storm_save_request)).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(null, sent?.target) }
     }
 
     @Test fun removedContactShowsSealedMessage() {

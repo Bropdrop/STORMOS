@@ -96,7 +96,13 @@ internal fun RecordCard(row: StormRow, state: StormUiState, gateway: Boolean,
                     BigButton(withdrawalLabel, accessibleSubject = subject) { open = RecordAction.WITHDRAW }
                 }
                 if (row.canConfirm && (row.kind != StormKind.ADDRESS_BEACON || addressForMe)) BigButton(words(receiptLabel)) { open = RecordAction.CONFIRM }
-                if (row.canForward) BigButton(words(R.string.storm_forward), accessibleSubject = subject) { open = RecordAction.FORWARD }
+                if (row.canForward) {
+                    val ready = state.peers.filter { it.stage == PeerStage.TRUSTED && it.code.isNotBlank() }
+                    val single = ready.singleOrNull()?.takeIf { row.kind !in privateKinds }
+                    if (single != null) BigButton(words(R.string.storm_forward_to, single.name), accessibleSubject = subject) {
+                        act(StormAction.Forward(row.id, single.id, single.code))
+                    } else BigButton(words(R.string.storm_forward), accessibleSubject = subject) { open = RecordAction.FORWARD }
+                }
             }
 
             when (open) {
@@ -107,10 +113,16 @@ internal fun RecordCard(row: StormRow, state: StormUiState, gateway: Boolean,
                     if (operation == StormKind.CORRECTION && row.issuer != state.self) Text(words(R.string.storm_proposal_hint))
                     Input(draft, { draft = it }, R.string.storm_write, 2048)
                     if (STORM_TEST_GATEWAY_ENABLED) Choice(words(R.string.storm_allow_public), outward) { outward = it }
-                    BigButton(words(if (operation == StormKind.REPLY) R.string.storm_save_reply else R.string.storm_save_correction),
-                        primary = true, enabled = draft.isNotBlank()) {
-                        act(StormAction.Post(operation, draft.trim(), row.area, 360, outward, row.id))
-                        open = null
+                    if (operation == StormKind.REPLY) {
+                        PostDeliveryActions(operation, R.string.storm_save_reply, state.peers, act, draft.isNotBlank()) { target ->
+                            act(StormAction.Post(operation, draft.trim(), row.area, 360, outward, row.id, target))
+                            open = null
+                        }
+                    } else {
+                        BigButton(words(R.string.storm_save_correction), primary = true, enabled = draft.isNotBlank()) {
+                            act(StormAction.Post(operation, draft.trim(), row.area, 360, outward, row.id))
+                            open = null
+                        }
                     }
                     BigButton(words(R.string.storm_cancel)) { open = null }
                 }

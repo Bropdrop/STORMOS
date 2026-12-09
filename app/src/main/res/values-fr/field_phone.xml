@@ -1,0 +1,20 @@
+<resources>
+    <string name="field_phone_ready">%1$s est approuvé ici. Approuvez également le code %2$s sur l’autre téléphone.</string>
+    <string name="field_phone_approve_hint">%1$s est connecté. Comparez le code %2$s sur les deux téléphones. Approuvez uniquement si les codes correspondent.</string>
+    <string name="field_phone_approve">Approuver %1$s</string>
+    <string name="field_phone_identifying">Connecté. En attente de l’identification d’un seul téléphone.</string>
+    <string name="field_phone_offline">%1$s est hors ligne. Recherche à proximité…</string>
+    <string name="field_phone_searching">Recherche d’un téléphone. Ouvrez la console de terrain sur l’autre téléphone à proximité.</string>
+    <string name="field_phone_from">Message de %1$s</string>
+    <string name="field_phone_reply">Confirmer la réception</string>
+    <string name="field_phone_message">Demander des nouvelles</string>
+    <string name="field_phone_message_body">Peux-tu donner de tes nouvelles ?</string>
+    <string name="field_phone_location_request">%1$s demande votre position</string>
+    <string name="field_phone_share_once">Partager ma position</string>
+    <string name="field_phone_decline">Refuser</string>
+    <string name="field_phone_last_location">Dernière position reçue</string>
+    <string name="field_phone_hide_tools">Masquer les diagnostics et les tests</string>
+    <string name="field_phone_show_tools">Afficher les diagnostics et les tests</string>
+    <string name="field_phone_compose">Écrire un message</string>
+    <string name="field_phone_send">Envoyer le message</string>
+</resources>

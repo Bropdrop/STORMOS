@@ -27,6 +27,7 @@ data class PollenUiState(
     val trustedPeerLabel: String = "",
 
     val selectedPeerLabel: String = "",
+    val selectedPeerVerificationCode: String = "",
     val selectedPeerLastSeenMs: Long? = null,
     val peerFreshnessLabel: String = "No peer",
     val taskRouteReady: Boolean = false,
@@ -66,6 +67,10 @@ data class PollenUiState(
     val seekContactBroadcastCount: Int = 0,
     val lastSeekBroadcastLabel: String = "No SEEK reports broadcast",
 
+    val receivedMissionMessageId: String = "",
+    val receivedMissionSenderLabel: String = "",
+    val receivedMissionMessageBody: String = "",
+    val fieldExchangeStatus: String = "",
     val pendingCoordinateRequestLabel: String = "",
     val pendingCoordinateRequestTaskId: String = "",
     val pendingCoordinateRequestAt: Long? = null,

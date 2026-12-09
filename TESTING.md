@@ -2,7 +2,7 @@
 
 Use the Field console to check peer approval, encrypted mission messages, coordinate consent, NAV and tester-log export. For the resident water-request and family check-in exercise, follow the [community hall drill](docs/STORM_HALL_DRILL.md).
 
-For this drill, install the same **StormOS Test** APK (5.1.3-alpha, build 54) on both phones. It installs beside the original StormOS with separate permissions, contacts and saved items. Open **StormOS Test** on each device. The original and test apps search different Nearby channels. [Connection-test build instructions](README.md#build-and-verification)
+For this drill, install the same **StormOS Test** APK (5.1.4-alpha, build 55) on both phones. It updates the shared build 54 test app in place, keeping its saved items. Open **StormOS Test** on each device. The original StormOS and the test app search different Nearby channels. [Connection-test build instructions](README.md#build-and-verification)
 
 ## Tester Requirements
 
@@ -17,19 +17,15 @@ For this drill, install the same **StormOS Test** APK (5.1.3-alpha, build 54) on
 ## Core Two-Device Test
 
 1. Place both phones side by side. Open **StormOS Test → Field console** on each and grant Nearby permissions.
-2. First entry enables automatic Field discovery. In **Jump to section → Field actions**, check the status on both phones. When both show that Nearby sharing is on, look for the other phone in the peer list.
-3. If either phone reports a startup or permission failure, record the exact status. Check Bluetooth, Wi-Fi and the requested Android permissions, then tap **Retry nearby sharing**.
-4. Check the pause control on one phone. Tap **Pause Field discovery**, close and reopen the app, and confirm Field discovery still shows paused. Tap **Resume Field discovery** and confirm sharing is on again.
-5. Approve the peer you recognize. Record the time to discovery and whether a trusted route opens.
-6. Send PING or DEVICE_STATUS.
-7. Request coordinates from the peer.
-8. Approve coordinate sharing on the other device.
-9. Confirm NAV distance + bearing appears.
-10. Send a mission message.
-11. Send an ACK.
-12. Export and share the tester log.
+2. Discovery starts automatically. Each phone’s first card shows the other phone and a comparison code. Compare that code in person and tap **Approve [phone]** on both. Reconnecting with a new code requires a fresh approval.
+3. If startup or permissions fail, record the status, check Bluetooth, Wi-Fi and permissions, then tap **Retry nearby sharing**. If a send reports that the other phone needs approval, approve the current code there and send again.
+4. On A, type “Water test from A” and tap **Send message**. On B, verify the sender and text, then tap **Confirm received**. Check A shows the matched acknowledgement. Repeat in the opposite direction.
+5. On A, tap **Request Location**. On B, first **Decline** and check A shows the denial. Ask again, choose **Share my location** on B, and check A receives either a matched unavailable response or NAV with distance and bearing from a usable fix.
+6. Repeat with the roles reversed. During one reply attempt, interrupt the connection. Check the screen shows a failure or the need for a new request instead of a success. A request from an old connection must not authorize a new one.
+7. Tap **Pause Field discovery**, close and reopen the app, and confirm the pause remains. Resume, approve the current codes and repeat one message/acknowledgement exchange.
+8. Use **Export Tester Log** on both phones immediately after the exchange. Compare the same message/request IDs and each phone’s send, receive and ACK evidence.
 
-The **Resident board** button returns to Storm Mode. Use **Jump to section** to reach **Field actions** or the detailed checks during a test.
+The **Resident board** button returns to Storm Mode. **Show diagnostics and tests** opens the original tools, including PING and DEVICE_STATUS. **Jump to section** opens the selected diagnostic section. A transport completion means Nearby completed the hop; the separate matched acknowledgement records the receiving person’s confirmation. For durable replies across a carrier’s restart, use the resident [community hall drill](docs/STORM_HALL_DRILL.md).
 
 ## Measure the two-phone range
 

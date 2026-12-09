@@ -19,6 +19,7 @@ class StormNearbyLink(private val send: (String, String, () -> Unit) -> Unit) {
     }
 
     private class Session(val name: String, val code: String) {
+        val sessionId = UUID.randomUUID().toString()
         var connected = false
         var approved = false
         var remoteReady = false
@@ -38,8 +39,11 @@ class StormNearbyLink(private val send: (String, String, () -> Unit) -> Unit) {
 
     fun detach() {
         listener = null
-        // In-flight saves may finish, but cannot acknowledge on another session.
-        sessions.replaceAll { _, s -> Session(s.name, s.code).also { it.connected = s.connected } }
+        sessions.replaceAll { id, s ->
+            if (s.connected && s.approved) send(id, "${PREFIX}PAUSE") {}
+            // In-flight saves and UI actions cannot acknowledge or send on a later approval.
+            Session(s.name, s.code).also { it.connected = s.connected }
+        }
     }
 
     fun initiated(id: String, name: String, code: String) {
@@ -55,8 +59,9 @@ class StormNearbyLink(private val send: (String, String, () -> Unit) -> Unit) {
     }
 
     fun disconnected(id: String) {
-        sessions.remove(id)
+        val lost = sessions.remove(id)
         publish()
+        if (lost != null && lost.pending.isNotEmpty()) listener?.sendFailed()
     }
 
     fun reset() {
@@ -65,14 +70,33 @@ class StormNearbyLink(private val send: (String, String, () -> Unit) -> Unit) {
     }
 
     fun approve(id: String, expectedCode: String) {
-        val s = sessions[id] ?: return
+        val s = requireNotNull(sessions[id])
         require(listener != null && s.connected && s.code.isNotBlank() && expectedCode == s.code)
         s.approved = true
-        sendReady(id, s)
+        send(id, "${PREFIX}READY") {
+            if (sessions[id] === s) {
+                s.approved = false
+                publish()
+                listener?.sendFailed()
+            }
+        }
+        // An already-approved peer may have seen an earlier READY on this physical
+        // connection while the resident screen was detached. Ask once for its current state.
+        if (s.approved && !s.remoteReady) send(id, "${PREFIX}READY?") {}
         publish()
     }
 
-    fun forward(peer: String, expectedCode: String, id: String, wire: String) {
+    internal fun forward(target: StormPeer, items: List<StormEnvelope>, failed: () -> Unit) {
+        val session = requireNotNull(sessions[target.id])
+        require(session.sessionId == target.sessionId && target.stage == PeerStage.TRUSTED)
+        items.forEach {
+            require(it.expiresAt > System.currentTimeMillis())
+            forward(target.id, target.code, it.id, it.wire, failed)
+        }
+    }
+
+    fun forward(peer: String, expectedCode: String, id: String, wire: String,
+                failed: () -> Unit = { listener?.sendFailed() }) {
         val s = requireNotNull(sessions[peer])
         require(listener != null && s.connected && s.approved && s.remoteReady && s.code == expectedCode)
         require(wire.length <= MAX_WIRE && wire.isNotEmpty())
@@ -82,7 +106,7 @@ class StormNearbyLink(private val send: (String, String, () -> Unit) -> Unit) {
         require(s.pending.size < 64)
         s.pending[nonce] = id
         send(peer, "${PREFIX}D|$nonce|$wire") {
-            if (sessions[peer] === s && s.pending.remove(nonce) != null) listener?.sendFailed()
+            if (sessions[peer] === s && s.pending.remove(nonce) != null) failed()
         }
     }
 
@@ -93,10 +117,23 @@ class StormNearbyLink(private val send: (String, String, () -> Unit) -> Unit) {
         val s = sessions[peer]?.takeIf { it.connected && it.code.isNotBlank() } ?: return true
         if (raw.length > MAX_WIRE + 128) return true
         val frame = raw.removePrefix(PREFIX)
+        if (frame == "PAUSE") {
+            sessions[peer] = Session(s.name, s.code).also {
+                it.connected = s.connected
+                it.approved = s.approved
+            }
+            publish()
+            if (s.pending.isNotEmpty()) handler.sendFailed()
+            return true
+        }
+        if (frame == "READY?") {
+            if (s.approved) send(peer, "${PREFIX}READY") {}
+            return true
+        }
         if (frame == "READY") {
             if (!s.remoteReady) {
                 s.remoteReady = true
-                if (s.approved) sendReady(peer, s)
+                if (s.approved) send(peer, "${PREFIX}READY") {}
                 publish()
             }
             return true
@@ -123,24 +160,15 @@ class StormNearbyLink(private val send: (String, String, () -> Unit) -> Unit) {
         return true
     }
 
-    private fun sendReady(peer: String, s: Session) {
-        send(peer, "${PREFIX}READY") {
-            if (sessions[peer] === s) {
-                s.approved = false
-                publish()
-                listener?.sendFailed()
-            }
-        }
-    }
-
     private fun publish() {
         listener?.peersChanged(sessions.map { (id, s) ->
             val stage = when {
                 !s.connected || s.code.isBlank() -> PeerStage.CONNECTING
                 s.approved && s.remoteReady -> PeerStage.TRUSTED
+                s.approved -> PeerStage.WAITING
                 else -> PeerStage.COMPARE
             }
-            StormPeer(id, s.name, stage, s.code)
+            StormPeer(id, s.name, stage, s.code, s.sessionId)
         })
     }
 

@@ -1,7 +1,9 @@
 package com.stackbleedctrl.pollen.storm
 
 import com.stackbleedctrl.pollen.storm.ui.PeerStage
+import com.stackbleedctrl.pollen.storm.ui.StormAction
 import com.stackbleedctrl.pollen.storm.ui.StormPeer
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -21,18 +23,24 @@ class StormNearbyLinkTest {
         )
         private val storage = object : StormStorage {
             override fun read() = if (file.exists()) file.readText() else null
-            override fun replace(data: String) = file.writeText(data)
+            override fun replace(data: String) {
+                if (failWrite) throw java.io.IOException("Disk unavailable")
+                file.writeText(data)
+            }
         }
+        var failWrite = false
         var store = StormStore(keys, storage)
         var remote: Phone? = null
         var refuseSave = false
         var checkInEraPeer = false
         var holdAck = false
+        var dropPause = false
         var ack: String? = null
         var peers = emptyList<StormPeer>()
         private fun radio() = StormNearbyLink { _, bytes, failed ->
             val other = remote
-            if (holdAck && bytes.startsWith("STORM1|A|")) ack = bytes
+            if (dropPause && bytes == "STORM1|PAUSE") Unit
+            else if (holdAck && bytes.startsWith("STORM1|A|")) ack = bytes
             else if (other == null) failed()
             else other.link.handle(name, bytes)
         }
@@ -52,6 +60,14 @@ class StormNearbyLinkTest {
         }
         fun pass(item: StormEnvelope) {
             store.handoff(item.id).forEach { link.forward(requireNotNull(remote).name, "4278", it.id, it.wire) }
+        }
+        fun submit(action: StormAction.Post, beforeForward: () -> Unit = {}) = runBlocking {
+            submitStormPost(action, { store }) { target, bundle ->
+                // Read the file afresh before sending even one radio frame.
+                assertTrue(StormStore(keys, storage).outbox().containsAll(bundle))
+                beforeForward()
+                link.forward(target, bundle) { fail("Transfer submission failed") }
+            }
         }
         fun cut() {
             remote?.let { link.disconnected(it.name); it.link.disconnected(name); it.remote = null }
@@ -80,6 +96,88 @@ class StormNearbyLinkTest {
         b.connect(a)
         a.link.approve(b.name, "4278")
         b.link.approve(a.name, "4278")
+        assertEquals(PeerStage.TRUSTED, a.peers.single().stage)
+        assertEquals(PeerStage.TRUSTED, b.peers.single().stage)
+    }
+
+    @Test fun namedSendAndReplyAreDurableAndAcknowledgeBothHops() {
+        val a = phone("Samsung")
+        val b = phone("Motorola")
+        connect(a, b)
+        val post = StormAction.Post(StormKind.REQUEST, "Drinking water", "North", 60, false)
+        a.submit(post.copy(body = "Local draft")) { fail("Local save started a handoff") }
+        a.failWrite = true
+        assertThrows(java.io.IOException::class.java) {
+            a.submit(post.copy(target = a.peers.single())) { fail("Failed write started a handoff") }
+        }
+        a.failWrite = false
+        assertTrue(b.store.items().isEmpty())
+        a.submit(post.copy(target = a.peers.single()))
+        val request = b.store.outbox().single()
+        assertEquals(StormStatus.STORED_BY_RELAY, a.store.items().single { it.envelope == request }.status)
+
+        val reply = StormAction.Post(StormKind.REPLY, "Meet at the hall", "", 60, false,
+            parent = request.id, target = b.peers.single())
+        b.submit(reply)
+        val received = a.store.outbox().single { it.kind == StormKind.REPLY }
+        assertEquals(request.id, received.parent)
+        assertEquals(reply.body, received.body)
+        assertEquals(StormStatus.STORED_BY_RELAY, b.store.items().single { it.envelope == received }.status)
+        assertEquals(2, b.store.outbox().size)
+    }
+
+    @Test fun sessionChangingDuringPostSaveRequiresManualRetryOfTheSameRecord() {
+        val a = phone("A")
+        val b = phone("B")
+        connect(a, b)
+        val selected = a.peers.single()
+        val post = StormAction.Post(StormKind.OFFER, "Water pickup", "", 60, false, target = selected)
+        assertThrows(IllegalArgumentException::class.java) {
+            a.submit(post) {
+                a.cut()
+                connect(a, b) // Same endpoint, name and code as before.
+            }
+        }
+        assertNotEquals(selected.sessionId, a.peers.single().sessionId)
+        assertTrue(b.store.outbox().isEmpty())
+        val saved = a.store.outbox().single()
+        a.cut()
+        a.restart()
+        assertEquals(saved, a.store.outbox().single())
+        connect(a, b)
+        assertTrue(b.store.outbox().isEmpty())
+        a.pass(saved)
+        a.pass(saved)
+        assertEquals(listOf(saved), b.store.outbox())
+        assertEquals(1, a.store.items().single().relayCount)
+    }
+
+    @Test fun earlyApprovalAndResidentReattachConvergeOnlyAfterExplicitLocalApproval() {
+        val a = phone("A")
+        val b = phone("B")
+        a.connect(b)
+        b.remote = a
+        b.link.attach(b)
+        b.link.initiated(a.name, a.name, "4278")
+        a.link.approve(b.name, "4278") // The other phone's SDK has not yet reported connected.
+        assertEquals(PeerStage.WAITING, a.peers.single().stage)
+        b.link.connected(a.name)
+        assertEquals(PeerStage.COMPARE, b.peers.single().stage)
+        b.link.approve(a.name, "4278")
+        assertEquals(PeerStage.TRUSTED, a.peers.single().stage)
+        assertEquals(PeerStage.TRUSTED, b.peers.single().stage)
+
+        a.link.detach() // Field can keep the physical link open.
+        assertEquals(PeerStage.WAITING, b.peers.single().stage)
+        a.link.attach(a)
+        assertEquals(PeerStage.COMPARE, a.peers.single().stage)
+        a.link.approve(b.name, "4278")
+        assertEquals(PeerStage.TRUSTED, b.peers.single().stage)
+        a.dropPause = true
+        a.link.detach()
+        a.link.attach(a)
+        assertEquals(PeerStage.COMPARE, a.peers.single().stage)
+        a.link.approve(b.name, "4278")
         assertEquals(PeerStage.TRUSTED, a.peers.single().stage)
         assertEquals(PeerStage.TRUSTED, b.peers.single().stage)
     }

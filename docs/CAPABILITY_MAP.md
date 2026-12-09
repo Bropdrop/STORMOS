@@ -1,10 +1,11 @@
-# POLLEN-OS Evidence-Backed Capability Map
+# StormOS Evidence-Backed Capability Map
 
 This document is the claim ledger. It records capability state; it is not a wishlist.
 
 | Capability | State | Invariant / authority boundary | Required evidence before PROVEN | Current evidence note |
 |---|---|---|---|---|
-| Nearby trusted mesh core | ADVERSARIAL_TESTED | trusted-peer and packet/crypto behavior preserved | clean Android build + multi-device regression | historical field evidence exists; current integration branch must be revalidated before promotion |
+| Nearby trusted mesh core | ADVERSARIAL_TESTED | trusted-peer and packet/crypto behavior preserved | clean Android build + multi-device regression | The supplied Motorola build 54 log shows an active connection to Samsung SM-A115W. That log does not establish approved message or location delivery; the current repair still needs a physical return-path retest. |
+| Simple Field request and reply | IMPLEMENTED | Current Nearby code approval, source-bound replies, fresh per-request location consent and distinct mission ACK proof | Regression tests, Android build and two-phone bidirectional message/location drill | Build 55 passed 34 debug and 33 release JVM tests and assembled successfully. Phone approval, messages and location sharing come first; diagnostics remain available. Replies bind to their original connection. SDK failure retains an eligible request for retry; a changed connection needs a fresh request. Physical return-path retest pending. |
 | Automatic Nearby startup and retry | IMPLEMENTED | Saved opt-in and Android permissions precede radio startup. Resident and Field owners share advertising and discovery, and releasing one owner preserves the other. | Launcher/permission regression checks plus Motorola–Samsung field retest | The repair retries failed SDK roles, keeps established connections across repeated starts and discovery visibility changes, and records startup outcomes and the most recent connection event. Coded Bluetooth support is independent. |
 | Consent-gated coordinate exchange | ADVERSARIAL_TESTED | no coordinate disclosure without explicit approval | timeout/deny/stale/process-recreation tests + two-device field pass | field history exists; new Android lifecycle work awaits build/device regression |
 | Mission ACK/NAV proof path | ADVERSARIAL_TESTED | ACK identity and NAV provenance cannot be inferred from unrelated/stale evidence | automated invariant tests + field regression | historical field evidence exists; promotion evidence pending consolidation |

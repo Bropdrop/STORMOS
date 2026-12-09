@@ -140,8 +140,8 @@ class StormViewModel @Inject constructor(
             is StormAction.Forward -> {
                 val bundle = disk { it.handoff(action.itemId) }
                 check(state.enabled && state.sharingRequested)
-                bundle.forEach { mesh.stormLink.forward(action.peerId, action.code, it.id, it.wire) }
                 tell(R.string.storm_waiting_relay)
+                bundle.forEach { mesh.stormLink.forward(action.peerId, action.code, it.id, it.wire) }
             }
             StormAction.ImportNotices, StormAction.FetchMailbox -> {
                 val count = disk {
@@ -155,8 +155,22 @@ class StormViewModel @Inject constructor(
                 tell(R.string.storm_gateway_stored)
             }
             is StormAction.Post -> {
-                disk { it.publish(action.kind, action.body, action.area, action.ttlMinutes, action.outward, action.parent) }
-                tell(R.string.storm_saved)
+                val generation = revision
+                submitStormPost(action, { StormStore.open(context) }) { target, bundle ->
+                    if (!state.enabled || revision != generation) return@submitStormPost
+                    if (!state.sharingRequested) {
+                        tell(R.string.storm_saved_send_failed)
+                        return@submitStormPost
+                    }
+                    tell(R.string.storm_waiting_relay)
+                    try {
+                        mesh.stormLink.forward(target, bundle) { tell(R.string.storm_saved_send_failed) }
+                    } catch (_: IllegalArgumentException) {
+                        // Session or expiry changed during the write. Retry the saved row by ID.
+                        tell(R.string.storm_saved_send_failed)
+                    }
+                }
+                if (action.target == null && state.enabled && revision == generation) tell(R.string.storm_saved)
             }
             is StormAction.CheckIn -> {
                 disk {

@@ -155,6 +155,12 @@ fun StormScreen(
                             Page.EMERGENCY -> Unit
                             Page.HOME -> {
                                 item { NearbyStatus(state, onAction) }
+                                items(state.peers.take(3), key = { "home-peer-${it.id}" }) {
+                                    NearbyPhone(it, onAction, showDisconnect = false)
+                                }
+                                if (state.peers.size > 3) item {
+                                    TextButton(onClick = { page = Page.NEARBY }) { Text(words(R.string.storm_connections_more)) }
+                                }
                                 item { HallPanorama(compact = true) }
                                 item { Heading(words(R.string.storm_quick_actions)) }
                                 for (target in listOf(Page.NEED, Page.OFFER, Page.CHECK_IN)) {
@@ -196,7 +202,7 @@ fun StormScreen(
                                     Page.BULLETIN -> StormKind.NOTICE
                                     else -> StormKind.CLOSURE
                                 }
-                                PostForm(kind) {
+                                PostForm(kind, state.peers, onAction) {
                                     onAction(it)
                                     page = if (kind == StormKind.REQUEST || kind == StormKind.OFFER) Page.BOARD else Page.PLACES
                                 }
